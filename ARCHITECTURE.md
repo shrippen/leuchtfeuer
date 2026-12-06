@@ -100,9 +100,6 @@ Linux).
 
 ## Known deviations
 
-- The action names stand nine times by hand, with no test; MQTT drops the
-  error of the chime (`AUDIT.md`, finding 1). `Do`, MQTT and the web interface each
-  publish the Bluetooth pairing event themselves (not in `AUDIT.md`).
 - The names of the sources stand in the service, twice in `web/app.js` and in the
   Home Assistant integration, with no test (not in `AUDIT.md`).
 - Shared code knows the Invoke in three places: `update.go` lists its files,
