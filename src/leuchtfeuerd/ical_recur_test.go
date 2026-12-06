@@ -35,6 +35,8 @@ func TestICSRecurrence(t *testing.T) {
 		{"weekly short byday", "2026-03-02", "FREQ=WEEKLY;BYDAY=M,WE", "2026-03-01", "2026-03-12", "2026-03-04 2026-03-11"},
 		{"monthly empty byday", "2026-01-13", "FREQ=MONTHLY;BYDAY=2TU,", "2026-02-01", "2026-04-01", "2026-02-10 2026-03-10"},
 		{"monthly short byday", "2026-01-13", "FREQ=MONTHLY;BYDAY=T,2TU", "2026-02-01", "2026-04-01", "2026-02-10 2026-03-10"},
+		{"monthly huge count", "2026-01-13", "FREQ=MONTHLY;BYDAY=-9223372036854775808TU,2TU", "2026-02-01", "2026-04-01", "2026-02-10 2026-03-10"},
+		{"monthly count 54", "2026-01-13", "FREQ=MONTHLY;BYDAY=54TU,2TU", "2026-02-01", "2026-04-01", "2026-02-10 2026-03-10"},
 		{"unknown freq", "2026-03-01", "FREQ=HOURLY", "2026-03-01", "2026-03-10", ""},
 	}
 	for _, c := range cases {

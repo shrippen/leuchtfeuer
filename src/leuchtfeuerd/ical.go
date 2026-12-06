@@ -223,6 +223,8 @@ func exKey(t time.Time, allDay bool) int64 {
 	return t.Unix()
 }
 
+const maxByDayNum = 53 // Wochen im Jahr
+
 var icsDays = map[string]time.Weekday{"SU": 0, "MO": 1, "TU": 2, "WE": 3, "TH": 4, "FR": 5, "SA": 6}
 
 // recur: die Wiederholungsregel eines Termins (RRULE) samt Uhrzeit des ersten Termins.
@@ -246,14 +248,27 @@ func newRecur(e icsEvent) *recur {
 		c.interval = 1
 	}
 	for _, bd := range strings.Split(r["BYDAY"], ",") {
-		// Zu kurze Einträge ("", "M") entfallen; der Zugriff auf die letzten zwei Zeichen braucht sie.
-		if len(bd) >= 2 {
+		// Zu kurze Einträge ("", "M") und Zähler außerhalb ±53 entfallen.
+		if validByDay(bd) {
 			c.byDay = append(c.byDay, bd)
 		}
 	}
 	c.byMonthDay = atoiList(r["BYMONTHDAY"])
 	c.byMonth = atoiList(r["BYMONTH"])
 	return c
+}
+
+// validByDay: Wochentag mit optionalem Zähler ("MO", "2TU", "-1FR"), Zähler höchstens ±53.
+func validByDay(bd string) bool {
+	if len(bd) < 2 {
+		return false
+	}
+	num := bd[:len(bd)-2]
+	if num == "" {
+		return true
+	}
+	n, err := strconv.Atoi(num)
+	return err == nil && n >= -maxByDayNum && n <= maxByDayNum
 }
 
 // atoiList: "1,-1,x" -> [1 -1]; Ungültiges entfällt.
