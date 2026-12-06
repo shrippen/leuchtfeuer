@@ -62,13 +62,16 @@ var (
 	fieldSubdomain      = dnsField{Form: "subdomain", Key: "ACME_DNS_SUBDOMAIN", Bad: "Subdomain fehlt oder ungültig", Valid: validSubdomain}
 )
 
+// noFields: leere Liste statt nil, sonst sendet JSON null und die Oberfläche bricht.
+var noFields = []dnsField{}
+
 var dnsProviders = []dnsDef{
-	{ID: "cloudflare", Name: "Cloudflare"},
-	{ID: "hetzner", Name: "Hetzner (Hetzner Console)"},
-	{ID: "desec", Name: "deSEC"},
+	{ID: "cloudflare", Name: "Cloudflare", Fields: noFields},
+	{ID: "hetzner", Name: "Hetzner (Hetzner Console)", Fields: noFields},
+	{ID: "desec", Name: "deSEC", Fields: noFields},
 	{ID: "netcup", Name: "netcup", Fields: []dnsField{fieldNetcupCustomer, fieldNetcupPassword},
 		Need: "netcup braucht Kundennummer, API-Schlüssel und API-Passwort"},
-	{ID: "gandi", Name: "Gandi"},
+	{ID: "gandi", Name: "Gandi", Fields: noFields},
 	{ID: "porkbun", Name: "Porkbun", Fields: []dnsField{fieldSecret},
 		Need: "Porkbun braucht API-Schlüssel und geheimen API-Schlüssel"},
 	{ID: "namecheap", Name: "Namecheap", Fields: []dnsField{fieldUser}, Need: "Namecheap braucht den API-Benutzer"},
@@ -152,28 +155,30 @@ func dnsProvider(c *shellConfig, dir string) (certmagic.DNSProvider, error) {
 	if tok == "" {
 		return nil, fmt.Errorf("Zugangsdaten des DNS-Anbieters fehlen")
 	}
-	return newDNSProvider(def.ID, tok, vals), nil
+	return newDNSProvider(def.ID, tok, vals)
 }
 
 // newDNSProvider baut den libdns-Anbieter; tok und vals sind geprüft.
-func newDNSProvider(id, tok string, vals map[string]string) certmagic.DNSProvider {
+func newDNSProvider(id, tok string, vals map[string]string) (certmagic.DNSProvider, error) {
 	switch id {
 	case "cloudflare":
-		return &cloudflare.Provider{APIToken: tok}
+		return &cloudflare.Provider{APIToken: tok}, nil
 	case "hetzner":
-		return &hetznerDNS{Token: tok}
+		return &hetznerDNS{Token: tok}, nil
 	case "desec":
-		return &desec.Provider{Token: tok}
+		return &desec.Provider{Token: tok}, nil
 	case "netcup":
-		return &netcupDNS{Customer: vals["netcupCustomer"], Key: tok, Password: vals["netcupPassword"]}
+		return &netcupDNS{Customer: vals["netcupCustomer"], Key: tok, Password: vals["netcupPassword"]}, nil
 	case "gandi":
-		return &gandi.Provider{BearerToken: tok}
+		return &gandi.Provider{BearerToken: tok}, nil
 	case "porkbun":
-		return &porkbun.Provider{APIKey: tok, APISecretKey: vals["secret"]}
+		return &porkbun.Provider{APIKey: tok, APISecretKey: vals["secret"]}, nil
 	case "namecheap":
-		return &namecheap.Provider{User: vals["user"], APIKey: tok}
+		return &namecheap.Provider{User: vals["user"], APIKey: tok}, nil
+	case "acmedns":
+		return &acmedns.Provider{ServerURL: vals["server"], Username: vals["user"], Password: tok, Subdomain: vals["subdomain"]}, nil
 	}
-	return &acmedns.Provider{ServerURL: vals["server"], Username: vals["user"], Password: tok, Subdomain: vals["subdomain"]}
+	return nil, fmt.Errorf("DNS-Anbieter %q ohne Konstruktor", id)
 }
 
 // newHTTPS liest WEB_TLS; nil, wenn HTTPS aus ist. Fehler beim eigenen Zertifikat schalten HTTPS ab (Aufrufer fällt auf HTTP zurück).

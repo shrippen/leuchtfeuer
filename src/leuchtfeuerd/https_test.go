@@ -244,3 +244,33 @@ func TestDNSTableBothChecks(t *testing.T) {
 		}
 	}
 }
+
+// Die Oberfläche ruft .filter/.some auf fields: nie null.
+func TestDNSProvidersJSONFields(t *testing.T) {
+	raw, err := json.Marshal(dnsProviders)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var out []map[string]any
+	json.Unmarshal(raw, &out)
+	for _, d := range out {
+		if _, ok := d["fields"].([]any); !ok {
+			t.Errorf("%v: fields = %v, Liste erwartet", d["id"], d["fields"])
+		}
+	}
+}
+
+// Gibt dnsProviders als JSON aus, wie GET /api/settings es sendet (tests/dnsfields_test.js liest die Datei).
+func TestDNSProvidersDump(t *testing.T) {
+	out := os.Getenv("DNS_JSON_OUT")
+	if out == "" {
+		t.Skip("DNS_JSON_OUT nicht gesetzt")
+	}
+	raw, err := json.Marshal(dnsProviders)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(out, raw, 0o600); err != nil {
+		t.Fatal(err)
+	}
+}
