@@ -17,6 +17,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"leuchtfeuer/wamp"
 )
 
 const demoMode = true
@@ -393,8 +395,8 @@ func runDemo(listen string) {
 	a.src.Update("radio", "playing", map[string]string{"title": sp.Playing.Title.in(lang)})
 	wr := sp.WifiRaw
 	a.wifiFn = func() wifiStatus {
-		return wifiStatus{SSID: fmt.Sprint(wr["ssid"]), BSSID: fmt.Sprint(wr["bssid"]), FreqMHz: toInt(wr["freq"]), RSSI: toInt(wr["rssi"]), LinkMbps: toInt(wr["link_mbps"]),
-			State: "COMPLETED", Gateway: fmt.Sprint(wr["gateway"]), LossPct: toInt(wr["loss_pct"]), RttMs: float64(toInt(wr["rtt_ms"])), Good: true,
+		return wifiStatus{SSID: fmt.Sprint(wr["ssid"]), BSSID: fmt.Sprint(wr["bssid"]), FreqMHz: wamp.ToInt(wr["freq"]), RSSI: wamp.ToInt(wr["rssi"]), LinkMbps: wamp.ToInt(wr["link_mbps"]),
+			State: "COMPLETED", Gateway: fmt.Sprint(wr["gateway"]), LossPct: wamp.ToInt(wr["loss_pct"]), RttMs: float64(wamp.ToInt(wr["rtt_ms"])), Good: true,
 			LastCheck: now, Log: toStrings(wr["log"])}
 	}
 	a.btFn = func() btState { return btState{} }

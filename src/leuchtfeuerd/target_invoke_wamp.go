@@ -2,7 +2,7 @@ package main
 
 import "leuchtfeuer/wamp"
 
-// Gemeinsamer WAMP-Client (src/wamp): kurze Namen für diesen Kern.
+// Gemeinsamer WAMP-Client (src/wamp): kurze Namen für den Invoke-Teil.
 type hub = wamp.Hub
 
 func newHub() *hub                  { return wamp.NewHub(wamp.Addr) }

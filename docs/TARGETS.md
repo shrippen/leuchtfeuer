@@ -55,6 +55,7 @@ func init() {
 		ButtonNames: []string{"play", "plus", "minus"},
 		ring:        &ringSpec{writer: newMyRing, led: newMyLED},
 		SoundDirs:   nil,                       // vendor WAV sounds that can be replaced (vendorSounds)
+		UpdateFiles: nil,                       // vendor config files a web update may also replace
 		Link:        "", linkOK: nil,           // vendor software to show as connected in the status
 	})
 }
@@ -71,7 +72,7 @@ Add a case to `TestTargetsAndCapabilities` in `target_test.go`.
 
 ### 2. Hook: `targets/<id>/target.sh`
 
-Loaded by the shared `device/leuchtfeuer/hook.sh`. Sets defaults and may define four functions:
+Loaded by the shared `device/leuchtfeuer/hook.sh`. Sets defaults and may define six functions:
 
 ```sh
 TARGET_ID=mybox
@@ -84,6 +85,8 @@ target_init(){ :; }            # once at start (bind mounts, restart vendor serv
 target_tick(){ :; }            # every 30 s (keep SSH up, switch things off again)
 target_fw_rules(){ :; }        # extra iptables rules, one per line, e.g. "-i p2p0 -p tcp --dport 443 -j RETURN"
 target_net(){ :; }             # network ready? Called until it succeeds, then every 6 h; the clock is set after it
+target_update_note(){ :; }     # apply-update.sh: "apply" (in the stage directory, before replacing) or "rollback"; note whether the vendor software must restart
+target_update_restart(){ :; }  # apply-update.sh: restart the vendor software if noted (after the services are restarted)
 ```
 
 Who starts the hook is up to the device: the Invoke uses a dnsmasq hook (`targets/invoke/boot.sh`), `generic` a systemd
