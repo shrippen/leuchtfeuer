@@ -87,6 +87,21 @@ func TestUpdatePathsAndExtract(t *testing.T) {
 	}
 }
 
+// .remove darf nur Pfade nennen, die ein Update auch ersetzen darf (nie Einstellungen, Schlüssel, Pfade außerhalb).
+func TestRemoveListChecked(t *testing.T) {
+	for _, bad := range []string{"config", "authorized_keys", "secret.key", "../../etc/x", "/etc/passwd", "bin/../config"} {
+		pkg := mkTarGz(t, map[string]string{"VERSION": "v2", ".remove": "services/volume-sync.sh\n" + bad + "\n"})
+		if _, err := extractUpdate(bytes.NewReader(pkg), t.TempDir()); err == nil {
+			t.Errorf(".remove mit %q angenommen", bad)
+		}
+	}
+	good := "services/volume-sync.sh\nservices/invoked.sh\nbin/invoked\nlib/ladspa/invoke-viz-tap.so\nlib/ladspa/invoke-eq.so\n"
+	pkg := mkTarGz(t, map[string]string{"VERSION": "v2", ".remove": good})
+	if _, err := extractUpdate(bytes.NewReader(pkg), t.TempDir()); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func TestBackupRoundTrip(t *testing.T) {
 	src := t.TempDir()
 	dataDir = src
