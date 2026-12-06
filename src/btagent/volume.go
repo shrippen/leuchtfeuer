@@ -21,6 +21,13 @@ import (
 
 var errNotConnected = errors.New("leuchtfeuerd nicht verbunden")
 
+// bluealsa (v3.1): Transport des Empfangs-PCM, Signale des Managers.
+const (
+	a2dpSink     = "A2DP-sink"
+	sigPCMAdded  = "org.bluealsa.Manager1.PCMAdded"
+	sigPCMRemove = "org.bluealsa.Manager1.PCMRemoved"
+)
+
 func musicToPhone(n int) int { return (n*127 + 50) / 100 }
 func phoneToMusic(p int) int { return (p*100 + 63) / 127 }
 
@@ -35,6 +42,7 @@ type volState struct {
 	sentPhone  echoes    // ans Handy gesetzte Werte (0..127)
 	sentDevice echoes    // ans Gerät gesetzte Werte (%)
 	lastSent   time.Time // letzte eigene Änderung, Gerät oder Handy
+	connected  time.Time // Zeitpunkt, zu dem das Handy verbunden wurde
 }
 
 var vs = newVolState(setPhone, postVolume)
@@ -59,7 +67,7 @@ func findPCM() dbus.ObjectPath {
 		return ""
 	}
 	for p, props := range pcms {
-		if t, _ := props["Transport"].Value().(string); t == "A2DP-sink" {
+		if t, _ := props["Transport"].Value().(string); t == a2dpSink {
 			return p
 		}
 	}
@@ -183,11 +191,18 @@ func (s *volState) onVolume(n int) {
 func (s *volState) onPhone(p int) {
 	now := time.Now()
 	s.mu.Lock()
+	if s.pcm == "" {
+		s.mu.Unlock()
+		return // kein Handy verbunden: Startwert des Handys ist keine Änderung
+	}
 	known := p == s.lastPhone
 	s.lastPhone = p
-	if known || s.sentPhone.echo(p, now) {
+
+	// Kurz nach dem Verbinden meldet das Handy noch seinen alten Wert; der Abgleich holt es aufs Gerät.
+	settling := now.Sub(s.connected) <= echoWindow
+	if known || settling || s.sentPhone.echo(p, now) {
 		s.mu.Unlock()
-		return // Echo unserer eigenen Änderung
+		return // Echo unserer eigenen Änderung oder alter Wert gleich nach dem Verbinden
 	}
 
 	// Ziel gleich vormerken: Folgestufen vergleichen mit ihm, nicht mit dem noch ausstehenden Echo.
@@ -224,6 +239,7 @@ func (s *volState) onTick(pcm dbus.ObjectPath, now time.Time) {
 	s.pcm = pcm
 	if changed {
 		s.lastPhone = -1
+		s.connected = now
 	}
 	cur, last := s.cur, s.lastPhone
 	quiet := now.Sub(s.lastSent) > echoWindow
@@ -246,6 +262,23 @@ func (s *volState) onTick(pcm dbus.ObjectPath, now time.Time) {
 	s.toPhone(pcm, p)
 }
 
+// onRemoved: das PCM verschwindet (Handy getrennt), auch wenn es gleich unter demselben Pfad wiederkommt.
+func (s *volState) onRemoved(pcm dbus.ObjectPath) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if pcm != s.pcm {
+		return
+	}
+	s.pcm = ""
+	s.lastPhone = -1
+}
+
+// onAdded: ein A2DP-PCM erscheint (Handy verbunden); wie onTick bei neuem Pfad.
+func (s *volState) onAdded(pcm dbus.ObjectPath, now time.Time) {
+	s.onRemoved(pcm)
+	s.onTick(pcm, now)
+}
+
 func volumeLoop() {
 	sigs := make(chan *dbus.Signal, 32)
 	bus.Signal(sigs)
@@ -254,10 +287,19 @@ func volumeLoop() {
 		dbus.WithMatchMember("PropertiesChanged")); err != nil {
 		log.Printf("Match: %v", err)
 	}
+	// Trennen und Verbinden unter demselben Pfad binnen eines Ticks sieht onTick nicht.
+	if err := bus.AddMatchSignal(dbus.WithMatchSender("org.bluealsa"),
+		dbus.WithMatchInterface("org.bluealsa.Manager1")); err != nil {
+		log.Printf("Match: %v", err)
+	}
 	tick := time.NewTicker(time.Second)
 	for {
 		select {
 		case sg := <-sigs:
+			if sg.Name == sigPCMAdded || sg.Name == sigPCMRemove {
+				onManager(sg)
+				continue
+			}
 			if len(sg.Body) < 2 || !strings.HasPrefix(string(sg.Path), "/org/bluealsa/") {
 				continue
 			}
@@ -272,5 +314,24 @@ func volumeLoop() {
 		case <-tick.C:
 			vs.onTick(findPCM(), time.Now())
 		}
+	}
+}
+
+// onManager verarbeitet PCMAdded und PCMRemoved von bluealsa.
+func onManager(sg *dbus.Signal) {
+	if len(sg.Body) < 1 {
+		return
+	}
+	pcm, _ := sg.Body[0].(dbus.ObjectPath)
+	if sg.Name == sigPCMRemove {
+		vs.onRemoved(pcm)
+		return
+	}
+	if len(sg.Body) < 2 {
+		return
+	}
+	props, _ := sg.Body[1].(map[string]dbus.Variant)
+	if t, _ := props["Transport"].Value().(string); t == a2dpSink {
+		vs.onAdded(pcm, time.Now())
 	}
 }
