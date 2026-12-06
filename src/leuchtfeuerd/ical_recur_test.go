@@ -1,6 +1,7 @@
 package main
 
 import (
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -53,5 +54,71 @@ func TestICSRecurrence(t *testing.T) {
 		if g := strings.Join(got, " "); g != c.want {
 			t.Errorf("%s: %q, erwartet %q", c.name, g, c.want)
 		}
+	}
+}
+
+// stepSkip: die frühere schrittweise Fassung von skipTo, Referenz für den Sprung.
+func stepSkip(c *recur, p, from time.Time) time.Time {
+	for i := 0; i < 200000; i++ {
+		next := c.step(p)
+		if !next.Before(from.AddDate(0, 0, -40)) {
+			break
+		}
+		p = next
+	}
+	return p
+}
+
+func TestSkipToMatchesSteps(t *testing.T) {
+	zones := []string{"UTC", "Europe/Berlin", "America/New_York", "Pacific/Auckland", "Asia/Kolkata"}
+	starts := []string{"2000-01-01", "2003-03-30", "2010-10-31", "2019-02-28", "2024-12-31", "2026-03-29"}
+	clocks := []struct{ h, m int }{{0, 0}, {1, 30}, {3, 30}, {10, 0}, {23, 59}} // nicht 2:30: Sommerzeitlücke, die Schrittfolge driftet dort
+	froms := []string{"2026-01-01", "2026-03-29", "2026-03-30", "2026-10-25", "2026-11-01", "2027-06-15"}
+
+	for _, zn := range zones {
+		loc, err := time.LoadLocation(zn)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, freq := range []string{"DAILY", "WEEKLY"} {
+			for _, interval := range []int{1, 2, 3, 7, 13} {
+				for _, s := range starts {
+					for _, cl := range clocks {
+						d, _ := time.ParseInLocation("2006-01-02", s, loc)
+						start := time.Date(d.Year(), d.Month(), d.Day(), cl.h, cl.m, 0, 0, loc)
+						rule := map[string]string{"FREQ": freq, "INTERVAL": strconv.Itoa(interval)}
+						c := newRecur(icsEvent{start: start, rrule: rule})
+						for _, f := range froms {
+							from, _ := time.ParseInLocation("2006-01-02", f, loc)
+							want := stepSkip(c, c.first(), from)
+							if got := c.skipTo(c.first(), from); !got.Equal(want) {
+								t.Fatalf("%s %s/%d start %v from %s: %v, erwartet %v", zn, freq, interval, start, f, got, want)
+							}
+						}
+					}
+				}
+			}
+		}
+	}
+}
+
+// Viele alte Serien dürfen eventsOn nicht lahmlegen (fremder Kalender).
+func TestEventsOnManyOldSeries(t *testing.T) {
+	const series = 2000
+	loc := time.UTC
+	start := time.Date(1900, 1, 1, 10, 0, 0, 0, loc)
+	evs := make([]icsEvent, series)
+	for i := range evs {
+		evs[i] = icsEvent{uid: strconv.Itoa(i), summary: "x", start: start, dur: time.Hour,
+			rrule: map[string]string{"FREQ": "DAILY"}, exdates: map[int64]bool{}}
+	}
+
+	t0 := time.Now()
+	got := eventsOn(evs, time.Date(2026, 3, 1, 0, 0, 0, 0, loc), loc)
+	if len(got) != series {
+		t.Fatalf("%d Termine, erwartet %d", len(got), series)
+	}
+	if d := time.Since(t0); d > 2*time.Second {
+		t.Errorf("eventsOn brauchte %v", d)
 	}
 }

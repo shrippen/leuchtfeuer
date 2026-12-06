@@ -450,8 +450,37 @@ func (c *recur) byDayIn(y int, mo time.Month, days int) []time.Time {
 	return out
 }
 
+// jumpTo: bei DAILY/WEEKLY per Tagesrechnung bis eine Periode vor das Ziel (from - 40 Tage)
+// springen, damit skipTo nur noch wenige Schritte geht; sonst p unverändert.
+func (c *recur) jumpTo(p, from time.Time) time.Time {
+	var periodDays int
+	switch c.freq {
+	case "DAILY":
+		periodDays = c.interval
+	case "WEEKLY":
+		periodDays = 7 * c.interval
+	default:
+		return p
+	}
+
+	target := from.AddDate(0, 0, -40)
+	days := dayNumber(target) - dayNumber(p)
+	n := days/periodDays - 1 // eine Periode Reserve: p bleibt sicher vor dem Ziel
+	if n <= 0 {
+		return p
+	}
+	return p.AddDate(0, 0, n*periodDays)
+}
+
+// dayNumber: Tage seit der Epoche nach dem Kalenderdatum von t (Zeitzone von t).
+func dayNumber(t time.Time) int {
+	y, m, d := t.Date()
+	return int(time.Date(y, m, d, 0, 0, 0, 0, time.UTC).Unix() / 86400)
+}
+
 // skipTo: Perioden weit vor from überspringen (tägliche Termine seit Jahren); nur ohne COUNT.
 func (c *recur) skipTo(p, from time.Time) time.Time {
+	p = c.jumpTo(p, from)
 	for i := 0; i < 200000; i++ {
 		next := c.step(p)
 		if !next.Before(from.AddDate(0, 0, -40)) {
