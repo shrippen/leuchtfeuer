@@ -4,16 +4,18 @@
 #   tools/build-shairport.sh [tag]   -> build/shairport/shairport-sync
 #
 # TLS: mbedTLS (LTS, statisch) statt des OpenSSL 1.0.2 aus Xenial. Xenials libssl/libcrypto sind seit 2019 ohne
-# Sicherheitsunterhalt; shairport-sync 4.x unterstützt mbedTLS 3.x ausdrücklich (MBEDTLS_VERSION_MAJOR == 3).
+# Sicherheitsunterhalt; shairport-sync 5.x unterstützt mbedTLS 3.x (und 4.x).
 # mbedTLS ist zudem klein und wird hier schon für Tidal Connect verwendet (tools/build-curl-tidal.sh).
 #
-# 4.x statt der alten 3.3.9: die 3er-Linie wird nicht mehr gepflegt. AirPlay 2 bleibt aus (--with-airplay-2 würde
-# libplist, libsodium, libgcrypt und FFmpeg nachziehen); AirPlay 1 braucht davon nichts.
+# 5.x statt 4.x/3.x: ältere Linien werden nicht mehr gepflegt. AirPlay 2 bleibt aus (--with-airplay-2 würde
+# libplist, libsodium, libgcrypt und FFmpeg nachziehen); AirPlay 1 braucht davon nichts. FFmpeg ist seit 5.0 Standard
+# für ALAC und wird mit --without-ffmpeg abgewählt (zu groß); stattdessen Apples ALAC-Dekoder (laut Upstream veraltet,
+# aber klein und hier bewährt). tinysvcmdns ist laut Upstream veraltet, erspart aber avahi auf dem Gerät.
 # Die Prüfsumme von mbedTLS entspricht der des GitHub-Releases. Bei neuen Versionen beide zusammen anpassen.
 set -euo pipefail
 here=$(cd "$(dirname "$0")/.." && pwd)
 . "$here/tools/docker-run.sh"
-tag=${1:-4.3.7}
+tag=${1:-5.6.3}
 out=$here/build/shairport
 MBED_VER=3.6.7
 MBED_SHA=a7e8bcbec0e6f761b4af24f25677626b35f762f68eef79c08677a363212d11f6
@@ -25,7 +27,7 @@ docker image inspect invoke-xenial-armhf-bt >/dev/null 2>&1 && \
   ! drun invoke-xenial-armhf-bt test -e /usr/include/popt.h 2>/dev/null && docker rmi invoke-xenial-armhf-bt >/dev/null
 docker image inspect invoke-xenial-armhf-bt >/dev/null 2>&1 || \
   docker build -q -t invoke-xenial-armhf-bt -f "$here/tools/docker/xenial-armhf-bt.Dockerfile" "$here/tools/docker"
-drun -v "$out:/out" -v "$here/tools/patches:/patches:ro" -e TAG="$tag" -e MBED_VER=$MBED_VER -e MBED_SHA=$MBED_SHA invoke-xenial-armhf-bt bash -euc '
+drun -v "$out:/out" -e TAG="$tag" -e MBED_VER=$MBED_VER -e MBED_SHA=$MBED_SHA invoke-xenial-armhf-bt bash -euc '
   H=arm-linux-gnueabihf; M=/opt/mbed
   export PKG_CONFIG_LIBDIR=/usr/lib/$H/pkgconfig:/usr/share/pkgconfig
   cd /tmp
@@ -43,19 +45,13 @@ drun -v "$out:/out" -v "$here/tools/patches:/patches:ro" -e TAG="$tag" -e MBED_V
   export PKG_CONFIG_PATH=/opt/alac/lib/pkgconfig
   git clone -q --depth 1 --branch "$TAG" https://github.com/mikebrady/shairport-sync.git && cd shairport-sync
   git rev-parse HEAD > /out/source.commit
-  # 4.3.7 benutzt mit mbedTLS 3 Verschluesselung statt Signatur fuer Apple-Challenge.
-  # Kleiner Backport aus 5.6.2; andere Tags bleiben unveraendert.
-  : > /out/source.patch
-  if [ "$TAG" = 4.3.7 ]; then
-    AUTH_PATCH=/patches/shairport-sync-4.3.7-mbedtls3-auth.patch
-    git apply --check "$AUTH_PATCH"
-    git apply "$AUTH_PATCH"
-    cp "$AUTH_PATCH" /out/source.patch
-  fi
+  # Apple-Challenge: ab 5.6.2 signiert shairport-sync mit mbedTLS 3 (mbedtls_pk_sign), davor verschlüsselte es.
+  # Fehlt der Aufruf, wäre die Challenge falsch; dann abbrechen.
+  grep -q "mbedtls_pk_sign(&pkctx, MBEDTLS_MD_NONE" common.c || { echo "FEHLER: Apple-Challenge ohne mbedtls_pk_sign" >&2; exit 1; }
   autoreconf -fi >/dev/null 2>&1
   # LIBS mit mbedx509/mbedcrypto vorbelegen: configure prüft zuerst -lmbedtls allein, und das löst bei
   # statischem mbedTLS die Symbole der beiden anderen Teile nicht auf (die Prüfung schlüge sonst fehl).
-  ./configure --host=$H --with-alsa --with-ssl=mbedtls --with-tinysvcmdns --with-metadata --with-apple-alac \
+  ./configure --host=$H --with-alsa --with-ssl=mbedtls --with-tinysvcmdns --with-metadata --with-apple-alac --without-ffmpeg \
      CPPFLAGS="-I/opt/alac/include -I$M/include" LDFLAGS="-L$M/lib" CXXFLAGS="-I/opt/alac/include -O2" \
      LIBS="-lmbedx509 -lmbedcrypto" \
      --sysconfdir=/data/leuchtfeuer/shairport >/dev/null
