@@ -124,6 +124,14 @@ func TestCheckCalendar(t *testing.T) {
 		t.Errorf("morgen: %+v %v", got, err)
 	}
 
+}
+
+func TestCheckCalendarErrors(t *testing.T) {
+	ta := newTestApp(t, "2026-10-05 07:00:00")
+	ta.brief = newBriefing(ta.app)
+	srv := httptest.NewServer(http.NotFoundHandler())
+	t.Cleanup(srv.Close)
+
 	// webcal:// wird zu https://; der Testserver spricht kein TLS, also Fehler beim Abruf, nicht bei der Adresse
 	if _, err := ta.checkCalendar("webcal://"+strings.TrimPrefix(srv.URL, "http://")+"/cal.ics", 0); err == nil {
 		t.Error("webcal gegen http-Server: Fehler erwartet")
@@ -135,7 +143,7 @@ func TestCheckCalendar(t *testing.T) {
 	}
 
 	// Abruf schlägt fehl (404)
-	_, err = ta.checkCalendar(srv.URL+"/fehlt.ics", 0)
+	_, err := ta.checkCalendar(srv.URL+"/fehlt.ics", 0)
 	if err == nil || !strings.Contains(err.Error(), "404") {
 		t.Errorf("404: %v", err)
 	}

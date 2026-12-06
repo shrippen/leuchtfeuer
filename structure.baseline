@@ -27,7 +27,6 @@ src/leuchtfeuerd/ical.go	parseICS	ccn=38 length=92
 src/leuchtfeuerd/main.go	main	ccn=22 length=136
 src/leuchtfeuerd/mixer.go	sync	ccn=23
 src/leuchtfeuerd/mqtt.go	command	ccn=25
-src/leuchtfeuerd/options_ha_test.go	TestCheckCalendar	ccn=16
 src/leuchtfeuerd/output.go	Set	ccn=18
 src/leuchtfeuerd/output_test.go	TestOutputBluetooth	ccn=22
 src/leuchtfeuerd/output_test.go	TestOutputCardsAndConf	ccn=18
