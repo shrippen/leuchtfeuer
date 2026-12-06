@@ -25,7 +25,7 @@ docker image inspect invoke-xenial-armhf-bt >/dev/null 2>&1 && \
   ! drun invoke-xenial-armhf-bt test -e /usr/include/popt.h 2>/dev/null && docker rmi invoke-xenial-armhf-bt >/dev/null
 docker image inspect invoke-xenial-armhf-bt >/dev/null 2>&1 || \
   docker build -q -t invoke-xenial-armhf-bt -f "$here/tools/docker/xenial-armhf-bt.Dockerfile" "$here/tools/docker"
-drun -v "$out:/out" -e TAG="$tag" -e MBED_VER=$MBED_VER -e MBED_SHA=$MBED_SHA invoke-xenial-armhf-bt bash -euc '
+drun -v "$out:/out" -v "$here/tools/patches:/patches:ro" -e TAG="$tag" -e MBED_VER=$MBED_VER -e MBED_SHA=$MBED_SHA invoke-xenial-armhf-bt bash -euc '
   H=arm-linux-gnueabihf; M=/opt/mbed
   export PKG_CONFIG_LIBDIR=/usr/lib/$H/pkgconfig:/usr/share/pkgconfig
   cd /tmp
@@ -43,6 +43,15 @@ drun -v "$out:/out" -e TAG="$tag" -e MBED_VER=$MBED_VER -e MBED_SHA=$MBED_SHA in
   export PKG_CONFIG_PATH=/opt/alac/lib/pkgconfig
   git clone -q --depth 1 --branch "$TAG" https://github.com/mikebrady/shairport-sync.git && cd shairport-sync
   git rev-parse HEAD > /out/source.commit
+  # 4.3.7 benutzt mit mbedTLS 3 Verschluesselung statt Signatur fuer Apple-Challenge.
+  # Kleiner Backport aus 5.6.2; andere Tags bleiben unveraendert.
+  : > /out/source.patch
+  if [ "$TAG" = 4.3.7 ]; then
+    AUTH_PATCH=/patches/shairport-sync-4.3.7-mbedtls3-auth.patch
+    git apply --check "$AUTH_PATCH"
+    git apply "$AUTH_PATCH"
+    cp "$AUTH_PATCH" /out/source.patch
+  fi
   autoreconf -fi >/dev/null 2>&1
   # LIBS mit mbedx509/mbedcrypto vorbelegen: configure prüft zuerst -lmbedtls allein, und das löst bei
   # statischem mbedTLS die Symbole der beiden anderen Teile nicht auf (die Prüfung schlüge sonst fehl).
