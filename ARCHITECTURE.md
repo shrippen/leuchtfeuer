@@ -88,7 +88,7 @@ Linux).
 | Change | Touch |
 |---|---|
 | A new device | `src/leuchtfeuerd/target_<id>.go`, `targets/<id>/`, `docs/TARGETS.md` |
-| A new receiver | Its start script in `device/leuchtfeuer/services/` (or `targets/<id>/services/`), `tools/build-<name>.sh` and `build.sh`, the packaging of each target (`targets/<id>/assemble.sh`, `targets/generic/setup.sh`, `install.sh`), its name in `mixer.go`, the audio chain; until they are derived, its labels in `web/core.js` and `custom_components/leuchtfeuer/` |
+| A new receiver | Its start script in `device/leuchtfeuer/services/` (or `targets/<id>/services/`), `tools/build-<name>.sh` and `build.sh`, the packaging of each target (`targets/<id>/assemble.sh`, `targets/generic/setup.sh`, `install.sh`), its name in `mixer.go`, the audio chain; until they are derived, its labels in `web/core.js`, `web/pages/settings.js` and `custom_components/leuchtfeuer/` |
 | A new named action | Its steps in the file of their topic, the action in `Do` and the list of names in `app.go`; `docs/API.md`; until they are derived, the labels in `web/pages/buttons.js` and the lists in `custom_components/leuchtfeuer/` |
 | A new setting | `store.go` (field and default), its check, the page in `web/`, `docs/API.md` |
 | A new address of the API | `web.go`, `docs/API.md`; for Home Assistant also `custom_components/leuchtfeuer/api.py` |
