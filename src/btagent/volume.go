@@ -21,6 +21,13 @@ import (
 
 var errNotConnected = errors.New("leuchtfeuerd nicht verbunden")
 
+// bluealsa (v3.1): Transport des Empfangs-PCM, Signale des Managers.
+const (
+	a2dpSink     = "A2DP-sink"
+	sigPCMAdded  = "org.bluealsa.Manager1.PCMAdded"
+	sigPCMRemove = "org.bluealsa.Manager1.PCMRemoved"
+)
+
 func musicToPhone(n int) int { return (n*127 + 50) / 100 }
 func phoneToMusic(p int) int { return (p*100 + 63) / 127 }
 
@@ -60,7 +67,7 @@ func findPCM() dbus.ObjectPath {
 		return ""
 	}
 	for p, props := range pcms {
-		if t, _ := props["Transport"].Value().(string); t == "A2DP-sink" {
+		if t, _ := props["Transport"].Value().(string); t == a2dpSink {
 			return p
 		}
 	}
@@ -195,7 +202,7 @@ func (s *volState) onPhone(p int) {
 	settling := now.Sub(s.connected) <= echoWindow
 	if known || settling || s.sentPhone.echo(p, now) {
 		s.mu.Unlock()
-		return // Echo unserer eigenen Änderung
+		return // Echo unserer eigenen Änderung oder alter Wert gleich nach dem Verbinden
 	}
 
 	// Ziel gleich vormerken: Folgestufen vergleichen mit ihm, nicht mit dem noch ausstehenden Echo.
@@ -289,7 +296,7 @@ func volumeLoop() {
 	for {
 		select {
 		case sg := <-sigs:
-			if sg.Name == "org.bluealsa.Manager1.PCMAdded" || sg.Name == "org.bluealsa.Manager1.PCMRemoved" {
+			if sg.Name == sigPCMAdded || sg.Name == sigPCMRemove {
 				onManager(sg)
 				continue
 			}
@@ -316,7 +323,7 @@ func onManager(sg *dbus.Signal) {
 		return
 	}
 	pcm, _ := sg.Body[0].(dbus.ObjectPath)
-	if sg.Name == "org.bluealsa.Manager1.PCMRemoved" {
+	if sg.Name == sigPCMRemove {
 		vs.onRemoved(pcm)
 		return
 	}
@@ -324,7 +331,7 @@ func onManager(sg *dbus.Signal) {
 		return
 	}
 	props, _ := sg.Body[1].(map[string]dbus.Variant)
-	if t, _ := props["Transport"].Value().(string); t == "A2DP-sink" {
+	if t, _ := props["Transport"].Value().(string); t == a2dpSink {
 		vs.onAdded(pcm, time.Now())
 	}
 }
