@@ -4,6 +4,7 @@ import (
 	"os"
 	"reflect"
 	"regexp"
+	"strings"
 	"testing"
 )
 
@@ -44,5 +45,34 @@ func TestSourceLabelsInWeb(t *testing.T) {
 		if !labels[n] {
 			t.Errorf("app.js SRC ohne Beschriftung für %q", n)
 		}
+	}
+}
+
+// Briefing und Raumeinmessung erscheinen wie Empfänger in "was spielt gerade" und in den Messwerten.
+func TestBriefingListedAndMetered(t *testing.T) {
+	ta := newTestApp(t, "2026-10-01 20:00:00")
+	ta.src.Update("briefing", "playing", nil)
+
+	found := false
+	for _, s := range ta.src.List() {
+		found = found || s.Name == "briefing"
+	}
+	if !found {
+		t.Fatalf("briefing fehlt in List(): %+v", ta.src.List())
+	}
+
+	// Statusquellen wie in TestMetricsFormat, damit writeMetrics ohne Gerät läuft
+	ta.sysFn = func() sysStatus { return sysStatus{} }
+	ta.svcFn = func() []serviceInfo { return nil }
+	ta.clkFn = func() clockStatus { return clockStatus{} }
+	ta.wifiFn = func() wifiStatus { return wifiStatus{} }
+	ta.btFn = func() btState { return btState{} }
+	ta.mqttOK = func() bool { return false }
+	ta.logs = newLogHub(nil)
+	var out strings.Builder
+	(&webServer{app: ta.app}).writeMetrics(&out)
+	want := `leuchtfeuer_source_playing{source="briefing"} 1`
+	if !strings.Contains(out.String(), want) {
+		t.Fatalf("Messwert %q fehlt", want)
 	}
 }
