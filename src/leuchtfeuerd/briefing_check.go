@@ -25,7 +25,7 @@ func (it *BriefItem) check(n int) error {
 	return nil
 }
 
-// check setzt die Sprache, prüft Ort, Bausteine, Sprachausgabe und Folge-Quelle.
+// check setzt die Sprache, prüft Ort, Bausteine, dann die Ausgabe.
 func (v *BriefingSettings) check() error {
 	if v.Lang != "en" {
 		v.Lang = "de"
@@ -41,6 +41,11 @@ func (v *BriefingSettings) check() error {
 			return err
 		}
 	}
+	return v.checkOutput()
+}
+
+// checkOutput prüft Sprachausgabe und Folge-Quelle.
+func (v *BriefingSettings) checkOutput() error {
 	if v.TTS != "" && v.TTS != "ha" && v.TTS != "url" {
 		return fmt.Errorf("Sprachausgabe: ha, url oder leer")
 	}
