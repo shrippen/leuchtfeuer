@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"errors"
 	"log"
 	"strings"
 	"sync"
@@ -18,6 +19,8 @@ import (
 // bluealsa läuft mit --a2dp-volume und dämpft nicht selbst. Das Gerät ist Master: verbindet sich ein
 // Handy, bekommt es den Wert des Geräts.
 
+var errNotConnected = errors.New("leuchtfeuerd nicht verbunden")
+
 func musicToPhone(n int) int { return (n*127 + 50) / 100 }
 func phoneToMusic(p int) int { return (p*100 + 63) / 127 }
 
@@ -26,9 +29,28 @@ type volState struct {
 	cur       int // Lautstärke der Gruppe "music" in % (-1 = unbekannt)
 	lastPhone int // zuletzt bekannter Wert am Handy (0..127, -1 = unbekannt)
 	pcm       dbus.ObjectPath
+	toPhone   func(pcm dbus.ObjectPath, p int) // setzt die Handy-Lautstärke
+	toDevice  func(n int) error                // setzt die Lautstärke des Geräts
+
+	sentPhone  echoes    // ans Handy gesetzte Werte (0..127)
+	sentDevice echoes    // ans Gerät gesetzte Werte (%)
+	lastSent   time.Time // letzte eigene Änderung, Gerät oder Handy
 }
 
-var vs = &volState{cur: -1, lastPhone: -1}
+var vs = newVolState(setPhone, postVolume)
+
+func newVolState(toPhone func(dbus.ObjectPath, int), toDevice func(int) error) *volState {
+	return &volState{cur: -1, lastPhone: -1, toPhone: toPhone, toDevice: toDevice,
+		sentPhone: echoes{}, sentDevice: echoes{}}
+}
+
+// postVolume setzt die Lautstärke des Geräts über leuchtfeuerd.
+func postVolume(n int) error {
+	if !lf.Connected() {
+		return errNotConnected
+	}
+	return lf.Post("/volume", map[string]int{"volume": n}, nil)
+}
 
 // findPCM liefert den Pfad des A2DP-Empfangs-PCM (leer, wenn kein Handy verbunden ist).
 func findPCM() dbus.ObjectPath {
@@ -100,46 +122,116 @@ func setupBus() {
 	go lf.Run()
 }
 
+// echoWindow: so lange gilt ein selbst gesetzter Wert als Echo. Gerät und Handy melden verspätet; ändert
+// das Handy schnell mehrere Stufen (42, 51, 57/127), kommen die Echos des Geräts (33, 40, 45 %) erst danach.
+// Ohne dieses Fenster gingen sie als neue Änderung ans Handy zurück, und die Werte kreisten endlos.
+const echoWindow = 2 * time.Second
+
+// echoes: selbst gesetzte Werte mit Zeitpunkt.
+type echoes map[int]time.Time
+
+// echo meldet, ob v ein selbst gesetzter Wert innerhalb von echoWindow ist; räumt Abgelaufenes ab.
+func (e echoes) echo(v int, now time.Time) bool {
+	for k, t := range e {
+		if now.Sub(t) > echoWindow {
+			delete(e, k)
+		}
+	}
+	_, ok := e[v]
+	return ok
+}
+
+// sendPhone merkt sich den Wert fürs Handy als eigenen (Aufruf mit gehaltenem mu) und liefert ihn.
+func (s *volState) sendPhone(n int, now time.Time) int {
+	p := musicToPhone(n)
+	s.lastPhone = p
+	s.sentPhone[p] = now
+	s.lastSent = now
+	return p
+}
+
 // onVolume: das Gerät (Drehrad, Weboberfläche ...) hat die Lautstärke geändert.
 func (s *volState) onVolume(n int) {
+	now := time.Now()
 	s.mu.Lock()
 	first := s.cur < 0
 	s.cur = n
 	pcm, last := s.pcm, s.lastPhone
-	push := pcm != "" && (last < 0 || phoneToMusic(last) != n)
+	echo := s.sentDevice.echo(n, now)
+	push := pcm != "" && !echo && (last < 0 || phoneToMusic(last) != n)
+	p := last
 	if push {
-		s.lastPhone = musicToPhone(n)
+		p = s.sendPhone(n, now)
 	}
-	p := s.lastPhone
 	s.mu.Unlock()
+
 	if first {
 		log.Printf("Lautstärke %d %%", n)
 	}
 	if push {
 		log.Printf("Gerät %d %% -> Handy %d/127", n, p)
-		setPhone(pcm, p)
+		s.toPhone(pcm, p)
 	}
 }
 
 // onPhone verarbeitet eine Änderung der Handy-Lautstärke.
 func (s *volState) onPhone(p int) {
+	now := time.Now()
 	s.mu.Lock()
-	if p == s.lastPhone {
+	known := p == s.lastPhone
+	s.lastPhone = p
+	if known || s.sentPhone.echo(p, now) {
 		s.mu.Unlock()
 		return // Echo unserer eigenen Änderung
 	}
-	s.lastPhone = p
-	cur := s.cur
-	s.mu.Unlock()
+
+	// Ziel gleich vormerken: Folgestufen vergleichen mit ihm, nicht mit dem noch ausstehenden Echo.
 	target := phoneToMusic(p)
-	if !lf.Connected() || cur < 0 || target == cur {
+	cur := s.cur
+	if cur >= 0 && target != cur {
+		s.cur = target
+		s.sentDevice[target] = now
+		s.lastSent = now
+	}
+	s.mu.Unlock()
+
+	if cur < 0 || target == cur {
 		return
 	}
-	if err := lf.Post("/volume", map[string]int{"volume": target}, nil); err != nil {
+	if err := s.toDevice(target); err != nil {
 		log.Printf("Lautstärke setzen: %v", err)
 		return
 	}
 	log.Printf("Handy %d/127 -> Gerät %d %%", p, target)
+}
+
+// onTick: Handy verbunden oder getrennt; nach Ruhe Handy auf den Wert des Geräts bringen (Gerät ist Master).
+func (s *volState) onTick(pcm dbus.ObjectPath, now time.Time) {
+	s.mu.Lock()
+	changed := pcm != s.pcm
+	s.pcm = pcm
+	if changed {
+		s.lastPhone = -1
+	}
+	cur, last := s.cur, s.lastPhone
+	quiet := now.Sub(s.lastSent) > echoWindow
+	differs := last >= 0 && phoneToMusic(last) != cur
+	push := pcm != "" && cur >= 0 && (changed || (quiet && differs))
+	p := last
+	if push {
+		p = s.sendPhone(cur, now)
+	}
+	s.mu.Unlock()
+
+	if !push {
+		return
+	}
+	if changed {
+		log.Printf("Handy verbunden (%s): Gerät %d %% -> Handy %d/127", pcm, cur, p)
+	} else {
+		log.Printf("Abgleich: Gerät %d %% -> Handy %d/127", cur, p)
+	}
+	s.toPhone(pcm, p)
 }
 
 func volumeLoop() {
@@ -166,24 +258,7 @@ func volumeLoop() {
 				vs.onPhone(int(packed>>8) & 0x7f)
 			}
 		case <-tick.C:
-			now := findPCM()
-			vs.mu.Lock()
-			changed := now != vs.pcm
-			vs.pcm = now
-			cur := vs.cur
-			if changed {
-				vs.lastPhone = -1
-			}
-			vs.mu.Unlock()
-			if changed && now != "" && cur >= 0 {
-				// neues Handy: es übernimmt die Lautstärke des Geräts
-				p := musicToPhone(cur)
-				vs.mu.Lock()
-				vs.lastPhone = p
-				vs.mu.Unlock()
-				log.Printf("Handy verbunden (%s): Gerät %d %% -> Handy %d/127", now, cur, p)
-				setPhone(now, p)
-			}
+			vs.onTick(findPCM(), time.Now())
 		}
 	}
 }
