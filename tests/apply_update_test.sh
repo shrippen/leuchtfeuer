@@ -78,4 +78,24 @@ rm -rf $T/s; mkdir -p $T/s; echo v5 > $T/s/VERSION; echo pod5 > $T/s/podium.conf
 cp "$ROOT/targets/invoke/target.sh" $T/s/target.sh
 sh "$ROOT/device/leuchtfeuer/apply-update.sh" apply $T/s norestart >/dev/null 2>&1
 check "Invoke: alte target.sh installiert, Paket bringt neue: podium.conf vermerkt" '[ "$(cat $T/r/leuchtfeuer-podium-changed)" = 1 ]'
+
+# .remove darf nichts löschen, was aus dem Installationsordner hinausführt oder Einstellungen betrifft
+rm -rf $T/d $T/s; mkdir -p $T/d/bin $T/s/bin
+echo v1 > $T/d/VERSION; : > $T/d/hook.log; echo cfg > $T/d/config; echo key > $T/d/authorized_keys
+echo aussen > $T/out; echo alt > $T/d/bin/weg
+echo v2 > $T/s/VERSION
+printf '%s\n' ../out "$T/out" /../out config authorized_keys bin/weg > $T/s/.remove
+sh "$ROOT/device/leuchtfeuer/apply-update.sh" apply $T/s norestart >/dev/null 2>&1
+check ".remove: Pfad mit .. oder / am Anfang wird nicht gelöscht" '[ -f $T/out ]'
+check ".remove: Einstellungen und Schlüssel bleiben" '[ -f $T/d/config ] && [ -f $T/d/authorized_keys ]'
+check ".remove: gültige Zeile wird weiter entfernt" '[ ! -e $T/d/bin/weg ]'
+
+# Umgehungsversuche der Sperre: nur Pfade unter bin/ lib/ services/ bluez/{bin,lib,libexec}/ dürfen entfernt werden
+rm -rf $T/d $T/s; mkdir -p $T/d/bin $T/s
+echo v1 > $T/d/VERSION; : > $T/d/hook.log; echo v2 > $T/s/VERSION
+for n in config authorized_keys host_ed25519 host_ecdsa sessions.json tokens.json leuchtfeuerd.json; do echo x > $T/d/$n; done
+printf '%s\n' ./config .//authorized_keys host_ed25519 host_ecdsa sessions.json tokens.json ./leuchtfeuerd.json > $T/s/.remove
+sh "$ROOT/device/leuchtfeuer/apply-update.sh" apply $T/s norestart >/dev/null 2>&1
+check ".remove: Einstellungen und Schlüssel in Umgehungsschreibweise bleiben" '[ $(ls $T/d | grep -c -x -e config -e authorized_keys -e host_ed25519 -e host_ecdsa -e sessions.json -e tokens.json -e leuchtfeuerd.json) = 7 ]'
+check ".remove: übersprungene Zeile nur einmal protokolliert" '[ "$(grep -c "host_ed25519" $T/d/hook.log)" = 1 ]'
 exit $fail

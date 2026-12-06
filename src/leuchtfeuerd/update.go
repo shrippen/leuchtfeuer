@@ -114,6 +114,31 @@ func allowedUpdatePath(p string) bool {
 	return false
 }
 
+const removeListName = ".remove"
+
+// removablePath: was .remove nennen darf: was ein Update ersetzen darf, dazu alte Tidal-Bibliotheken und dbus-Konfiguration.
+func removablePath(p string) bool {
+	if allowedUpdatePath(p) {
+		return true
+	}
+	p = path.Clean(strings.TrimPrefix(p, "./"))
+	return p == "tidal/dbus-system.conf" || strings.HasPrefix(p, "tidal/lib/")
+}
+
+// checkRemoveList: .remove darf nur removablePath nennen (nie Einstellungen oder Schlüssel).
+func checkRemoveList(file string) error {
+	b, err := os.ReadFile(file)
+	if err != nil {
+		return err
+	}
+	for _, line := range strings.Split(string(b), "\n") {
+		if line != "" && !removablePath(line) {
+			return fmt.Errorf("%s enthält unzulässigen Pfad %s", removeListName, line)
+		}
+	}
+	return nil
+}
+
 // extractUpdate packt das Paket nach dir aus (nur erlaubte Pfade, nur Dateien und Verzeichnisse).
 func extractUpdate(r io.Reader, dir string) (int, error) {
 	gz, err := gzip.NewReader(r)
@@ -149,6 +174,11 @@ func extractUpdate(r io.Reader, dir string) (int, error) {
 		f.Close()
 		if err != nil {
 			return n, err
+		}
+		if path.Clean(strings.TrimPrefix(h.Name, "./")) == removeListName {
+			if err := checkRemoveList(dst); err != nil {
+				return n, err
+			}
 		}
 		n++
 	}

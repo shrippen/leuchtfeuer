@@ -67,6 +67,21 @@ func TestPackageFilesAllowed(t *testing.T) {
 	}
 }
 
+// Zeilen der .remove der echten Pakete (tests/update_paths_test.sh): jede muss ein Update entfernen dürfen.
+func TestPackageRemoveAllowed(t *testing.T) {
+	list := os.Getenv("LEUCHTFEUER_REMOVE_LIST")
+	if list == "" {
+		t.Skip("LEUCHTFEUER_REMOVE_LIST nicht gesetzt (tests/update_paths_test.sh)")
+	}
+	b, err := os.ReadFile(list)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := checkRemoveList(list); err != nil {
+		t.Fatal(err, len(b))
+	}
+}
+
 func TestUpdatePathsAndExtract(t *testing.T) {
 	for p, ok := range map[string]bool{"bin/leuchtfeuerd": true, "./services/a.sh": true, "hook.sh": true, "lib/ladspa/x.so": true,
 		"config": false, "authorized_keys": false, "../etc/passwd": false, "bin/../config": false, "/bin/sh": false, "bluez/var/x": false} {
@@ -84,6 +99,21 @@ func TestUpdatePathsAndExtract(t *testing.T) {
 	}
 	if _, err := extractUpdate(bytes.NewReader(mkTarGz(t, map[string]string{"VERSION": "v2", "config": "X"})), t.TempDir()); err == nil {
 		t.Fatal("config im Update angenommen")
+	}
+}
+
+// .remove darf nur Pfade nennen, die ein Update auch ersetzen darf (nie Einstellungen, Schlüssel, Pfade außerhalb).
+func TestRemoveListChecked(t *testing.T) {
+	for _, bad := range []string{"config", "authorized_keys", "secret.key", "../../etc/x", "/etc/passwd", "bin/../config"} {
+		pkg := mkTarGz(t, map[string]string{"VERSION": "v2", ".remove": "services/volume-sync.sh\n" + bad + "\n"})
+		if _, err := extractUpdate(bytes.NewReader(pkg), t.TempDir()); err == nil {
+			t.Errorf(".remove mit %q angenommen", bad)
+		}
+	}
+	good := "services/volume-sync.sh\nservices/invoked.sh\nbin/invoked\nlib/ladspa/invoke-viz-tap.so\nlib/ladspa/invoke-eq.so\n"
+	pkg := mkTarGz(t, map[string]string{"VERSION": "v2", ".remove": good})
+	if _, err := extractUpdate(bytes.NewReader(pkg), t.TempDir()); err != nil {
+		t.Fatal(err)
 	}
 }
 
