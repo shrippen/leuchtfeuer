@@ -49,14 +49,14 @@ restart_all(){
   sh $D/boot.sh init
 }
 
-# Zeilen aus .remove als ./Pfad. Erlaubt nur, was ein Update auch ersetzen darf (wie allowedUpdatePath in update.go), nie
+# Zeilen aus .remove als ./Pfad. Erlaubt nur, was removablePath (update.go) erlaubt: Ersetzbares und alte Tidal-Dateien, nie
 # Einstellungen oder Schlüssel. Übersprungen und protokolliert: alles andere, dazu .., ./, // und / am Anfang.
 removelist(){
   while read -r f; do
     case $f in
       "") continue ;;
       /*|*..*|*./*|*//*) log "übersprungen (.remove): $f" >&2; continue ;;
-      bin/*|lib/*|services/*|bluez/bin/*|bluez/lib/*|bluez/libexec/*) echo "./$f" ;;
+      bin/*|lib/*|services/*|bluez/bin/*|bluez/lib/*|bluez/libexec/*|tidal/lib/*|tidal/dbus-system.conf) echo "./$f" ;;
       *) log "übersprungen (.remove): $f" >&2 ;;
     esac
   done < .remove

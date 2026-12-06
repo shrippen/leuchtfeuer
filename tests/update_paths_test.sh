@@ -22,5 +22,14 @@ bash scripts/assemble.sh "$T/invoke" --target invoke >/dev/null
 bash scripts/assemble.sh "$T/generic" --target generic --arch amd64 >/dev/null
 : > "$T/list"
 for p in invoke generic; do (cd "$T/$p" && find . -type f) >> "$T/list"; done
+# Jede Zeile der .remove beider Pakete muss die Go-Prüfung und removelist (apply-update.sh) passieren
+: > "$T/remove"
+for p in invoke generic; do cat "$T/$p/.remove" >> "$T/remove"; done
+sed -n '/^removelist(){/,/^}/p' "$ROOT/device/leuchtfeuer/apply-update.sh" > "$T/removelist.sh"
+log(){ echo "$*"; }
+. "$T/removelist.sh"
+cp "$T/remove" "$T/.remove"
+(cd "$T" && removelist > "$T/kept" 2>&1)
+[ "$(grep -c . "$T/remove")" = "$(grep -c '^\./' "$T/kept")" ] || { echo "FEHLER removelist überspringt Zeilen der .remove:"; grep -v '^\./' "$T/kept"; exit 1; }
 cd "$ROOT/src/leuchtfeuerd"
-LEUCHTFEUER_PACKAGE_LIST="$T/list" go test -count=1 -run TestPackageFilesAllowed .
+LEUCHTFEUER_REMOVE_LIST="$T/remove" LEUCHTFEUER_PACKAGE_LIST="$T/list" go test -count=1 -run "TestPackageFilesAllowed|TestPackageRemoveAllowed" .

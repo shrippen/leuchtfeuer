@@ -67,6 +67,21 @@ func TestPackageFilesAllowed(t *testing.T) {
 	}
 }
 
+// Zeilen der .remove der echten Pakete (tests/update_paths_test.sh): jede muss ein Update entfernen dürfen.
+func TestPackageRemoveAllowed(t *testing.T) {
+	list := os.Getenv("LEUCHTFEUER_REMOVE_LIST")
+	if list == "" {
+		t.Skip("LEUCHTFEUER_REMOVE_LIST nicht gesetzt (tests/update_paths_test.sh)")
+	}
+	b, err := os.ReadFile(list)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := checkRemoveList(list); err != nil {
+		t.Fatal(err, len(b))
+	}
+}
+
 func TestUpdatePathsAndExtract(t *testing.T) {
 	for p, ok := range map[string]bool{"bin/leuchtfeuerd": true, "./services/a.sh": true, "hook.sh": true, "lib/ladspa/x.so": true,
 		"config": false, "authorized_keys": false, "../etc/passwd": false, "bin/../config": false, "/bin/sh": false, "bluez/var/x": false} {
