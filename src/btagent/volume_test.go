@@ -271,3 +271,21 @@ func TestModelReconnectNewPhone(t *testing.T) {
 		t.Fatalf("neues Handy: ans Handy %v, erwartet %d", got, musicToPhone(20))
 	}
 }
+
+// Trennt und verbindet sich das Handy zwischen zwei Ticks unter demselben Pfad, zählt sein Startwert nicht
+// als Änderung am Handy: Das Gerät behält den Wert, das Handy bekommt ihn.
+func TestModelReconnectSamePath(t *testing.T) {
+	m := newVolModel()
+	m.userPhone(51)
+	m.userKnob(20)
+	if m.s.cur != 20 {
+		t.Fatalf("Vorbedingung: Gerät %d %%", m.s.cur)
+	}
+	m.s.onRemoved(modelPCM)
+	m.phone = 64 // Handy meldet beim Verbinden seinen eigenen Wert
+	m.s.onPhone(64)
+	m.s.onAdded(modelPCM, time.Now())
+	if m.s.cur != 20 || len(m.devWrites) > 1 || m.phone != musicToPhone(20) {
+		t.Fatalf("Gerät sprang auf %d %%; ans Gerät %v, ans Handy %v", m.s.cur, m.devWrites, m.phoneWrites)
+	}
+}

@@ -183,6 +183,10 @@ func (s *volState) onVolume(n int) {
 func (s *volState) onPhone(p int) {
 	now := time.Now()
 	s.mu.Lock()
+	if s.pcm == "" {
+		s.mu.Unlock()
+		return // kein Handy verbunden: Startwert des Handys ist keine Änderung
+	}
 	known := p == s.lastPhone
 	s.lastPhone = p
 	if known || s.sentPhone.echo(p, now) {
@@ -246,6 +250,23 @@ func (s *volState) onTick(pcm dbus.ObjectPath, now time.Time) {
 	s.toPhone(pcm, p)
 }
 
+// onRemoved: das PCM verschwindet (Handy getrennt), auch wenn es gleich unter demselben Pfad wiederkommt.
+func (s *volState) onRemoved(pcm dbus.ObjectPath) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if pcm != s.pcm {
+		return
+	}
+	s.pcm = ""
+	s.lastPhone = -1
+}
+
+// onAdded: ein A2DP-PCM erscheint (Handy verbunden); wie onTick bei neuem Pfad.
+func (s *volState) onAdded(pcm dbus.ObjectPath, now time.Time) {
+	s.onRemoved(pcm)
+	s.onTick(pcm, now)
+}
+
 func volumeLoop() {
 	sigs := make(chan *dbus.Signal, 32)
 	bus.Signal(sigs)
@@ -254,10 +275,19 @@ func volumeLoop() {
 		dbus.WithMatchMember("PropertiesChanged")); err != nil {
 		log.Printf("Match: %v", err)
 	}
+	// Trennen und Verbinden unter demselben Pfad binnen eines Ticks sieht onTick nicht.
+	if err := bus.AddMatchSignal(dbus.WithMatchSender("org.bluealsa"),
+		dbus.WithMatchInterface("org.bluealsa.Manager1")); err != nil {
+		log.Printf("Match: %v", err)
+	}
 	tick := time.NewTicker(time.Second)
 	for {
 		select {
 		case sg := <-sigs:
+			if sg.Name == "org.bluealsa.Manager1.PCMAdded" || sg.Name == "org.bluealsa.Manager1.PCMRemoved" {
+				onManager(sg)
+				continue
+			}
 			if len(sg.Body) < 2 || !strings.HasPrefix(string(sg.Path), "/org/bluealsa/") {
 				continue
 			}
@@ -272,5 +302,24 @@ func volumeLoop() {
 		case <-tick.C:
 			vs.onTick(findPCM(), time.Now())
 		}
+	}
+}
+
+// onManager verarbeitet PCMAdded und PCMRemoved von bluealsa.
+func onManager(sg *dbus.Signal) {
+	if len(sg.Body) < 1 {
+		return
+	}
+	pcm, _ := sg.Body[0].(dbus.ObjectPath)
+	if sg.Name == "org.bluealsa.Manager1.PCMRemoved" {
+		vs.onRemoved(pcm)
+		return
+	}
+	if len(sg.Body) < 2 {
+		return
+	}
+	props, _ := sg.Body[1].(map[string]dbus.Variant)
+	if t, _ := props["Transport"].Value().(string); t == "A2DP-sink" {
+		vs.onAdded(pcm, time.Now())
 	}
 }
