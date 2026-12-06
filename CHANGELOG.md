@@ -1,5 +1,35 @@
 # Changelog
 
+## [1.0.4] — 2026-12-06
+
+### English
+
+The speaker keeps its volume when a phone reconnects over Bluetooth, subscribed calendars can no longer slow it down or fill its memory, and AirPlay runs on the current Shairport Sync.
+
+#### Improved
+- AirPlay: the receiver is now Shairport Sync 5.6.3 instead of 4.3.7, the maintained line with current fixes. Still AirPlay 1, no change to settings.
+
+#### Fixed
+- Bluetooth volume: when a phone connected or reconnected, the speaker could take over the phone's old volume. The phone reports its own value right after connecting, and that counted as a change made at the phone; a quick reconnect was not noticed at all. Leuchtfeuer now notices every connect at once and gives the phone the speaker's volume. A change at the phone in the first two seconds after connecting is set back.
+- Calendar: a subscribed calendar with a repeat rule that lists the same month or weekday many times could fill the memory and take seconds per briefing. Repeated entries now count once.
+- Calendar: many monthly or yearly series that began long ago made the briefing slow. They are now skipped in one step.
+- Calendar: daily and weekly events at a time that does not exist on the day summer time begins (for instance 02:30) moved one hour later for some weeks after the switch. They now stay at their time.
+
+All changes: https://github.com/shrippen/leuchtfeuer/compare/v1.0.3...v1.0.4
+
+### Deutsch
+
+Der Lautsprecher behält seine Lautstärke, wenn sich ein Handy über Bluetooth neu verbindet, abonnierte Kalender können ihn nicht mehr ausbremsen oder seinen Speicher füllen, und AirPlay läuft mit dem aktuellen Shairport Sync.
+
+#### Verbessert
+- AirPlay: Der Empfänger ist jetzt Shairport Sync 5.6.3 statt 4.3.7, die gepflegte Linie mit aktuellen Korrekturen. Weiter AirPlay 1, an den Einstellungen ändert sich nichts.
+
+#### Behoben
+- Bluetooth-Lautstärke: Verband sich ein Handy oder verband es sich neu, konnte der Lautsprecher dessen alte Lautstärke übernehmen. Das Handy meldet gleich nach dem Verbinden seinen eigenen Wert, und der galt als Änderung am Handy; ein schnelles Neuverbinden wurde gar nicht bemerkt. Leuchtfeuer bemerkt jetzt jedes Verbinden sofort und gibt dem Handy die Lautstärke des Lautsprechers. Eine Änderung am Handy in den ersten zwei Sekunden nach dem Verbinden wird zurückgestellt.
+- Kalender: Ein abonnierter Kalender mit einer Wiederholungsregel, die denselben Monat oder Wochentag vielfach nennt, konnte den Speicher füllen und je Briefing Sekunden kosten. Wiederholte Einträge zählen jetzt einmal.
+- Kalender: Viele monatliche oder jährliche Serien, die vor langer Zeit begannen, machten das Briefing langsam. Sie werden jetzt in einem Schritt übersprungen.
+- Kalender: Tägliche und wöchentliche Termine zu einer Uhrzeit, die es am Tag der Umstellung auf Sommerzeit nicht gibt (etwa 02:30), rutschten danach einige Wochen lang eine Stunde später. Sie bleiben jetzt bei ihrer Uhrzeit.
+
 ## [1.0.3] — 2026-12-06
 
 ### English
