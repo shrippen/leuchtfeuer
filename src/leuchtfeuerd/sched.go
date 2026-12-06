@@ -101,13 +101,13 @@ func (s *scheduler) tick() {
 	for _, a := range set.Alarms {
 		if a.SkipDate != "" && a.SkipDate < today { // "einmal aussetzen" ist vorbei
 			id := a.ID
-			s.app.st.Update(func(st *Settings) {
+			logSave("Wecker-Aussetzen", s.app.st.Update(func(st *Settings) {
 				for i := range st.Alarms {
 					if st.Alarms[i].ID == id {
 						st.Alarms[i].SkipDate = ""
 					}
 				}
-			})
+			}))
 		}
 		if !a.Enabled || a.Time != hm || !s.ringsOn(a, now) {
 			continue
@@ -563,13 +563,13 @@ func (s *scheduler) AddTimer(name string, secs int) Timer {
 		name = fmt.Sprintf("%d:%02d", secs/60, secs%60)
 	}
 	t := Timer{ID: newID(), Name: name, End: s.app.clock().Add(time.Duration(secs) * time.Second), Total: secs}
-	s.app.st.Update(func(st *Settings) { st.Timers = append(st.Timers, t) })
+	logSave("Timer", s.app.st.Update(func(st *Settings) { st.Timers = append(st.Timers, t) }))
 	s.app.emit("timer", map[string]any{"name": name, "state": "started"})
 	return t
 }
 
 func (s *scheduler) CancelTimer(id string) {
-	s.app.st.Update(func(st *Settings) {
+	logSave("Timer", s.app.st.Update(func(st *Settings) {
 		var keep []Timer
 		for _, t := range st.Timers {
 			if t.ID != id && id != "*" {
@@ -577,7 +577,7 @@ func (s *scheduler) CancelTimer(id string) {
 			}
 		}
 		st.Timers = keep
-	})
+	}))
 	if k, _, _, _ := s.app.pl.Info(); k == "timer" {
 		s.app.pl.Stop()
 		s.app.led.Off()
@@ -597,7 +597,7 @@ func (s *scheduler) fireTimer(t Timer) {
 			s.app.led.Off()
 		}
 	}()
-	s.app.st.Update(func(st *Settings) {
+	logSave("Timer", s.app.st.Update(func(st *Settings) {
 		var keep []Timer
 		for _, x := range st.Timers {
 			if x.ID != t.ID {
@@ -605,7 +605,7 @@ func (s *scheduler) fireTimer(t Timer) {
 			}
 		}
 		st.Timers = keep
-	})
+	}))
 }
 
 // DismissTimer beendet einen klingelnden Timer.

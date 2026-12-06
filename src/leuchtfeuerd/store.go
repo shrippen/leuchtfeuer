@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"encoding/json"
+	"log"
 	"os"
 	"sync"
 	"time"
@@ -187,6 +188,13 @@ func (st *store) Update(f func(s *Settings)) error {
 		return err
 	}
 	return os.Rename(tmp, st.path)
+}
+
+// logSave protokolliert einen Fehler beim Speichern, den der Aufrufer nicht weitergeben kann.
+func logSave(what string, err error) {
+	if err != nil {
+		log.Printf("%s speichern: %v", what, err)
+	}
 }
 
 // Viz liefert die Visualizer-Einstellungen ohne JSON-Rundlauf (wird 25-mal je Sekunde gelesen).

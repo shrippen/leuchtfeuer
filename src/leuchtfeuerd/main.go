@@ -56,7 +56,7 @@ func main() {
 	st := loadStore(*dataPath)
 	if st.S.Timezone == "" || st.S.Timezone == "Europe/Berlin" {
 		if tz := cfg.Get("TIMEZONE", ""); tz != "" {
-			st.Update(func(s *Settings) { s.Timezone = tz })
+			logSave("Zeitzone", st.Update(func(s *Settings) { s.Timezone = tz }))
 		}
 	}
 	a := newApp(cfg, st)
@@ -109,7 +109,7 @@ func main() {
 		go a.viz.Run()
 	}
 	// abgelaufene Timer nach Neustart nicht erneut klingeln lassen
-	st.Update(func(s *Settings) {
+	logSave("Timer", st.Update(func(s *Settings) {
 		var keep []Timer
 		for _, t := range s.Timers {
 			if t.End.After(time.Now()) {
@@ -117,7 +117,7 @@ func main() {
 			}
 		}
 		s.Timers = keep
-	})
+	}))
 	a.logs = newLogHub(a)
 	go a.logs.Run()
 	a.brief = newBriefing(a)

@@ -261,7 +261,7 @@ func (m *mqttBridge) ringCommand(payload string) {
 	if json.Unmarshal([]byte(payload), &c) != nil {
 		return
 	}
-	m.app.st.Update(func(s *Settings) {
+	logSave("Leuchtring", m.app.st.Update(func(s *Settings) {
 		v := &s.Viz
 		if c.State == "OFF" {
 			v.Mode = "off"
@@ -282,7 +282,7 @@ func (m *mqttBridge) ringCommand(payload string) {
 		if c.Color != nil {
 			v.Color, v.RGB = "custom", [3]int{clamp(c.Color.R, 0, 255), clamp(c.Color.G, 0, 255), clamp(c.Color.B, 0, 255)}
 		}
-	})
+	}))
 	m.app.emit("settings", nil)
 }
 
