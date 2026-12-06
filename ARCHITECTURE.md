@@ -22,7 +22,7 @@ Linux).
 | `src/leuchtfeuerd/app.go` | The core's state, the small interfaces it works against (volume, player, LED), web radio (play, stop), the device's buttons (multiple press, button to action), and `Do`, which gives actions a name and runs them through the functions of the topics. |
 | `src/leuchtfeuerd/store.go`, `cfg.go` | The settings: the service's own (JSON) and the shell configuration the hook shares. |
 | `src/leuchtfeuerd/target.go`, `target_<id>.go` | What a device provides: volume (required), and the extensions buttons, light ring, vendor sounds. The only Go files that know a device. |
-| `src/leuchtfeuerd/web/` | The web interface in the browser: `app.js` (the pages), `roomeq.js` (analysis of the room measurement), login. `kante/` is a synced copy of the design system, never edited here. |
+| `src/leuchtfeuerd/web/` | The web interface in the browser: `app.js` (the pages), `roomeq.js` (analysis of the room measurement), `dnsfields.js` (the HTTPS fields of each DNS provider, from the service's table), login. `kante/` is a synced copy of the design system, never edited here. |
 | `src/castrecv/`, `src/btagent/` | The own receivers: Cast, and the Bluetooth agent (pairing, volume, media keys). |
 | `src/lfbus/`, `src/wamp/`, `src/relsign/` | The client of the local bus; the client for the Invoke's vendor software; signing and checking a release. |
 | `device/leuchtfeuer/` | The shared part installed on the device: the hook (services, firewall, logs, updates, watchdog), the audio chain, one start script per receiver in `services/`, update and migration. |

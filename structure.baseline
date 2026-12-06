@@ -20,8 +20,7 @@ src/leuchtfeuerd/demo.go	runDemo	ccn=20 length=210
 src/leuchtfeuerd/dns_netcup_test.go	ServeHTTP	nesting=5
 src/leuchtfeuerd/dns_netcup_test.go	TestNetcupReplacesStaleChallenge	ccn=16
 src/leuchtfeuerd/holidays.go	holidayName	ccn=45
-src/leuchtfeuerd/https.go	dnsProvider	ccn=20
-src/leuchtfeuerd/https.go	httpsConfig	ccn=40 length=84
+src/leuchtfeuerd/https.go	httpsConfig	ccn=27
 src/leuchtfeuerd/ical.go	anonymous__2	ccn=31 nesting=6
 src/leuchtfeuerd/ical.go	eventsOn	ccn=17
 src/leuchtfeuerd/ical.go	occurrences	ccn=31 length=177
@@ -46,12 +45,12 @@ src/leuchtfeuerd/voice_test.go	TestVoiceSatellite	ccn=25 length=117
 src/leuchtfeuerd/web.go	-	lines=1144
 src/leuchtfeuerd/web.go	putSettings	ccn=114 length=320
 src/leuchtfeuerd/web.go	routes	length=557
-src/leuchtfeuerd/web/app.js	-	lines=1756
+src/leuchtfeuerd/web/app.js	-	lines=1750
 src/leuchtfeuerd/web/app.js	alarmCard	ccn=17
 src/leuchtfeuerd/web/app.js	briefItemHTML	ccn=26
 src/leuchtfeuerd/web/app.js	fillOverview	ccn=40
 src/leuchtfeuerd/web/app.js	outputBody	ccn=22
 src/leuchtfeuerd/web/app.js	tick	ccn=44 nesting=10
 src/leuchtfeuerd/web/app.js	viewHA	ccn=18
-src/leuchtfeuerd/web/app.js	viewSystem	ccn=39
+src/leuchtfeuerd/web/app.js	viewSystem	ccn=27
 src/relsign/main.go	run	ccn=21
