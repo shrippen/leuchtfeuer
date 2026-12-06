@@ -245,6 +245,14 @@ func TestPutUpdateSyslogMisc(t *testing.T) {
 	})
 }
 
+func TestIsHTTPURL(t *testing.T) {
+	for u, want := range map[string]bool{"http://a": true, "https://a": true, "ftp://a": false, "": false, "HTTP://a": false, "webcal://a": false, " http://a": false} {
+		if got := isHTTPURL(u); got != want {
+			t.Errorf("isHTTPURL(%q) = %v", u, got)
+		}
+	}
+}
+
 func TestPutDevice(t *testing.T) {
 	ta := newTestApp(t, "2026-01-05 08:00:00")
 	w := &webServer{app: ta.app}

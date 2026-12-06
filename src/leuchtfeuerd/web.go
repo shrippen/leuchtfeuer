@@ -190,7 +190,7 @@ func (w *webServer) putSettings(section string, r *http.Request) error {
 		}
 		for i := range v {
 			v[i].Name, v[i].URL = strings.TrimSpace(v[i].Name), strings.TrimSpace(v[i].URL)
-			if v[i].Name == "" || !(strings.HasPrefix(v[i].URL, "http://") || strings.HasPrefix(v[i].URL, "https://")) {
+			if v[i].Name == "" || !isHTTPURL(v[i].URL) {
 				return fmt.Errorf("Sender %d: Name und http(s)-Adresse nötig", i+1)
 			}
 		}
@@ -218,7 +218,7 @@ func (w *webServer) putSettings(section string, r *http.Request) error {
 					v[i].SkipDate = ""
 				}
 			}
-			if u, ok := strings.CutPrefix(v[i].Source, "url:"); ok && !strings.HasPrefix(u, "http://") && !strings.HasPrefix(u, "https://") {
+			if u, ok := strings.CutPrefix(v[i].Source, "url:"); ok && !isHTTPURL(u) {
 				return fmt.Errorf("Wecker %d: Adresse muss mit http:// oder https:// beginnen", i+1)
 			}
 		}
@@ -332,7 +332,7 @@ func (w *webServer) putSettings(section string, r *http.Request) error {
 			if !briefTypes[it.Type] {
 				return fmt.Errorf("Baustein %d: unbekannte Art %q", i+1, it.Type)
 			}
-			if (it.Type == "calendar" || it.Type == "podcast") && it.On && !(strings.HasPrefix(it.URL, "http://") || strings.HasPrefix(it.URL, "https://") || strings.HasPrefix(it.URL, "webcal://")) {
+			if (it.Type == "calendar" || it.Type == "podcast") && it.On && !(isHTTPURL(it.URL) || strings.HasPrefix(it.URL, "webcal://")) {
 				return fmt.Errorf("Baustein %d (%s): Adresse nötig", i+1, it.Name)
 			}
 			v.Items[i].Days = clamp(it.Days, 0, 7)
@@ -353,7 +353,7 @@ func (w *webServer) putSettings(section string, r *http.Request) error {
 			return err
 		}
 		v.URL = strings.TrimRight(strings.TrimSpace(v.URL), "/")
-		if v.URL != "" && !strings.HasPrefix(v.URL, "http://") && !strings.HasPrefix(v.URL, "https://") {
+		if v.URL != "" && !isHTTPURL(v.URL) {
 			return fmt.Errorf("Home Assistant: Adresse mit http:// oder https://")
 		}
 		return a.st.Update(func(s *Settings) {
