@@ -18,7 +18,6 @@ import (
 	"github.com/libdns/cloudflare"
 	"github.com/libdns/desec"
 	"github.com/libdns/gandi"
-	"github.com/libdns/libdns"
 	"github.com/libdns/namecheap"
 	"github.com/libdns/porkbun"
 	"go.uber.org/zap"
@@ -36,8 +35,67 @@ import (
 // in einer anderen Zone, und nur dort wird der TXT-Eintrag gesetzt. Dann braucht das Gerät nur ein Token für diese eine,
 // kleine Zone statt für die eigentliche Domain (wichtig bei netcup, dessen API-Schlüssel alle Zonen des Kontos ändern darf).
 
-// dnsProviders: unterstützte Anbieter (Schlüssel in ACME_DNS) mit ihren Feldern in der config.
-var dnsProviders = []string{"cloudflare", "hetzner", "desec", "netcup", "gandi", "porkbun", "namecheap", "acmedns"}
+// dnsField: eine Angabe, die ein Anbieter zusätzlich zum Token (ACME_DNS_TOKEN, immer nötig) braucht. Alle Felder
+// einer Zeile sind Pflicht; Prüfung beim Speichern und beim Verbinden und die Felder der Oberfläche kommen von hier.
+type dnsField struct {
+	Form   string            `json:"id"`     // Name im Formular (httpsSettings, JSON)
+	Key    string            `json:"-"`      // Schlüssel in der config
+	Secret bool              `json:"secret"` // verschlüsselt gespeichert, leer beim Speichern = behalten
+	Bad    string            `json:"-"`      // Fehlertext nach "<Anbieter>: ", wenn leer oder ungültig
+	Valid  func(string) bool `json:"-"`      // nil: nicht leer genügt
+}
+
+// dnsDef: ein unterstützter Anbieter (Schlüssel ID in ACME_DNS).
+type dnsDef struct {
+	ID     string     `json:"id"`
+	Name   string     `json:"name"`
+	Fields []dnsField `json:"fields"`
+	Need   string     `json:"-"` // Fehlertext beim Verbinden, wenn ein Feld fehlt
+}
+
+var (
+	fieldNetcupCustomer = dnsField{Form: "netcupCustomer", Key: "ACME_NETCUP_CUSTOMER", Bad: "Kundennummer fehlt"}
+	fieldNetcupPassword = dnsField{Form: "netcupPassword", Key: "ACME_NETCUP_PASSWORD", Secret: true, Bad: "API-Passwort fehlt"}
+	fieldSecret         = dnsField{Form: "secret", Key: "ACME_DNS_SECRET", Secret: true, Bad: "geheimer API-Schlüssel fehlt"}
+	fieldUser           = dnsField{Form: "user", Key: "ACME_DNS_USER", Bad: "Benutzer fehlt"}
+	fieldServer         = dnsField{Form: "server", Key: "ACME_DNS_SERVER", Bad: "Server-Adresse muss mit https:// beginnen", Valid: validHTTPSURL}
+	fieldSubdomain      = dnsField{Form: "subdomain", Key: "ACME_DNS_SUBDOMAIN", Bad: "Subdomain fehlt oder ungültig", Valid: validSubdomain}
+)
+
+// noFields: leere Liste statt nil, sonst sendet JSON null und die Oberfläche bricht.
+var noFields = []dnsField{}
+
+var dnsProviders = []dnsDef{
+	{ID: "cloudflare", Name: "Cloudflare", Fields: noFields},
+	{ID: "hetzner", Name: "Hetzner (Hetzner Console)", Fields: noFields},
+	{ID: "desec", Name: "deSEC", Fields: noFields},
+	{ID: "netcup", Name: "netcup", Fields: []dnsField{fieldNetcupCustomer, fieldNetcupPassword},
+		Need: "netcup braucht Kundennummer, API-Schlüssel und API-Passwort"},
+	{ID: "gandi", Name: "Gandi", Fields: noFields},
+	{ID: "porkbun", Name: "Porkbun", Fields: []dnsField{fieldSecret},
+		Need: "Porkbun braucht API-Schlüssel und geheimen API-Schlüssel"},
+	{ID: "namecheap", Name: "Namecheap", Fields: []dnsField{fieldUser}, Need: "Namecheap braucht den API-Benutzer"},
+	{ID: "acmedns", Name: "ACME-DNS", Fields: []dnsField{fieldUser, fieldServer, fieldSubdomain},
+		Need: "ACME-DNS braucht Server, Benutzer, Passwort und Subdomain"},
+}
+
+func validHTTPSURL(v string) bool {
+	u, err := url.Parse(v)
+	return err == nil && u.Scheme == "https" && u.Host != ""
+}
+
+func validSubdomain(v string) bool {
+	return v != "" && !strings.ContainsAny(v, " \"'/")
+}
+
+func findDNS(id string) (dnsDef, bool) {
+	for _, d := range dnsProviders {
+		if d.ID == id {
+			return d, true
+		}
+	}
+	return dnsDef{}, false
+}
 
 var domainRe = regexp.MustCompile(`^(?i)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$`)
 
@@ -73,56 +131,54 @@ func dnsProvider(c *shellConfig, dir string) (certmagic.DNSProvider, error) {
 	if err != nil {
 		return nil, err
 	}
-	var p interface {
-		libdns.RecordAppender
-		libdns.RecordDeleter
-	}
-	switch c.Get("ACME_DNS", "") {
-	case "cloudflare":
-		p = &cloudflare.Provider{APIToken: tok}
-	case "hetzner":
-		p = &hetznerDNS{Token: tok}
-	case "desec":
-		p = &desec.Provider{Token: tok}
-	case "netcup":
-		pass, err := configSecret(c, dir, "ACME_NETCUP_PASSWORD")
-		if err != nil {
-			return nil, err
-		}
-		p = &netcupDNS{Customer: c.Get("ACME_NETCUP_CUSTOMER", ""), Key: tok, Password: pass}
-		if c.Get("ACME_NETCUP_CUSTOMER", "") == "" || pass == "" {
-			return nil, fmt.Errorf("netcup braucht Kundennummer, API-Schlüssel und API-Passwort")
-		}
-	case "gandi":
-		p = &gandi.Provider{BearerToken: tok}
-	case "porkbun":
-		sec, err := configSecret(c, dir, "ACME_DNS_SECRET")
-		if err != nil {
-			return nil, err
-		}
-		if sec == "" {
-			return nil, fmt.Errorf("Porkbun braucht API-Schlüssel und geheimen API-Schlüssel")
-		}
-		p = &porkbun.Provider{APIKey: tok, APISecretKey: sec}
-	case "namecheap":
-		user := c.Get("ACME_DNS_USER", "")
-		if user == "" {
-			return nil, fmt.Errorf("Namecheap braucht den API-Benutzer")
-		}
-		p = &namecheap.Provider{User: user, APIKey: tok}
-	case "acmedns":
-		user, server, sub := c.Get("ACME_DNS_USER", ""), c.Get("ACME_DNS_SERVER", ""), c.Get("ACME_DNS_SUBDOMAIN", "")
-		if user == "" || server == "" || sub == "" {
-			return nil, fmt.Errorf("ACME-DNS braucht Server, Benutzer, Passwort und Subdomain")
-		}
-		p = &acmedns.Provider{ServerURL: server, Username: user, Password: tok, Subdomain: sub}
-	default:
+	def, ok := findDNS(c.Get("ACME_DNS", ""))
+	if !ok {
 		return nil, fmt.Errorf("DNS-Anbieter %q unbekannt", c.Get("ACME_DNS", ""))
+	}
+
+	// Felder des Anbieters lesen, Geheimnisse entschlüsselt
+	vals := map[string]string{}
+	missing := false
+	for _, f := range def.Fields {
+		v := c.Get(f.Key, "")
+		if f.Secret {
+			if v, err = configSecret(c, dir, f.Key); err != nil {
+				return nil, err
+			}
+		}
+		vals[f.Form] = v
+		missing = missing || v == ""
+	}
+	if missing {
+		return nil, fmt.Errorf("%s", def.Need)
 	}
 	if tok == "" {
 		return nil, fmt.Errorf("Zugangsdaten des DNS-Anbieters fehlen")
 	}
-	return p, nil
+	return newDNSProvider(def.ID, tok, vals)
+}
+
+// newDNSProvider baut den libdns-Anbieter; tok und vals sind geprüft.
+func newDNSProvider(id, tok string, vals map[string]string) (certmagic.DNSProvider, error) {
+	switch id {
+	case "cloudflare":
+		return &cloudflare.Provider{APIToken: tok}, nil
+	case "hetzner":
+		return &hetznerDNS{Token: tok}, nil
+	case "desec":
+		return &desec.Provider{Token: tok}, nil
+	case "netcup":
+		return &netcupDNS{Customer: vals["netcupCustomer"], Key: tok, Password: vals["netcupPassword"]}, nil
+	case "gandi":
+		return &gandi.Provider{BearerToken: tok}, nil
+	case "porkbun":
+		return &porkbun.Provider{APIKey: tok, APISecretKey: vals["secret"]}, nil
+	case "namecheap":
+		return &namecheap.Provider{User: vals["user"], APIKey: tok}, nil
+	case "acmedns":
+		return &acmedns.Provider{ServerURL: vals["server"], Username: vals["user"], Password: tok, Subdomain: vals["subdomain"]}, nil
+	}
+	return nil, fmt.Errorf("DNS-Anbieter %q ohne Konstruktor", id)
 }
 
 // newHTTPS liest WEB_TLS; nil, wenn HTTPS aus ist. Fehler beim eigenen Zertifikat schalten HTTPS ab (Aufrufer fällt auf HTTP zurück).
@@ -306,6 +362,36 @@ type httpsSettings struct {
 	Secret         string `json:"secret,omitempty"`
 }
 
+// formValue: Wert des Formularfelds form (dnsField.Form).
+func (s httpsSettings) formValue(form string) string {
+	switch form {
+	case "netcupCustomer":
+		return s.NetcupCustomer
+	case "netcupPassword":
+		return s.NetcupPassword
+	case "secret":
+		return s.Secret
+	case "user":
+		return s.User
+	case "server":
+		return s.Server
+	case "subdomain":
+		return s.Subdomain
+	}
+	return ""
+}
+
+// formSet: ob das Geheimnis form schon gespeichert ist.
+func (s httpsSettings) formSet(form string) bool {
+	switch form {
+	case "netcupPassword":
+		return s.NetcupPassSet
+	case "secret":
+		return s.SecretSet
+	}
+	return false
+}
+
 func readHTTPSSettings(c *shellConfig) httpsSettings {
 	port, _ := strconv.Atoi(c.Get("WEB_TLS_PORT", "443"))
 	return httpsSettings{
@@ -339,11 +425,8 @@ func httpsConfig(v httpsSettings, old httpsSettings) (map[string]string, error) 
 	if !domainRe.MatchString(v.Domain) {
 		return nil, fmt.Errorf("Name %q ist kein gültiger Domainname (z. B. lautsprecher.example.de)", v.Domain)
 	}
-	known := false
-	for _, p := range dnsProviders {
-		known = known || p == v.DNS
-	}
-	if !known {
+	def, ok := findDNS(v.DNS)
+	if !ok {
 		return nil, fmt.Errorf("DNS-Anbieter wählen")
 	}
 	if email := strings.TrimSpace(v.Email); email != "" && (!strings.Contains(email, "@") || strings.ContainsAny(email, " \"'")) {
@@ -352,42 +435,19 @@ func httpsConfig(v httpsSettings, old httpsSettings) (map[string]string, error) 
 	if v.Token == "" && !(old.TokenSet && old.DNS == v.DNS) {
 		return nil, fmt.Errorf("Zugangsdaten (Token bzw. API-Schlüssel) des DNS-Anbieters fehlen")
 	}
-	if v.DNS == "netcup" {
-		if strings.TrimSpace(v.NetcupCustomer) == "" {
-			return nil, fmt.Errorf("netcup: Kundennummer fehlt")
+	for _, f := range def.Fields {
+		val, keep := v.formValue(f.Form), old.DNS == v.DNS && old.formSet(f.Form)
+		if !f.Secret {
+			val = strings.TrimSpace(val)
+			keep = false
 		}
-		if v.NetcupPassword == "" && !(old.NetcupPassSet && old.DNS == "netcup") {
-			return nil, fmt.Errorf("netcup: API-Passwort fehlt")
+		if val == "" && keep {
+			continue
 		}
-		kv["ACME_NETCUP_CUSTOMER"] = strings.TrimSpace(v.NetcupCustomer)
-		if v.NetcupPassword != "" {
-			kv["ACME_NETCUP_PASSWORD"] = v.NetcupPassword
+		if val == "" || (f.Valid != nil && !f.Valid(val)) {
+			return nil, fmt.Errorf("%s: %s", def.Name, f.Bad)
 		}
-	}
-	switch v.DNS {
-	case "porkbun":
-		if v.Secret == "" && !(old.SecretSet && old.DNS == "porkbun") {
-			return nil, fmt.Errorf("Porkbun: geheimer API-Schlüssel fehlt")
-		}
-		if v.Secret != "" {
-			kv["ACME_DNS_SECRET"] = v.Secret
-		}
-	case "namecheap", "acmedns":
-		user := strings.TrimSpace(v.User)
-		if user == "" {
-			return nil, fmt.Errorf("%s: Benutzer fehlt", map[string]string{"namecheap": "Namecheap", "acmedns": "ACME-DNS"}[v.DNS])
-		}
-		kv["ACME_DNS_USER"] = user
-		if v.DNS == "acmedns" {
-			server, sub := strings.TrimSpace(v.Server), strings.TrimSpace(v.Subdomain)
-			if u, err := url.Parse(server); err != nil || u.Scheme != "https" || u.Host == "" {
-				return nil, fmt.Errorf("ACME-DNS: Server-Adresse muss mit https:// beginnen")
-			}
-			if sub == "" || strings.ContainsAny(sub, " \"'/") {
-				return nil, fmt.Errorf("ACME-DNS: Subdomain fehlt oder ungültig")
-			}
-			kv["ACME_DNS_SERVER"], kv["ACME_DNS_SUBDOMAIN"] = server, sub
-		}
+		kv[f.Key] = val
 	}
 	alias := strings.ToLower(strings.TrimSuffix(strings.TrimSpace(v.Alias), "."))
 	if alias != "" && (!aliasRe.MatchString(alias) || alias == v.Domain || alias == "_acme-challenge."+v.Domain) {
