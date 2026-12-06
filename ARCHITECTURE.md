@@ -22,7 +22,7 @@ Linux).
 | `src/leuchtfeuerd/app.go` | The core's state, the small interfaces it works against (volume, player, LED), web radio (play, stop), the device's buttons (multiple press, button to action), and `Do`, which gives actions a name and runs them through the functions of the topics. |
 | `src/leuchtfeuerd/store.go`, `cfg.go` | The settings: the service's own (JSON) and the shell configuration the hook shares. |
 | `src/leuchtfeuerd/target.go`, `target_<id>.go` | What a device provides: volume (required), and the extensions buttons, light ring, vendor sounds. The only Go files that know a device. |
-| `src/leuchtfeuerd/web/` | The web interface in the browser: `app.js` (the pages), `roomeq.js` (analysis of the room measurement), `dnsfields.js` (the HTTPS fields of each DNS provider, from the service's table), login. `kante/` is a synced copy of the design system, never edited here. |
+| `src/leuchtfeuerd/web/` | The web interface in the browser: `app.js` (frame: navigation, header, the tick that calls the open page), `core.js` (shared helpers, state, labels of the sources), `pages/<page>.js` (one file per page: view, handlers, its own tick, registered in `PAGES`), `roomeq.js` (analysis of the room measurement), `dnsfields.js` (the HTTPS fields of each DNS provider, from the service's table), login. `kante/` is a synced copy of the design system, never edited here. |
 | `src/castrecv/`, `src/btagent/` | The own receivers: Cast, and the Bluetooth agent (pairing, volume, media keys). |
 | `src/lfbus/`, `src/wamp/`, `src/relsign/` | The client of the local bus; the client for the Invoke's vendor software; signing and checking a release. |
 | `device/leuchtfeuer/` | The shared part installed on the device: the hook (services, firewall, logs, updates, watchdog), the audio chain, one start script per receiver in `services/`, update and migration. |
@@ -88,11 +88,11 @@ Linux).
 | Change | Touch |
 |---|---|
 | A new device | `src/leuchtfeuerd/target_<id>.go`, `targets/<id>/`, `docs/TARGETS.md` |
-| A new receiver | Its start script in `device/leuchtfeuer/services/` (or `targets/<id>/services/`), `tools/build-<name>.sh` and `build.sh`, the packaging of each target (`targets/<id>/assemble.sh`, `targets/generic/setup.sh`, `install.sh`), its name in `mixer.go`, the audio chain; until they are derived, its labels in `web/app.js` and `custom_components/leuchtfeuer/` |
-| A new named action | Its steps in the file of their topic, the action in `Do` and the list of names in `app.go`; `docs/API.md`; until they are derived, the labels in `web/app.js` and the lists in `custom_components/leuchtfeuer/` |
+| A new receiver | Its start script in `device/leuchtfeuer/services/` (or `targets/<id>/services/`), `tools/build-<name>.sh` and `build.sh`, the packaging of each target (`targets/<id>/assemble.sh`, `targets/generic/setup.sh`, `install.sh`), its name in `mixer.go`, the audio chain; until they are derived, its labels in `web/core.js` and `custom_components/leuchtfeuer/` |
+| A new named action | Its steps in the file of their topic, the action in `Do` and the list of names in `app.go`; `docs/API.md`; until they are derived, the labels in `web/pages/buttons.js` and the lists in `custom_components/leuchtfeuer/` |
 | A new setting | `store.go` (field and default), its check, the page in `web/`, `docs/API.md` |
 | A new address of the API | `web.go`, `docs/API.md`; for Home Assistant also `custom_components/leuchtfeuer/api.py` |
-| A new source for the briefing | `briefing.go`, with a test; its editor in `web/app.js`, `docs/API.md` |
+| A new source for the briefing | `briefing.go`, with a test; its editor in `web/pages/briefing.js`, `docs/API.md` |
 | A new DNS provider for HTTPS | `https.go` (a file `dns_<name>.go` where no library has it), with a test |
 | Something only the Invoke has | `target_invoke.go`, `targets/invoke/` |
 | A design element that is missing | Kante, then `tools/sync-kante.sh`; never `web/kante/` here |
@@ -104,6 +104,5 @@ Linux).
   setup help reaches into it or rebuilds it (`AUDIT.md`, finding 3).
 - The checks of all settings are one function in `web.go`; other ways repeat single
   limits (`AUDIT.md`, finding 5).
-- `web/app.js` holds all pages in one file of 1756 lines (`AUDIT.md`, finding 7).
 - `web.go` lists all addresses in one function; `briefing.go` fetches and plays in
   one file (`AUDIT.md`, finding 8).
