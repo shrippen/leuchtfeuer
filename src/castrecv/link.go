@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"errors"
 	"log"
 	"sync"
 
@@ -9,23 +10,33 @@ import (
 )
 
 // Anbindung an leuchtfeuerd über den lokalen Bus (src/lfbus), auf jedem Zielgerät gleich:
-//   - Lautstärke und Stumm führt leuchtfeuerd (auf dem Invoke die Hersteller-Software mit Drehrad und LEDs).
+//   - Lautstärke und Stumm führt leuchtfeuerd (auf dem Invoke mit Drehrad und LEDs).
 //     Ereignis "volume" -> RECEIVER_STATUS an die Sender; Regler am Sender -> POST /volume.
 //   - Zustand und Titel gehen als POST /source {name: "cast", ...} an leuchtfeuerd ("Läuft gerade", Home Assistant).
 //   - Ereignis "claim": eine andere Quelle beginnt zu spielen, Cast hält an (Quellen-Regel "last").
 
-type uiLink struct {
-	c     *lfbus.Client
-	mu    sync.Mutex
-	vol   int
-	mute  bool
-	known bool
-	last  string
+type busLink struct {
+	c *lfbus.Client
+
+	connected func() bool                       // Bus verbunden
+	post      func(path string, body any) error // POST an leuchtfeuerd
+	mu        sync.Mutex
+	vol       int
+	mute      bool
+	known     bool
+	last      string
 }
 
-var ui = &uiLink{c: lfbus.New(lfbus.DefaultPath())}
+var errNoBus = errors.New("leuchtfeuerd nicht verbunden")
 
-func (u *uiLink) start() {
+var bus = newBusLink(lfbus.New(lfbus.DefaultPath()))
+
+func newBusLink(c *lfbus.Client) *busLink {
+	return &busLink{c: c, connected: c.Connected,
+		post: func(path string, body any) error { return c.Post(path, body, nil) }}
+}
+
+func (u *busLink) start() {
 	u.c.On("volume", func(b json.RawMessage) {
 		var v lfbus.Volume
 		if json.Unmarshal(b, &v) != nil || !v.Known {
@@ -49,28 +60,26 @@ func (u *uiLink) start() {
 	go u.c.Run()
 }
 
-func (u *uiLink) connected() bool { return u.c.Connected() }
-
-func (u *uiLink) get() (int, bool, bool) {
+func (u *busLink) get() (int, bool, bool) {
 	u.mu.Lock()
 	defer u.mu.Unlock()
-	return u.vol, u.mute, u.known && u.c.Connected()
+	return u.vol, u.mute, u.known && u.connected()
 }
 
-func (u *uiLink) setVolume(target int) {
-	if err := u.c.Post("/volume", map[string]int{"volume": target}, nil); err != nil {
+func (u *busLink) setVolume(target int) {
+	if err := u.post("/volume", map[string]int{"volume": target}); err != nil {
 		log.Printf("Lautstärke: %v", err)
 	}
 }
 
-func (u *uiLink) setMute(m bool) {
-	if err := u.c.Post("/volume", map[string]bool{"muted": m}, nil); err != nil {
+func (u *busLink) setMute(m bool) {
+	if err := u.post("/volume", map[string]bool{"muted": m}); err != nil {
 		log.Printf("Stumm: %v", err)
 	}
 }
 
 // reportState meldet Zustand und Titel an leuchtfeuerd (nur bei Änderung).
-func (u *uiLink) reportState() {
+func (u *busLink) reportState() {
 	st := pl.report()
 	key := st["state"].(string) + "|" + st["title"].(string) + "|" + st["artist"].(string)
 	u.mu.Lock()
@@ -84,7 +93,7 @@ func (u *uiLink) reportState() {
 	for k, v := range st {
 		body[k] = v
 	}
-	if err := u.c.Post("/source", body, nil); err != nil {
+	if err := u.post("/source", body); err != nil {
 		log.Printf("Zustand melden: %v", err)
 	}
 }
