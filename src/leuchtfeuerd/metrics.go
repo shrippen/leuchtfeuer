@@ -118,7 +118,7 @@ func (w *webServer) writeMetrics(out io.Writer) {
 	for _, x := range s.Sources {
 		playing[x.Name] = x.State == "playing"
 	}
-	for _, n := range append(append([]string{}, sourceNames...), "alarm", "announce") {
+	for _, n := range allSourceNames {
 		m.gauge("leuchtfeuer_source_playing", "Quelle spielt", b2f(playing[n]), "source", n)
 	}
 	if a.logs != nil {

@@ -98,7 +98,7 @@ The metrics, all prefixed `leuchtfeuer_`:
 - `clock_offset_seconds`
 - `service_enabled|up|failures{service}`
 - `service_restarts_total{service}`
-- `source_playing{source}`
+- `source_playing{source}`: one series per source name (see `sources` above, including `briefing` and `measure`)
 - `audio_underruns_total{service}`: lines with "underrun"/"xrun" in the logs since leuchtfeuerd started
 - `log_lines_total{service}`
 - `next_alarm_timestamp_seconds`

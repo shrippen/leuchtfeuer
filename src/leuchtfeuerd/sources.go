@@ -85,7 +85,7 @@ func (h *sourceHub) List() []sourceInfo {
 	defer h.mu.Unlock()
 	var out []sourceInfo
 	for _, st := range []string{"playing", "paused"} {
-		for _, n := range append(append([]string{}, sourceNames...), "alarm", "announce") {
+		for _, n := range allSourceNames {
 			if s := h.s[n]; s != nil && s.State == st {
 				c := *s
 				c.Muted = h.a.mix != nil && h.a.mix.Muted(n)

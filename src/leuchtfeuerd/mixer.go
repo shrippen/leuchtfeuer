@@ -25,7 +25,11 @@ import (
 // verstummen, und kommt danach ebenso weich zurück. Der Pegelausgleich je Quelle (Settings.Sources.Limits[].TrimDB)
 // senkt laute Quellen dauerhaft ab, damit alle etwa gleich laut sind.
 
+// sourceNames sind die Quellen mit eigenem Softvol-Regler (Empfänger und Radio).
 var sourceNames = []string{"spotify", "upnp", "cast", "airplay", "bluetooth", "sendspin", "tidal", "snapcast", "radio"}
+
+// allSourceNames sind alle Quellen, die spielen können: sourceNames plus die, die an den Reglern vorbeilaufen.
+var allSourceNames = append(append([]string{}, sourceNames...), "alarm", "announce", "briefing", "measure")
 
 type mixerCtl interface {
 	Get(ctl string) (int, bool)
