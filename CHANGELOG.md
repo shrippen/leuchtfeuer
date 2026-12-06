@@ -1,5 +1,29 @@
 # Changelog
 
+## [1.0.3] — 2026-12-06
+
+### English
+
+Bluetooth volume stays where you set it: quick volume steps on the phone no longer make the speaker and phone fight over the level.
+
+#### Fixed
+- Bluetooth volume: several quick volume steps on the phone could make the volume jump back and forth between a few levels without end. The speaker's late confirmations went back to the phone as new changes. Leuchtfeuer now recognises its own values for two seconds, and after two quiet seconds it brings the phone to the speaker's volume, so the speaker always has the final say.
+
+#### Improved
+- The Home Assistant integration links its documentation and issue tracker to the public project page and GitHub; web radio search and the voice satellite name GitHub as the project address.
+
+All changes: https://github.com/shrippen/leuchtfeuer/compare/v1.0.2...v1.0.3
+
+### Deutsch
+
+Die Bluetooth-Lautstärke bleibt, wo man sie einstellt: Schnelle Lautstärkestufen am Handy lassen Lautsprecher und Handy nicht mehr um den Pegel kämpfen.
+
+#### Behoben
+- Bluetooth-Lautstärke: Mehrere schnelle Lautstärkestufen am Handy konnten die Lautstärke endlos zwischen einigen Werten hin und her springen lassen. Die verspäteten Bestätigungen des Lautsprechers gingen als neue Änderung ans Handy zurück. Leuchtfeuer erkennt seine eigenen Werte jetzt zwei Sekunden lang, und nach zwei ruhigen Sekunden bringt es das Handy auf die Lautstärke des Lautsprechers; der Lautsprecher hat immer das letzte Wort.
+
+#### Verbessert
+- Die Home-Assistant-Integration verweist für Dokumentation und Fehlermeldungen auf die öffentliche Projektseite und GitHub; Webradio-Suche und Sprachsatellit nennen GitHub als Projektadresse.
+
 ## [1.0.2] — 2026-10-10
 
 ### English

@@ -148,6 +148,23 @@
   <h2 lang="en">Changes</h2><h2 lang="de">Änderungen</h2>
   <p lang="en">What each release brought, newest first. Every release adds an entry here and the same notes on the release page.</p><p lang="de">Was jede Version gebracht hat, die neueste zuerst. Jede Version bekommt hier einen Eintrag und dieselben Notizen auf der Release-Seite.</p>
   <ol class="changelog">
+    <li class="release" id="v1.0.3">
+      <div class="release-head"><b class="release-version">1.0.3</b><time datetime="2026-12-06"><span lang="en">6 Dec 2026</span><span lang="de">6. Dez. 2026</span></time></div>
+      <div class="release-body">
+        <p class="release-lead"><span lang="en">Bluetooth volume stays where you set it: quick volume steps on the phone no longer make the speaker and phone fight over the level.</span><span lang="de">Die Bluetooth-Lautstärke bleibt, wo man sie einstellt: Schnelle Lautstärkestufen am Handy lassen Lautsprecher und Handy nicht mehr um den Pegel kämpfen.</span></p>
+        <div class="release-group" data-kind="fixed"><h3><span lang="en">Fixed</span><span lang="de">Behoben</span></h3><ul>
+          <li><span lang="en">Bluetooth volume: several quick volume steps on the phone could make the volume jump back and forth between a few levels without end. The speaker's late confirmations went back to the phone as new changes. Leuchtfeuer now recognises its own values for two seconds, and after two quiet seconds it brings the phone to the speaker's volume, so the speaker always has the final say.</span><span lang="de">Bluetooth-Lautstärke: Mehrere schnelle Lautstärkestufen am Handy konnten die Lautstärke endlos zwischen einigen Werten hin und her springen lassen. Die verspäteten Bestätigungen des Lautsprechers gingen als neue Änderung ans Handy zurück. Leuchtfeuer erkennt seine eigenen Werte jetzt zwei Sekunden lang, und nach zwei ruhigen Sekunden bringt es das Handy auf die Lautstärke des Lautsprechers; der Lautsprecher hat immer das letzte Wort.</span></li>
+        </ul></div>
+        <div class="release-group" data-kind="improved"><h3><span lang="en">Improved</span><span lang="de">Verbessert</span></h3><ul>
+          <li><span lang="en">The Home Assistant integration links its documentation and issue tracker to the public project page and GitHub; web radio search and the voice satellite name GitHub as the project address.</span><span lang="de">Die Home-Assistant-Integration verweist für Dokumentation und Fehlermeldungen auf die öffentliche Projektseite und GitHub; Webradio-Suche und Sprachsatellit nennen GitHub als Projektadresse.</span></li>
+        </ul></div>
+        <div class="release-shots">
+          <figure lang="en"><svg viewBox="0 0 360 110" role="img" aria-label="Phone, btagent, speaker"><rect x="5" y="30" width="80" height="50" fill="none" stroke="currentColor"/><text x="45" y="60" text-anchor="middle" fill="currentColor" font-size="12">Phone</text><path d="M85 55h40" stroke="currentColor"/><rect x="125" y="30" width="110" height="50" fill="none" stroke="currentColor"/><text x="180" y="52" text-anchor="middle" fill="currentColor" font-size="12">btagent</text><text x="180" y="68" text-anchor="middle" fill="currentColor" font-size="10">own values = echo, 2 s</text><path d="M235 55h40" stroke="currentColor"/><rect x="275" y="30" width="80" height="50" fill="none" stroke="currentColor"/><text x="315" y="52" text-anchor="middle" fill="currentColor" font-size="12">Speaker</text><text x="315" y="68" text-anchor="middle" fill="currentColor" font-size="10">final say</text></svg><figcaption>Echoes of its own values no longer bounce back; after 2 quiet seconds the phone follows the speaker.</figcaption></figure>
+          <figure lang="de"><svg viewBox="0 0 360 110" role="img" aria-label="Handy, btagent, Lautsprecher"><rect x="5" y="30" width="80" height="50" fill="none" stroke="currentColor"/><text x="45" y="60" text-anchor="middle" fill="currentColor" font-size="12">Handy</text><path d="M85 55h40" stroke="currentColor"/><rect x="125" y="30" width="110" height="50" fill="none" stroke="currentColor"/><text x="180" y="52" text-anchor="middle" fill="currentColor" font-size="12">btagent</text><text x="180" y="68" text-anchor="middle" fill="currentColor" font-size="10">eigene Werte = Echo, 2 s</text><path d="M235 55h40" stroke="currentColor"/><rect x="275" y="30" width="80" height="50" fill="none" stroke="currentColor"/><text x="315" y="52" text-anchor="middle" fill="currentColor" font-size="12">Lautsprecher</text><text x="315" y="68" text-anchor="middle" fill="currentColor" font-size="10">letztes Wort</text></svg><figcaption>Echos eigener Werte gehen nicht mehr zurück; nach 2 ruhigen Sekunden folgt das Handy dem Lautsprecher.</figcaption></figure>
+        </div>
+        <a class="release-notes" href="https://github.com/shrippen/leuchtfeuer/compare/v1.0.2...v1.0.3"><span lang="en">All changes →</span><span lang="de">Alle Änderungen →</span></a>
+      </div>
+    </li>
     <li class="release" id="v1.0.2">
       <div class="release-head"><b class="release-version">1.0.2</b><time datetime="2026-10-10"><span lang="en">10 Oct 2026</span><span lang="de">10. Okt. 2026</span></time></div>
       <div class="release-body">
@@ -194,7 +211,7 @@
         <a href="https://github.com/shrippen/leuchtfeuer">GitHub</a><a href="https://github.com/shrippen/leuchtfeuer/issues">Issues</a></div>
     </nav>
   </div>
-  <div class="foot-meta"><p>shrippen · Kante · <a href="#changes">v1.0.2</a></p></div>
+  <div class="foot-meta"><p>shrippen · Kante · <a href="#changes">v1.0.3</a></p></div>
 </footer>
 
 </body>
