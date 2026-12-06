@@ -333,13 +333,13 @@ func (c *recur) first() time.Time {
 	return c.start
 }
 
-// step: Beginn der nächsten Periode.
+// step: Beginn der nächsten Periode (Tage nach Kalenderdatum, nicht in Stunden: Uhrzeit bleibt).
 func (c *recur) step(p time.Time) time.Time {
 	switch c.freq {
 	case "DAILY":
-		return p.AddDate(0, 0, c.interval)
+		return c.at(p.Year(), p.Month(), p.Day()+c.interval)
 	case "WEEKLY":
-		return p.AddDate(0, 0, 7*c.interval)
+		return c.at(p.Year(), p.Month(), p.Day()+7*c.interval)
 	case "MONTHLY":
 		return c.at(p.Year(), p.Month()+time.Month(c.interval), 1)
 	default:
@@ -494,7 +494,7 @@ func (c *recur) jumpDays(p, target time.Time, periodDays int) time.Time {
 	if n <= 0 {
 		return p
 	}
-	return p.AddDate(0, 0, n*periodDays)
+	return c.at(p.Year(), p.Month(), p.Day()+n*periodDays) // Datum, nicht Zeitpunkt: keine Drift über die Sommerzeit
 }
 
 // dayNumber: Tage seit der Epoche nach dem Kalenderdatum von t (Zeitzone von t).

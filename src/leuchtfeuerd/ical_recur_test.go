@@ -208,3 +208,34 @@ func TestEventsOnManyOldMonthly(t *testing.T) {
 		t.Errorf("eventsOn brauchte %v", d)
 	}
 }
+
+// Tägliche Termine bleiben nach der Sommerzeitlücke (02:30 existiert am 29.3.2026 nicht) bei 02:30.
+func TestDailyKeepsClockAfterDST(t *testing.T) {
+	loc, err := time.LoadLocation("Europe/Berlin")
+	if err != nil {
+		t.Fatal(err)
+	}
+	days := []time.Time{
+		time.Date(2026, 3, 30, 0, 0, 0, 0, loc), time.Date(2026, 4, 20, 0, 0, 0, 0, loc),
+		time.Date(2026, 5, 15, 0, 0, 0, 0, loc), time.Date(2026, 10, 24, 0, 0, 0, 0, loc),
+		time.Date(2026, 10, 26, 0, 0, 0, 0, loc), time.Date(2028, 6, 1, 0, 0, 0, 0, loc),
+		time.Date(2060, 6, 1, 0, 0, 0, 0, loc),
+	}
+	for _, freq := range []string{"DAILY", "WEEKLY"} {
+		ev := icsEvent{uid: "a", summary: "x", start: time.Date(2026, 3, 1, 2, 30, 0, 0, loc), dur: time.Hour,
+			rrule: map[string]string{"FREQ": freq}, exdates: map[int64]bool{}}
+		for _, day := range days {
+			for freq == "WEEKLY" && day.Weekday() != time.Sunday { // Start war ein Sonntag
+				day = day.AddDate(0, 0, 1)
+			}
+			got := eventsOn([]icsEvent{ev}, day, loc)
+			if len(got) != 1 {
+				t.Errorf("%s %s: %d Termine, erwartet 1", freq, day.Format("2006-01-02"), len(got))
+				continue
+			}
+			if h, m, _ := got[0].Start.Clock(); h != 2 || m != 30 {
+				t.Errorf("%s %s: %s, erwartet 02:30", freq, day.Format("2006-01-02"), got[0].Start.Format("15:04"))
+			}
+		}
+	}
+}
