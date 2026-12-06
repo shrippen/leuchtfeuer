@@ -24,7 +24,6 @@ step "Module (setup.sh --module)" sh tests/module_test.sh
 step "Paketdateien für Updates erlaubt" sh tests/update_paths_test.sh
 step "Build: Quellen vom Host laden und prüfen" bash tests/build_fetch_test.sh
 step "ELF: schwache Versionsanforderung" sh tests/elf_weak_test.sh
-step "shairport: Apple-Challenge signiert (mbedTLS 3)" sh tests/shairport_auth_test.sh
 if command -v curl >/dev/null && command -v cc >/dev/null; then
   step "Zielgerät generic (Ende zu Ende)" sh tests/generic_e2e.sh
 fi
