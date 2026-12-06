@@ -11,6 +11,7 @@ package main
 // Visualizer nichts.
 
 import (
+	"fmt"
 	"math"
 	"math/cmplx"
 	"os"
@@ -47,6 +48,9 @@ const (
 	vizShmPath = "/dev/shm/leuchtfeuer-viz"
 	vizShmN    = 8192
 	vizMagic   = 0x315a5649
+
+	vizMinBright = 5 // Helligkeit in %; darunter ist der Ring kaum zu sehen
+	vizMaxBright = 100
 )
 
 type ringFrame [vizLEDs][3]byte
@@ -365,7 +369,7 @@ func (a *app) timerScene(now time.Time, fr *ringFrame) bool {
 		return false
 	}
 	frac := clamp01(rem / float64(t.Total))
-	scale := float64(clampInt(set.Viz.Brightness, 5, 100)) / 100 * 0.5
+	scale := float64(clamp(set.Viz.Brightness, vizMinBright, vizMaxBright)) / 100 * 0.5
 	lit := frac * vizLEDs
 	for i := 0; i < vizLEDs; i++ {
 		x := clamp01(lit - float64(i))
@@ -383,7 +387,7 @@ func (a *app) timerScene(now time.Time, fr *ringFrame) bool {
 
 // renderRing setzt die Werte (0 ... 1) als Farben auf die LEDs.
 func renderRing(fr *ringFrame, vals []float64, set VizSettings, phase float64) {
-	scale := float64(clampInt(set.Brightness, 5, 100)) / 100
+	scale := float64(clamp(set.Brightness, vizMinBright, vizMaxBright)) / 100
 	put := func(led int, rgb [3]float64, x float64) {
 		if x < 0.03 {
 			return
@@ -441,16 +445,6 @@ func hue(h float64) [3]float64 {
 		return 1 - math.Max(0, math.Min(math.Min(k, 4-k), 1))
 	}
 	return [3]float64{f(5), f(3), f(1)}
-}
-
-func clampInt(x, lo, hi int) int {
-	if x < lo {
-		return lo
-	}
-	if x > hi {
-		return hi
-	}
-	return x
 }
 
 // ---- Ringpuffer des Tonabgriffs ----
@@ -530,3 +524,19 @@ func (l holdLED) Animate(name string, repeat bool) {
 }
 
 func (l holdLED) Off() { l.v.HoldOff(); l.ledAPI.Off() }
+
+// check lässt nur bekannte Anzeigen und Farben zu und hält Zahlen in Grenzen.
+func (v *VizSettings) check() error {
+	if !vizModes[v.Mode] {
+		return fmt.Errorf("unbekannte Anzeige %q", v.Mode)
+	}
+	if _, ok := vizColors[v.Color]; !ok {
+		return fmt.Errorf("unbekannte Farbe %q", v.Color)
+	}
+	v.Brightness = clamp(v.Brightness, vizMinBright, vizMaxBright)
+	v.Rotate = clamp(v.Rotate, 0, vizLEDs-1)
+	for k := range v.RGB {
+		v.RGB[k] = clamp(v.RGB[k], 0, 255)
+	}
+	return nil
+}

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -429,4 +430,22 @@ func (h *sourceHub) Run() {
 		}
 		h.tick()
 	}
+}
+
+// check prüft die Regel, hält Grenzen ein und lässt Quellen ohne Grenze weg.
+func (v *SourceSettings) check() error {
+	if v.Policy != "last" && v.Policy != "mix" {
+		return fmt.Errorf("Quellen-Regel last oder mix")
+	}
+	v.Max = clamp(v.Max, 0, 100)
+	v.DuckDB = clamp(v.DuckDB, 0, 40)
+	lim := map[string]SourceLimit{}
+	for n, l := range v.Limits {
+		l.Max, l.Start, l.TrimDB = clamp(l.Max, 0, 100), clamp(l.Start, 0, 100), clamp(l.TrimDB, 0, 20)
+		if l.Max > 0 || l.Start > 0 || l.TrimDB > 0 {
+			lim[n] = l
+		}
+	}
+	v.Limits = lim
+	return nil
 }

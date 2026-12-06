@@ -41,8 +41,7 @@ src/leuchtfeuerd/update_test.go	TestEqEffectiveAndEncode	ccn=23
 src/leuchtfeuerd/viz.go	step	ccn=16
 src/leuchtfeuerd/voice.go	serve	ccn=22 length=83
 src/leuchtfeuerd/voice_test.go	TestVoiceSatellite	ccn=25 length=117
-src/leuchtfeuerd/web.go	-	lines=1144
-src/leuchtfeuerd/web.go	putSettings	ccn=114 length=320
+src/leuchtfeuerd/web.go	-	lines=823
 src/leuchtfeuerd/web.go	routes	length=557
 src/leuchtfeuerd/web/pages/alarms.js	alarmCard	ccn=17
 src/leuchtfeuerd/web/pages/briefing.js	briefItemHTML	ccn=26

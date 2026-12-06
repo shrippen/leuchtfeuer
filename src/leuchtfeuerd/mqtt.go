@@ -271,7 +271,7 @@ func (m *mqttBridge) ringCommand(payload string) {
 			v.Mode = "static"
 		}
 		if c.Brightness != nil {
-			v.Brightness = clamp(*c.Brightness, 5, 100)
+			v.Brightness = clamp(*c.Brightness, vizMinBright, vizMaxBright)
 		}
 		if c.Color != nil {
 			v.Color, v.RGB = "custom", [3]int{clamp(c.Color.R, 0, 255), clamp(c.Color.G, 0, 255), clamp(c.Color.B, 0, 255)}

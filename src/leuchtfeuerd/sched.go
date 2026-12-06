@@ -617,3 +617,31 @@ func (s *scheduler) DismissTimer() bool {
 	}
 	return false
 }
+
+// checkAlarms vergibt fehlende Ids und hält Werte in Grenzen; ein ungültiges Aussetz-Datum entfällt.
+func checkAlarms(list *[]Alarm) error {
+	v := *list
+	for i := range v {
+		if v[i].ID == "" {
+			v[i].ID = newID()
+		}
+		if _, err := time.Parse("15:04", v[i].Time); err != nil {
+			return fmt.Errorf("Wecker %d: Uhrzeit HH:MM nötig", i+1)
+		}
+		v[i].Volume = clamp(v[i].Volume, 0, 100)
+		v[i].RampSecs = clamp(v[i].RampSecs, 0, 1800)
+		v[i].Snooze = clamp(v[i].Snooze, 0, 60)
+		v[i].MaxMins = clamp(v[i].MaxMins, 0, 240)
+		v[i].Sunrise = clamp(v[i].Sunrise, 0, 60)
+		v[i].FadeOut = clamp(v[i].FadeOut, 0, 120)
+		if v[i].SkipDate != "" {
+			if _, err := time.Parse("2006-01-02", v[i].SkipDate); err != nil {
+				v[i].SkipDate = ""
+			}
+		}
+		if u, ok := strings.CutPrefix(v[i].Source, "url:"); ok && !isHTTPURL(u) {
+			return fmt.Errorf("Wecker %d: Adresse muss mit http:// oder https:// beginnen", i+1)
+		}
+	}
+	return nil
+}

@@ -250,7 +250,7 @@ func (a *app) checkCalendar(u string, days int) (calCheck, error) {
 	if err != nil {
 		return calCheck{}, err
 	}
-	day := time.Now().In(loc).AddDate(0, 0, clamp(days, 0, 7))
+	day := time.Now().In(loc).AddDate(0, 0, clamp(days, 0, briefMaxDays))
 	list := eventsOn(evs, day, loc)
 	out := calCheck{Total: len(evs), Day: len(list), Next: []string{}}
 	for _, e := range list {

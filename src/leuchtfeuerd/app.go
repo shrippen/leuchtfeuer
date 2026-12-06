@@ -173,7 +173,7 @@ func (a *app) RadioPlay(idx int) error {
 
 // PlayStream spielt eine Adresse als Webradio, ohne sie zu speichern (Home Assistant, Vorhören in der Sendersuche).
 func (a *app) PlayStream(name, url, uuid string) error {
-	if !strings.HasPrefix(url, "http://") && !strings.HasPrefix(url, "https://") {
+	if !isHTTPURL(url) {
 		return fmt.Errorf("Adresse muss mit http:// oder https:// beginnen")
 	}
 	if strings.TrimSpace(name) == "" {

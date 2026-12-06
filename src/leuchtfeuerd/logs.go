@@ -335,3 +335,22 @@ func logNames() []string {
 	sort.Strings(out)
 	return out
 }
+
+// check verlangt einen Namen oder eine IP-Adresse ohne Port und setzt Standardwerte.
+func (v *SyslogSettings) check() error {
+	v.Host = strings.TrimSpace(v.Host)
+	if v.Enabled && v.Host == "" {
+		return fmt.Errorf("Syslog: Adresse nötig")
+	}
+	if strings.ContainsAny(v.Host, " /:") && !strings.HasPrefix(v.Host, "[") {
+		return fmt.Errorf("Syslog: nur Name oder IP-Adresse, Port extra")
+	}
+	if v.Port == 0 {
+		v.Port = 514
+	}
+	v.Port = clamp(v.Port, 1, 65535)
+	if v.Proto != "tcp" {
+		v.Proto = "udp"
+	}
+	return nil
+}

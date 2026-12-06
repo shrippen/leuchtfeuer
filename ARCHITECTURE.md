@@ -20,7 +20,7 @@ Linux).
 | `src/leuchtfeuerd/` | The service on the speaker, one Go program, one file per topic: alarms and timers (`sched`), sources, briefing with calendar, announcements, sound, light ring, voice satellite, other speakers, updates, backup, HTTPS, access. |
 | `src/leuchtfeuerd/web.go`, `mqtt.go`, `bus.go`, `events.go` | The ways in: the HTTP API with the web interface, Home Assistant over MQTT, the local bus for the own receivers, the events of foreign receivers. |
 | `src/leuchtfeuerd/app.go` | The core's state, the small interfaces it works against (volume, player, LED), web radio (play, stop), the device's buttons (multiple press, button to action), and `Do`, which gives actions a name and runs them through the functions of the topics. |
-| `src/leuchtfeuerd/store.go`, `cfg.go` | The settings: the service's own (JSON) and the shell configuration the hook shares. |
+| `src/leuchtfeuerd/store.go`, `cfg.go` | The settings: the service's own (JSON) and the shell configuration the hook shares. Each section's `check()` sits in the file of its topic; `settings_api.go` maps a section of `PUT /api/settings` to its check. |
 | `src/leuchtfeuerd/target.go`, `target_<id>.go` | What a device provides: volume (required), and the extensions buttons, light ring, vendor sounds. The only Go files that know a device. |
 | `src/leuchtfeuerd/web/` | The web interface in the browser: `app.js` (frame: navigation, header, the tick that calls the open page), `core.js` (shared helpers, state, labels of the sources), `pages/<page>.js` (one file per page: view, handlers, its own tick, registered in `PAGES`), `roomeq.js` (analysis of the room measurement), `dnsfields.js` (the HTTPS fields of each DNS provider, from the service's table), login. `kante/` is a synced copy of the design system, never edited here. |
 | `src/castrecv/`, `src/btagent/` | The own receivers: Cast, and the Bluetooth agent (pairing, volume, media keys). |
@@ -102,7 +102,7 @@ Linux).
 
 - The setup help still uses the briefing's HTTP client and its calendar loader
   (`options.go` through `a.brief`); the rest of `AUDIT.md` finding 3 is fixed.
-- The checks of all settings are one function in `web.go`; other ways repeat single
-  limits (`AUDIT.md`, finding 5).
+- The MQTT light-ring command writes its settings without the section's check and
+  repeats its limits (`AUDIT.md`, finding 5).
 - `web.go` lists all addresses in one function; `briefing.go` fetches and plays in
   one file (`AUDIT.md`, finding 8).

@@ -2,7 +2,6 @@ package main
 
 import (
 	"fmt"
-	"strings"
 	"sync"
 	"time"
 )
@@ -39,7 +38,7 @@ func (an *announcer) check(r announceReq) error {
 		}
 		return nil
 	}
-	if !strings.HasPrefix(r.URL, "http://") && !strings.HasPrefix(r.URL, "https://") {
+	if !isHTTPURL(r.URL) {
 		return fmt.Errorf("Adresse muss mit http:// oder https:// beginnen")
 	}
 	return nil

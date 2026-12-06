@@ -587,3 +587,20 @@ func (v *voiceSat) writePorts() {
 		os.Rename(tmp, portsFile)
 	}
 }
+
+// check setzt Standardwerte, hält Zahlen in Grenzen und verlangt einen schlichten ALSA-Namen.
+func (v *VoiceSettings) check() error {
+	if v.Port == 0 {
+		v.Port = 10700
+	}
+	v.Port = clamp(v.Port, 1024, 65535)
+	v.DuckDB = clamp(v.DuckDB, 0, 40)
+	if v.Mode != "button" {
+		v.Mode = "wake"
+	}
+	v.Mic = strings.TrimSpace(v.Mic)
+	if strings.ContainsAny(v.Mic, " \t'\"$`;|&") {
+		return fmt.Errorf("Mikrofon: ALSA-Gerätename wie leuchtfeuer_mic oder plughw:2,0")
+	}
+	return nil
+}
