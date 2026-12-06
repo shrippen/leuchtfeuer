@@ -21,6 +21,7 @@ AirPlay works again with iPhone, iPad and Mac, and the volume stays where you se
 - AirPlay fell silent after a second when the phone was also connected over Bluetooth: its player status counted as Bluetooth playback. Now only sound that really arrives over Bluetooth counts. Found and fixed by Eddy Zhiqiang Ji.
 - Update from the web interface: it refused Leuchtfeuer's own release packages.
 - Security: an update package could name files outside the program folder for deletion, such as settings and keys. Only program files may now be removed.
+- Calendar: a subscribed calendar with certain broken or very large repeat rules could crash Leuchtfeuer or keep it busy for minutes, for instance during the briefing.
 
 #### Note
 - Speakers on 1.0.2 cannot install this update from the web interface (the bug fixed above). Update once by hand: on the Invoke with `./install.sh --prebuilt`, on other Linux by running `setup.sh` from the new package. Settings, keys and pairings stay; later updates work from the web interface again.
@@ -46,6 +47,7 @@ AirPlay geht wieder mit iPhone, iPad und Mac, und die Lautstärke bleibt, wo man
 - AirPlay verstummte nach einer Sekunde, wenn das Handy auch über Bluetooth verbunden war: Sein Player-Status galt als Bluetooth-Wiedergabe. Jetzt zählt nur Ton, der wirklich über Bluetooth ankommt. Gefunden und behoben von Eddy Zhiqiang Ji.
 - Update aus der Weboberfläche: Es lehnte die eigenen Release-Pakete von Leuchtfeuer ab.
 - Sicherheit: Ein Update-Paket konnte Dateien außerhalb des Programmordners zum Löschen nennen, etwa Einstellungen und Schlüssel. Jetzt dürfen nur Programmdateien entfernt werden.
+- Kalender: Ein abonnierter Kalender mit bestimmten fehlerhaften oder sehr großen Wiederholungsregeln konnte Leuchtfeuer abstürzen lassen oder minutenlang beschäftigen, etwa beim Briefing.
 
 #### Hinweis
 - Lautsprecher mit 1.0.2 können dieses Update nicht aus der Weboberfläche einspielen (der oben behobene Fehler). Einmal von Hand aktualisieren: am Invoke mit `./install.sh --prebuilt`, auf anderem Linux mit `setup.sh` aus dem neuen Paket. Einstellungen, Schlüssel und Kopplungen bleiben; spätere Updates gehen wieder aus der Weboberfläche.
