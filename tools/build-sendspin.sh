@@ -14,15 +14,15 @@ GO_SHA=63d339f0da5ab53635a56f2490a7984dfe12dfcff22ad749f63edaf590168445
 OPUS_VER=1.6.1
 OPUS_SHA=6ffcb593207be92584df15b32466ed64bbec99109f007c82205f0194572411a1
 mkdir -p "$out" "$here/build/go-cache"
-drun -v "$out:/out" -v "$here/build/go-cache:/root/go" -e TAG="$tag" \
+# downloads.xiph.org: Zertifikat im Xenial-Container unbekannt, darum auf dem Host laden und prüfen
+fetch_verified "https://downloads.xiph.org/releases/opus/opus-$OPUS_VER.tar.gz" $OPUS_SHA "$here/build/dl/opus-$OPUS_VER.tar.gz"
+drun -v "$out:/out" -v "$here/build/go-cache:/root/go" -v "$here/build/dl:/dl:ro" -e TAG="$tag" \
   -e GO_VER=$GO_VER -e GO_SHA=$GO_SHA -e OPUS_VER=$OPUS_VER -e OPUS_SHA=$OPUS_SHA invoke-xenial-armhf bash -euc '
   cd /tmp && wget -q https://go.dev/dl/go$GO_VER.linux-amd64.tar.gz
   echo "$GO_SHA  go$GO_VER.linux-amd64.tar.gz" | sha256sum -c --quiet
   tar xzf go$GO_VER.linux-amd64.tar.gz
   # libopus aktuell und statisch (Xenial hat 1.1.2, zu alt für hraban/opus)
-  wget -q https://downloads.xiph.org/releases/opus/opus-$OPUS_VER.tar.gz
-  echo "$OPUS_SHA  opus-$OPUS_VER.tar.gz" | sha256sum -c --quiet
-  tar xzf opus-$OPUS_VER.tar.gz
+  tar xzf /dl/opus-$OPUS_VER.tar.gz
   (cd opus-$OPUS_VER && ./configure -q --host=arm-linux-gnueabihf --prefix=/opt/opus --enable-static --disable-shared \
      --disable-doc --disable-extra-programs CFLAGS="-O2 -fPIC -mfpu=neon" >/dev/null && make -s -j$(nproc) >/dev/null && make -s install >/dev/null)
   { echo "go $GO_VER $GO_SHA"; echo "opus $OPUS_VER $OPUS_SHA"; } > /out/opus.sha256

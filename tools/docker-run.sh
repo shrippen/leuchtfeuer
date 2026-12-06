@@ -36,3 +36,15 @@ drun() {
   docker rm -f "$cid" >/dev/null 2>&1 || true
   return $rc
 }
+
+# fetch_verified URL SHA256 ZIEL: lädt auf dem Host (aktuelle CA) und prüft vor dem Entpacken. Für Quellen, deren Zertifikat
+# der CA-Speicher im Container nicht kennt (downloads.xiph.org über ftp.osuosl.org, Xenial). Das Ziel dann mit -v DIR:/dl:ro
+# einhängen; drun kopiert es im CI-Kopiermodus hinein.
+fetch_verified() {
+  local url=$1 sha=$2 dest=$3
+  mkdir -p "$(dirname "$dest")"
+  if [ -f "$dest" ] && echo "$sha  $dest" | sha256sum -c --quiet 2>/dev/null; then return 0; fi
+
+  curl -fsSL -o "$dest" "$url" || { echo "Download fehlgeschlagen: $url" >&2; return 1; }
+  echo "$sha  $dest" | sha256sum -c --quiet || { echo "Pruefsumme falsch: $url" >&2; rm -f "$dest"; return 1; }
+}
