@@ -323,7 +323,7 @@ func (a *app) Do(action string) error {
 		}
 		return a.vol.ToggleMute()
 	case "bt_pairing":
-		a.bus.Publish("bt-pairing", map[string]string{"action": "toggle"})
+		return a.Pair(pairToggle)
 	case "sleep_toggle": // Schlummertimer 30 Minuten an / aus
 		if a.sch.SleepRemaining() > 0 {
 			a.sch.SetSleep(0)
@@ -352,6 +352,21 @@ func (a *app) Do(action string) error {
 	default:
 		return fmt.Errorf("unbekannte Aktion %q", action)
 	}
+	return nil
+}
+
+const (
+	pairOpen   = "open"
+	pairClose  = "close"
+	pairToggle = "toggle"
+)
+
+// Pair öffnet, schließt oder wechselt das Kopplungsfenster für Bluetooth (btagent hört auf den Bus).
+func (a *app) Pair(action string) error {
+	if action != pairOpen && action != pairClose && action != pairToggle {
+		return fmt.Errorf("open, close oder toggle")
+	}
+	a.bus.Publish("bt-pairing", map[string]string{"action": action})
 	return nil
 }
 
