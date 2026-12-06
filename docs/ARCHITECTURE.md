@@ -180,7 +180,8 @@ changes btagent brings a differing phone back to it (also when leuchtfeuerd reje
 set itself count as echoes for 2 s on both sides, so late echoes of quick steps do not bounce back.
 
 `btagent` also reads the phone's AVRCP player (`org.bluez.MediaPlayer1`: status, title, artist, album) and reports it with
-`POST /source`; it pauses the phone on the bus event `claim` from another source and takes `bt-control` (play, pause,
+`POST /source`, as playing only while an incoming A2DP stream from the same phone is active (a phone that plays over
+AirPlay counts as paused); it pauses the phone on the bus event `claim` from another source and takes `bt-control` (play, pause,
 next, previous) from the web interface.
 
 ## Cast receiver (`src/castrecv`)
