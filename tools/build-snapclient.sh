@@ -19,9 +19,11 @@ ALSA_SHA=f740db7f488255944ffd4428416ee3390a96742856916433df468c281436480e
 SSL_VER=3.5.9   # LTS-Linie; 3.0.x läuft im Sicherheitsunterhalt aus
 SSL_SHA=603f5602e2eef00d77fbd429d34dcd5822bb301757a1bc9cdb24c670f1eb859a
 mkdir -p "$out"
+# downloads.xiph.org: Zertifikat im Container unbekannt, darum auf dem Host laden und prüfen
+fetch_verified "https://downloads.xiph.org/releases/flac/flac-$FLAC_VER.tar.xz" $FLAC_SHA "$here/build/dl/flac-$FLAC_VER.tar.xz"
 docker image inspect invoke-armv7-musl >/dev/null 2>&1 || \
   docker build -q -t invoke-armv7-musl -f "$here/tools/docker/armv7-musl.Dockerfile" "$here/tools/docker"
-drun -v "$out:/out" -e TAG="$tag" \
+drun -v "$out:/out" -v "$here/build/dl:/dl:ro" -e TAG="$tag" \
   -e FLAC_VER=$FLAC_VER -e FLAC_SHA=$FLAC_SHA -e ALSA_VER=$ALSA_VER -e ALSA_SHA=$ALSA_SHA \
   -e SSL_VER=$SSL_VER -e SSL_SHA=$SSL_SHA invoke-armv7-musl bash -euc '
   apk add --no-cache -q cmake git boost-dev xz >/dev/null
@@ -31,9 +33,7 @@ drun -v "$out:/out" -e TAG="$tag" \
   export CC=/opt/tc/bin/gcc CXX=/opt/tc/bin/g++ AR=/opt/tc/bin/ar RANLIB=/opt/tc/bin/ranlib
   P=/opt/deps; mkdir -p $P
   cd /tmp
-  wget -q https://downloads.xiph.org/releases/flac/flac-$FLAC_VER.tar.xz
-  echo "$FLAC_SHA  flac-$FLAC_VER.tar.xz" | sha256sum -cs || { echo "Pruefsumme falsch: flac-$FLAC_VER.tar.xz" >&2; exit 1; }
-  tar xf flac-$FLAC_VER.tar.xz
+  tar xf /dl/flac-$FLAC_VER.tar.xz
   (cd flac-$FLAC_VER && ./configure -q --host=$H --prefix=$P --enable-static --disable-shared --disable-cpplibs --disable-programs \
      --disable-examples --disable-doxygen-docs --disable-ogg >/dev/null && make -s -j$(nproc) >/dev/null && make -s install >/dev/null)
   wget -q https://www.alsa-project.org/files/pub/lib/alsa-lib-$ALSA_VER.tar.bz2
