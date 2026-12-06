@@ -245,8 +245,11 @@ func newRecur(e icsEvent) *recur {
 	if c.interval < 1 {
 		c.interval = 1
 	}
-	if r["BYDAY"] != "" {
-		c.byDay = strings.Split(r["BYDAY"], ",")
+	for _, bd := range strings.Split(r["BYDAY"], ",") {
+		// Zu kurze Einträge ("", "M") entfallen; der Zugriff auf die letzten zwei Zeichen braucht sie.
+		if len(bd) >= 2 {
+			c.byDay = append(c.byDay, bd)
+		}
 	}
 	c.byMonthDay = atoiList(r["BYMONTHDAY"])
 	c.byMonth = atoiList(r["BYMONTH"])
