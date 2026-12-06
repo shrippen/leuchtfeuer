@@ -92,7 +92,7 @@ Linux).
 | A new named action | Its steps in the file of their topic, the action in `Do` and the list of names in `app.go`; `docs/API.md`; until they are derived, the labels in `web/pages/buttons.js` and the lists in `custom_components/leuchtfeuer/` |
 | A new setting | `store.go` (field and default), its check, the page in `web/`, `docs/API.md` |
 | A new address of the API | `web.go`, `docs/API.md`; for Home Assistant also `custom_components/leuchtfeuer/api.py` |
-| A new source for the briefing | `briefing.go`, with a test; its editor in `web/pages/briefing.js`, `docs/API.md` |
+| A new source for the briefing | `briefing_fetch.go` (fetching) and `briefing.go` (its text), with a test; its editor in `web/pages/briefing.js`, `docs/API.md` |
 | A new DNS provider for HTTPS | `https.go` (a file `dns_<name>.go` where no library has it), with a test |
 | Something only the Invoke has | `target_invoke.go`, `targets/invoke/` |
 | A design element that is missing | Kante, then `tools/sync-kante.sh`; never `web/kante/` here |
@@ -104,5 +104,4 @@ Linux).
   (`options.go` through `a.brief`); the rest of `AUDIT.md` finding 3 is fixed.
 - The MQTT light-ring command writes its settings without the section's check and
   repeats its limits (`AUDIT.md`, finding 5).
-- `web.go` lists all addresses in one function; `briefing.go` fetches and plays in
-  one file (`AUDIT.md`, finding 8).
+- `web.go` lists all addresses in one function (`AUDIT.md`, finding 8).
