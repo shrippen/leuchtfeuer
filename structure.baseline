@@ -45,12 +45,10 @@ src/leuchtfeuerd/voice_test.go	TestVoiceSatellite	ccn=25 length=117
 src/leuchtfeuerd/web.go	-	lines=1144
 src/leuchtfeuerd/web.go	putSettings	ccn=114 length=320
 src/leuchtfeuerd/web.go	routes	length=557
-src/leuchtfeuerd/web/app.js	-	lines=1750
-src/leuchtfeuerd/web/app.js	alarmCard	ccn=17
-src/leuchtfeuerd/web/app.js	briefItemHTML	ccn=26
-src/leuchtfeuerd/web/app.js	fillOverview	ccn=40
-src/leuchtfeuerd/web/app.js	outputBody	ccn=22
-src/leuchtfeuerd/web/app.js	tick	ccn=44 nesting=10
-src/leuchtfeuerd/web/app.js	viewHA	ccn=18
-src/leuchtfeuerd/web/app.js	viewSystem	ccn=27
+src/leuchtfeuerd/web/pages/alarms.js	alarmCard	ccn=17
+src/leuchtfeuerd/web/pages/briefing.js	briefItemHTML	ccn=26
+src/leuchtfeuerd/web/pages/ha.js	viewHA	ccn=18
+src/leuchtfeuerd/web/pages/overview.js	fillOverview	ccn=40
+src/leuchtfeuerd/web/pages/settings.js	outputBody	ccn=22
+src/leuchtfeuerd/web/pages/system.js	viewSystem	ccn=27
 src/relsign/main.go	run	ccn=21

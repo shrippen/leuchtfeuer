@@ -1,0 +1,55 @@
+'use strict';
+// Seite „devices“ der Weboberfläche: Aufbau, Bedienung und laufende Aktualisierung; trägt sich unten in PAGES ein.
+
+let peersData = null, peersAt = 0;
+const SECTIONS = { radio: ['Stations', 'Sender'], alarms: ['Alarms', 'Wecker'], buttons: ['Buttons', 'Tasten'], viz: ['Light ring', 'Leuchtring'], sources: ['Sources', 'Quellen'], eq: ['Sound', 'Klang'], holidays: ['Holidays', 'Feiertage'], timezone: ['Time zone', 'Zeitzone'], briefing: ['Briefing', 'Briefing'], homeAssistant: ['Home Assistant (API)', 'Home Assistant (API)'], mqtt: ['MQTT', 'MQTT'], syslog: ['Syslog', 'Syslog'], wifi: ['Wi-Fi guard', 'WLAN-Wächter'] };
+function peersHTML() {
+  if (!peersData) return `<p>${T('Loading …', 'Lädt …')}</p>`;
+  return peersData.peers.map((p, i) => `<div class="item"><div><div class="t">${esc(p.name)} <span class="pill" data-state="${p.online ? 'applied' : 'pending'}">${p.online ? T('online', 'erreichbar') : T('offline', 'nicht erreichbar')}</span></div>
+      <div class="s">${esc(p.url)}${p.online ? ` · ${esc(p.version)} · ${p.muted ? tt('muted', 'stumm') : p.volume + ' %'} · ${p.tempC} °C${p.playing ? ' · ' + esc(p.playing) : ''}` : p.error ? ' · ' + esc(p.error) : ''}</div></div>
+    <div class="row"><button class="btn btn-outline btn-sm" data-pstop="${i}" ${p.online ? '' : 'disabled'} aria-label="${tt('Stop everything', 'Alles stoppen')}">${ico('stop')}</button>
+      <button class="btn btn-outline btn-sm" data-pupd="${i}" ${p.online ? '' : 'disabled'}>${ico('down')}${T('Update', 'Update')}</button>
+      <button class="btn btn-outline btn-sm" data-pdel="${i}" aria-label="${tt('Remove', 'Entfernen')}">${ico('trash')}</button></div></div>`).join('') || `<p>${T('No other speaker added yet.', 'Noch kein anderer Lautsprecher eingetragen.')}</p>`;
+}
+function viewDevices() {
+  const found = peersData ? peersData.found.filter(f => !f.known) : [];
+  return `<div class="grid">
+  <div class="card" data-tier="yellow"><h3>${T('Speakers', 'Lautsprecher')}</h3>
+    <p>${T('Other Leuchtfeuer speakers in the network: state at a glance, copy settings, start updates. Each one is added with one of its API keys (there: System > Access, scope "full").', 'Andere Leuchtfeuer im Netz: Zustand auf einen Blick, Einstellungen kopieren, Updates anstoßen. Eingetragen wird jedes mit einem seiner API-Schlüssel (dort: System > Zugang, Umfang „voll“).')}</p>
+    <div class="list" id="pe-list">${peersHTML()}</div>
+    <div class="row"><button class="btn btn-outline btn-sm" id="pe-upd-all" ${peersData && peersData.peers.some(p => p.online) ? '' : 'disabled'}>${ico('down')}${T('Update all', 'Alle aktualisieren')}</button></div></div>
+  <div class="card" data-tier="cyan"><h3>${T('Copy settings', 'Einstellungen kopieren')}</h3>
+    <p>${T('Copies the chosen sections of this speaker to the others (device name, password and voice assistant stay).', 'Kopiert die gewählten Bereiche dieses Lautsprechers auf die anderen (Gerätename, Passwort und Sprachassistent bleiben).')}</p>
+    <div class="chips">${(CFG.copySections || []).map(k => `<button type="button" class="chip is-filter pe-sec" data-s="${k}" aria-pressed="${['radio', 'alarms', 'eq'].includes(k)}">${T(...(SECTIONS[k] || [k, k]))}</button>`).join('')}</div>
+    <div class="field"><label for="pe-target">${T('To', 'Nach')}</label><select class="select" id="pe-target"><option value="*">${tt('all online speakers', 'alle erreichbaren Lautsprecher')}</option>${peersData ? peersData.peers.map(p => `<option value="${esc(p.url)}">${esc(p.name)}</option>`).join('') : ''}</select></div>
+    <div class="row"><button class="btn btn-accent btn-sm" id="pe-copy">${ico('copy')}${T('Copy', 'Kopieren')}</button></div></div>
+  <div class="card"><h3>${T('Add speaker', 'Lautsprecher eintragen')}</h3>
+    ${found.length ? `<p>${T('Found in the network:', 'Im Netz gefunden:')}</p><div class="list">${found.map(f => `<div class="item"><div><div class="t">${esc(f.name)}</div><div class="s">${esc(f.url)} · ${esc(f.version)}</div></div><button class="btn btn-outline btn-sm" data-pfill="${esc(f.url)}" data-pname="${esc(f.name)}">${T('Use', 'Übernehmen')}</button></div>`).join('')}</div>` : `<p class="small">${T('None found automatically (the router may not pass mDNS on). Enter the address by hand.', 'Keiner automatisch gefunden (der Router reicht mDNS evtl. nicht weiter). Adresse von Hand eintragen.')}</p>`}
+    ${fld('pe-url', 'Address', 'Adresse', '', 'placeholder="http://kueche.lan"')}${fld('pe-name', 'Name (optional)', 'Name (optional)', '')}
+    <div class="field"><label for="pe-tok">${T('API key of that speaker', 'API-Schlüssel dieses Lautsprechers')}</label><input class="input" id="pe-tok" type="password" autocomplete="off" placeholder="lf_…"></div>
+    <div class="row"><button class="btn btn-accent btn-sm" id="pe-add">${ico('plus')}${T('Add', 'Eintragen')}</button></div></div></div>`;
+}
+async function loadPeers(force) {
+  if (!force && peersData && Date.now() - peersAt < 15000) return;
+  try { peersData = await api('/api/peers'); peersAt = Date.now(); } catch (e) { toast(e.message, 'error'); peersData = { peers: [], found: [] }; }
+  if (route === 'devices' && !inFormFocus()) render();
+}
+function bindDevices() {
+  if (!peersData) loadPeers(true);
+  $$('.pe-sec').forEach(b => b.onclick = () => b.setAttribute('aria-pressed', b.getAttribute('aria-pressed') !== 'true'));
+  const P = () => (peersData ? peersData.peers : []);
+  $$('[data-pstop]').forEach(b => b.onclick = () => act(() => api('/api/peers/action', 'POST', { url: P()[+b.dataset.pstop].url, action: 'stop_all' })));
+  $$('[data-pupd]').forEach(b => b.onclick = () => { if (confirm(tt('Start the update on this speaker?', 'Update auf diesem Lautsprecher starten?'))) act(() => api('/api/peers/update', 'POST', { url: P()[+b.dataset.pupd].url }), tt('Update started', 'Update gestartet')); });
+  $$('[data-pdel]').forEach(b => b.onclick = () => act(async () => { await api('/api/peers/delete', 'POST', { url: P()[+b.dataset.pdel].url }); await loadPeers(true); }));
+  $('#pe-upd-all').onclick = () => { if (confirm(tt('Start the update on all reachable speakers?', 'Update auf allen erreichbaren Lautsprechern starten?'))) act(async () => { for (const p of P().filter(x => x.online)) await api('/api/peers/update', 'POST', { url: p.url }); }, tt('Updates started', 'Updates gestartet')); };
+  $('#pe-copy').onclick = () => {
+    const sections = $$('.pe-sec[aria-pressed="true"]').map(b => b.dataset.s), to = $('#pe-target').value;
+    if (!sections.length) { toast(tt('Choose at least one section', 'Mindestens einen Bereich wählen'), 'error'); return; }
+    const targets = to === '*' ? P().filter(p => p.online).map(p => p.url) : [to];
+    act(async () => { for (const u of targets) await api('/api/peers/copy', 'POST', { url: u, sections }); }, tt('Copied', 'Kopiert'));
+  };
+  $$('[data-pfill]').forEach(b => b.onclick = () => { $('#pe-url').value = b.dataset.pfill; $('#pe-name').value = b.dataset.pname; $('#pe-tok').focus(); });
+  $('#pe-add').onclick = () => act(async () => { await api('/api/peers/add', 'POST', { url: $('#pe-url').value.trim(), name: $('#pe-name').value.trim(), token: $('#pe-tok').value.trim() }); await loadPeers(true); }, tt('Added', 'Eingetragen'));
+}
+
+PAGES.devices = { view: viewDevices, bind: bindDevices, tick: () => loadPeers(false) };
