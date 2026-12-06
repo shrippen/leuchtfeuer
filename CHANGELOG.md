@@ -4,7 +4,7 @@
 
 ### English
 
-AirPlay works again with iPhone, iPad and Mac, and the volume stays where you set it, over Bluetooth and on the Invoke. Speakers on 1.0.2 need one update by hand (see Note).
+AirPlay on the Invoke now works with iPhone, iPad and Mac, and the volume stays where you set it, over Bluetooth and on the Invoke. Speakers on 1.0.2 need one update by hand (see Note).
 
 #### Improved
 - The Home Assistant integration links its documentation and issue tracker to the public project page and GitHub; web radio search and the voice satellite name GitHub as the project address.
@@ -17,20 +17,20 @@ AirPlay works again with iPhone, iPad and Mac, and the volume stays where you se
 #### Fixed
 - Bluetooth volume: several quick volume steps on the phone could make the volume jump back and forth between a few levels without end. The speaker's late confirmations went back to the phone as new changes. Leuchtfeuer now recognises its own values for two seconds, and after two quiet seconds it brings the phone to the speaker's volume, so the speaker always has the final say.
 - Invoke volume: quick changes (knob, phone, Home Assistant) could overshoot or jump back. The speaker read its volume with a command that itself changed it, and two changes could run at once. It now reads without changing and runs one change at a time. Found and fixed by Eddy Zhiqiang Ji.
-- AirPlay: iPhone, iPad and Mac broke off the connection before playing. The receiver answered Apple's sign-in challenge with an encryption instead of a signature. Found and fixed by Eddy Zhiqiang Ji.
+- AirPlay on the Invoke: iPhone, iPad and Mac broke off the connection before playing. The receiver answered Apple's sign-in challenge with an encryption instead of a signature. Found and fixed by Eddy Zhiqiang Ji.
 - AirPlay fell silent after a second when the phone was also connected over Bluetooth: its player status counted as Bluetooth playback. Now only sound that really arrives over Bluetooth counts. Found and fixed by Eddy Zhiqiang Ji.
 - Update from the web interface: it refused Leuchtfeuer's own release packages.
-- Security: an update package could name files outside the program folder for deletion, such as settings and keys. Only program files may now be removed.
-- Calendar: a subscribed calendar with certain broken or very large repeat rules could crash Leuchtfeuer or keep it busy for minutes, for instance during the briefing.
+- Security: a signed update package could delete settings, keys and files outside the program folder. Only program files may now be removed.
+- Calendar: a subscribed calendar could crash Leuchtfeuer or keep it busy for minutes, for instance during the briefing: with a short or out-of-range weekday in a repeat rule, with very many continued lines, or with many old daily or weekly series. Further such cases follow in a later release.
 
 #### Note
-- Speakers on 1.0.2 cannot install this update from the web interface (the bug fixed above). Update once by hand: on the Invoke with `./install.sh --prebuilt`, on other Linux by running `setup.sh` from the new package. Settings, keys and pairings stay; later updates work from the web interface again.
+- Speakers on 1.0.2 cannot install this update from the web interface (the bug fixed above). Update once by hand: on the Invoke with `./install.sh --prebuilt`, on other Linux by running `setup.sh` from the new package. With Tidal Connect on the Invoke, build and run `./install.sh` without `--prebuilt` instead: the release package has no Tidal, and `--prebuilt` removes it. Settings, keys and pairings stay; later updates work from the web interface again.
 
 All changes: https://github.com/shrippen/leuchtfeuer/compare/v1.0.2...v1.0.3
 
 ### Deutsch
 
-AirPlay geht wieder mit iPhone, iPad und Mac, und die Lautstärke bleibt, wo man sie einstellt, über Bluetooth und am Invoke. Lautsprecher mit 1.0.2 brauchen ein Update von Hand (siehe Hinweis).
+AirPlay am Invoke geht jetzt mit iPhone, iPad und Mac, und die Lautstärke bleibt, wo man sie einstellt, über Bluetooth und am Invoke. Lautsprecher mit 1.0.2 brauchen ein Update von Hand (siehe Hinweis).
 
 #### Verbessert
 - Die Home-Assistant-Integration verweist für Dokumentation und Fehlermeldungen auf die öffentliche Projektseite und GitHub; Webradio-Suche und Sprachsatellit nennen GitHub als Projektadresse.
@@ -43,14 +43,14 @@ AirPlay geht wieder mit iPhone, iPad und Mac, und die Lautstärke bleibt, wo man
 #### Behoben
 - Bluetooth-Lautstärke: Mehrere schnelle Lautstärkestufen am Handy konnten die Lautstärke endlos zwischen einigen Werten hin und her springen lassen. Die verspäteten Bestätigungen des Lautsprechers gingen als neue Änderung ans Handy zurück. Leuchtfeuer erkennt seine eigenen Werte jetzt zwei Sekunden lang, und nach zwei ruhigen Sekunden bringt es das Handy auf die Lautstärke des Lautsprechers; der Lautsprecher hat immer das letzte Wort.
 - Invoke-Lautstärke: Schnelle Änderungen (Drehknopf, Handy, Home Assistant) konnten überschießen oder zurückspringen. Der Lautsprecher las seine Lautstärke mit einem Befehl, der sie selbst änderte, und zwei Änderungen konnten gleichzeitig laufen. Jetzt liest er, ohne zu ändern, und führt eine Änderung nach der anderen aus. Gefunden und behoben von Eddy Zhiqiang Ji.
-- AirPlay: iPhone, iPad und Mac brachen die Verbindung vor der Wiedergabe ab. Der Empfänger beantwortete Apples Anmeldeprüfung mit einer Verschlüsselung statt einer Signatur. Gefunden und behoben von Eddy Zhiqiang Ji.
+- AirPlay am Invoke: iPhone, iPad und Mac brachen die Verbindung vor der Wiedergabe ab. Der Empfänger beantwortete Apples Anmeldeprüfung mit einer Verschlüsselung statt einer Signatur. Gefunden und behoben von Eddy Zhiqiang Ji.
 - AirPlay verstummte nach einer Sekunde, wenn das Handy auch über Bluetooth verbunden war: Sein Player-Status galt als Bluetooth-Wiedergabe. Jetzt zählt nur Ton, der wirklich über Bluetooth ankommt. Gefunden und behoben von Eddy Zhiqiang Ji.
 - Update aus der Weboberfläche: Es lehnte die eigenen Release-Pakete von Leuchtfeuer ab.
-- Sicherheit: Ein Update-Paket konnte Dateien außerhalb des Programmordners zum Löschen nennen, etwa Einstellungen und Schlüssel. Jetzt dürfen nur Programmdateien entfernt werden.
-- Kalender: Ein abonnierter Kalender mit bestimmten fehlerhaften oder sehr großen Wiederholungsregeln konnte Leuchtfeuer abstürzen lassen oder minutenlang beschäftigen, etwa beim Briefing.
+- Sicherheit: Ein signiertes Update-Paket konnte Einstellungen, Schlüssel und Dateien außerhalb des Programmordners löschen. Jetzt dürfen nur Programmdateien entfernt werden.
+- Kalender: Ein abonnierter Kalender konnte Leuchtfeuer abstürzen lassen oder minutenlang beschäftigen, etwa beim Briefing: mit einem zu kurzen oder ungültigen Wochentag in einer Wiederholungsregel, mit sehr vielen Folgezeilen oder mit vielen alten täglichen oder wöchentlichen Serien. Weitere solche Fälle folgen in einem späteren Release.
 
 #### Hinweis
-- Lautsprecher mit 1.0.2 können dieses Update nicht aus der Weboberfläche einspielen (der oben behobene Fehler). Einmal von Hand aktualisieren: am Invoke mit `./install.sh --prebuilt`, auf anderem Linux mit `setup.sh` aus dem neuen Paket. Einstellungen, Schlüssel und Kopplungen bleiben; spätere Updates gehen wieder aus der Weboberfläche.
+- Lautsprecher mit 1.0.2 können dieses Update nicht aus der Weboberfläche einspielen (der oben behobene Fehler). Einmal von Hand aktualisieren: am Invoke mit `./install.sh --prebuilt`, auf anderem Linux mit `setup.sh` aus dem neuen Paket. Mit Tidal Connect am Invoke stattdessen selbst bauen und `./install.sh` ohne `--prebuilt` ausführen: Das Release-Paket enthält kein Tidal, und `--prebuilt` entfernt es. Einstellungen, Schlüssel und Kopplungen bleiben; spätere Updates gehen wieder aus der Weboberfläche.
 
 ## [1.0.2] — 2026-10-10
 
