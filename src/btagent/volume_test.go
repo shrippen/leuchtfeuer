@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"testing"
 	"time"
 
@@ -74,5 +75,19 @@ func TestVolumeDeviceStillMaster(t *testing.T) {
 	s.onTick("/pcm", time.Now().Add(echoWindow+time.Second))
 	if len(pushed) != 2 || pushed[1] != musicToPhone(50) {
 		t.Fatalf("Abgleich: ans Handy %v", pushed)
+	}
+}
+
+// Lehnt leuchtfeuerd die Lautstärke ab, bleibt das Gerät maßgeblich: Der Abgleich bringt das Handy zurück.
+func TestVolumeDeviceRejects(t *testing.T) {
+	var pushed []int
+	s := newVolState(func(_ dbus.ObjectPath, p int) { pushed = append(pushed, p) },
+		func(int) error { return errors.New("abgelehnt") })
+	s.cur, s.lastPhone, s.pcm = 33, 42, "/pcm"
+
+	s.onPhone(57)
+	s.onTick("/pcm", time.Now().Add(echoWindow+time.Second))
+	if s.cur != 33 || len(pushed) != 1 || pushed[0] != musicToPhone(33) {
+		t.Fatalf("Gerät %d %%, ans Handy %v; erwartet 33 %%, [%d]", s.cur, pushed, musicToPhone(33))
 	}
 }

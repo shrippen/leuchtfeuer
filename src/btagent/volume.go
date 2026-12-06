@@ -200,6 +200,13 @@ func (s *volState) onPhone(p int) {
 	}
 	if err := s.toDevice(target); err != nil {
 		log.Printf("Lautstärke setzen: %v", err)
+
+		// Gerät hat den Wert nicht übernommen: alten Wert zurück, damit der Abgleich das Handy zurückholt.
+		s.mu.Lock()
+		if s.cur == target {
+			s.cur = cur
+		}
+		s.mu.Unlock()
 		return
 	}
 	log.Printf("Handy %d/127 -> Gerät %d %%", p, target)
