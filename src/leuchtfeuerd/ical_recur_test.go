@@ -160,3 +160,51 @@ func TestDuplicateDatesOnce(t *testing.T) {
 		t.Errorf("%v, erwartet 1. Januar und 1. Februar", got)
 	}
 }
+
+func TestSkipToMatchesStepsMonthly(t *testing.T) {
+	zones := []string{"UTC", "Europe/Berlin", "Pacific/Auckland"}
+	starts := []string{"0001-01-01", "1900-02-28", "2000-01-31", "2019-12-31", "2026-03-15"}
+	froms := []string{"2026-01-01", "2026-03-29", "2026-12-31", "2027-06-15", "2040-02-29"}
+
+	for _, zn := range zones {
+		loc, err := time.LoadLocation(zn)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, freq := range []string{"MONTHLY", "YEARLY"} {
+			for _, interval := range []int{1, 2, 5, 12, 13, 100} {
+				rule := map[string]string{"FREQ": freq, "INTERVAL": strconv.Itoa(interval)}
+				for _, s := range starts {
+					d, _ := time.ParseInLocation("2006-01-02", s, loc)
+					start := time.Date(d.Year(), d.Month(), d.Day(), 10, 0, 0, 0, loc)
+					checkSkip(t, newRecur(icsEvent{start: start, rrule: rule}), froms, loc)
+				}
+			}
+		}
+	}
+}
+
+// Viele alte MONTHLY/YEARLY-Serien dürfen eventsOn nicht lahmlegen (fremder Kalender).
+func TestEventsOnManyOldMonthly(t *testing.T) {
+	const series = 2000
+	loc := time.UTC
+	start := time.Date(1, 1, 1, 10, 0, 0, 0, loc)
+	evs := make([]icsEvent, series)
+	for i := range evs {
+		freq := "MONTHLY"
+		if i%2 == 1 {
+			freq = "YEARLY"
+		}
+		evs[i] = icsEvent{uid: strconv.Itoa(i), summary: "x", start: start, dur: time.Hour,
+			rrule: map[string]string{"FREQ": freq}, exdates: map[int64]bool{}}
+	}
+
+	t0 := time.Now()
+	got := eventsOn(evs, time.Date(2027, 1, 1, 0, 0, 0, 0, loc), loc)
+	if len(got) != series {
+		t.Fatalf("%d Termine, erwartet %d", len(got), series)
+	}
+	if d := time.Since(t0); d > 200*time.Millisecond {
+		t.Errorf("eventsOn brauchte %v", d)
+	}
+}

@@ -461,20 +461,34 @@ func (c *recur) byDayIn(y int, mo time.Month, days int) []time.Time {
 	return out
 }
 
-// jumpTo: bei DAILY/WEEKLY per Tagesrechnung bis eine Periode vor das Ziel (from - 40 Tage)
-// springen, damit skipTo nur noch wenige Schritte geht; sonst p unverändert.
+// jumpTo: per Datumsrechnung bis eine Periode vor das Ziel (from - 40 Tage) springen, damit skipTo nur noch
+// wenige Schritte geht; p unverändert, wenn kein Sprung nötig ist. Der Sprung bleibt im Raster des Intervalls.
 func (c *recur) jumpTo(p, from time.Time) time.Time {
-	var periodDays int
+	target := from.AddDate(0, 0, -40)
 	switch c.freq {
 	case "DAILY":
-		periodDays = c.interval
+		return c.jumpDays(p, target, c.interval)
 	case "WEEKLY":
-		periodDays = 7 * c.interval
-	default:
-		return p
+		return c.jumpDays(p, target, 7*c.interval)
+	case "MONTHLY":
+		months := (target.Year()-p.Year())*12 + int(target.Month()-p.Month())
+		n := months/c.interval - 1 // eine Periode Reserve
+		if n <= 0 {
+			return p
+		}
+		return c.at(p.Year(), p.Month()+time.Month(n*c.interval), 1)
+	case "YEARLY":
+		n := (target.Year()-p.Year())/c.interval - 1
+		if n <= 0 {
+			return p
+		}
+		return c.at(p.Year()+n*c.interval, p.Month(), 1)
 	}
+	return p
+}
 
-	target := from.AddDate(0, 0, -40)
+// jumpDays: p um ganze Perioden zu je periodDays Tagen bis eine Periode vor target verschieben.
+func (c *recur) jumpDays(p, target time.Time, periodDays int) time.Time {
 	days := dayNumber(target) - dayNumber(p)
 	n := days/periodDays - 1 // eine Periode Reserve: p bleibt sicher vor dem Ziel
 	if n <= 0 {
@@ -489,7 +503,7 @@ func dayNumber(t time.Time) int {
 	return int(time.Date(y, m, d, 0, 0, 0, 0, time.UTC).Unix() / 86400)
 }
 
-// skipTo: Perioden weit vor from überspringen (tägliche Termine seit Jahren); nur ohne COUNT.
+// skipTo: Perioden weit vor from überspringen (Termine seit Jahren); nur ohne COUNT.
 func (c *recur) skipTo(p, from time.Time) time.Time {
 	p = c.jumpTo(p, from)
 	for i := 0; i < 200000; i++ {
