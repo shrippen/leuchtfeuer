@@ -89,13 +89,21 @@ func startInvoke(a *app) {
 
 // ---- Lautstärke über audio-ui ----
 
+type volumeRPC interface {
+	Call(string, ...any) ([]any, error)
+	CallKw(string, map[string]any, ...any) ([]any, map[string]any, error)
+}
+
 type volumeCtl struct {
-	h     *hub
-	mu    sync.Mutex
-	vol   int
-	muted bool
-	known bool
-	onChg func()
+	h              volumeRPC
+	mu             sync.Mutex
+	commandMu      sync.Mutex // serialize each read/adjust transaction with other commands
+	volumeRevision uint64     // native field events, including duplicates
+	muteRevision   uint64
+	vol            int
+	muted          bool
+	known          bool
+	onChg          func()
 }
 
 func newVolumeCtl(h *hub) *volumeCtl {
@@ -123,17 +131,34 @@ func (v *volumeCtl) OnChange(f func()) { v.mu.Lock(); v.onChg = f; v.mu.Unlock()
 func (v *volumeCtl) set(vol int, mute *bool) {
 	v.mu.Lock()
 	if vol >= 0 {
-		v.vol = vol
+		v.volumeRevision++
 	}
 	if mute != nil {
-		v.muted = *mute
+		v.muteRevision++
 	}
-	v.known = true
-	cb := v.onChg
+	cb := v.applyLocked(vol, mute)
 	v.mu.Unlock()
 	if cb != nil {
 		cb()
 	}
+}
+
+// applyLocked updates the cache without publishing unchanged state. Native WAMP
+// events are the normal source of updates; RPC results may be older than events
+// already delivered by the reader and must not overwrite them.
+func (v *volumeCtl) applyLocked(vol int, mute *bool) func() {
+	changed := vol >= 0 && (!v.known || vol != v.vol) || mute != nil && *mute != v.muted
+	if vol >= 0 {
+		v.vol = vol
+		v.known = true
+	}
+	if mute != nil {
+		v.muted = *mute
+	}
+	if changed {
+		return v.onChg
+	}
+	return nil
 }
 
 func (v *volumeCtl) Get() (int, bool, bool) {
@@ -144,54 +169,78 @@ func (v *volumeCtl) Get() (int, bool, bool) {
 
 // refresh liest den aktuellen Zustand (volumeGet liefert ihn als Schlüssel-Wert-Struktur).
 func (v *volumeCtl) refresh() {
+	v.mu.Lock()
+	volumeRevision, muteRevision := v.volumeRevision, v.muteRevision
+	v.mu.Unlock()
 	_, kw, err := v.h.CallKw(invokeWAMP.VolumeGet, nil)
 	if err != nil || kw == nil {
 		return
 	}
 	if m := toStrMap(kw["music"]); m != nil {
+		volume, ok := m["volume"]
+		if !ok || volume == nil {
+			return
+		}
 		mute := toInt(m["mute"]) != 0
-		v.set(toInt(m["volume"]), &mute)
+		v.mu.Lock()
+		n, muteValue := -1, (*bool)(nil)
+		if v.volumeRevision == volumeRevision {
+			n = toInt(volume)
+		}
+		if v.muteRevision == muteRevision {
+			muteValue = &mute
+		}
+		cb := v.applyLocked(n, muteValue)
+		v.mu.Unlock()
+		if cb != nil {
+			cb()
+		}
 	}
 }
 
 // Adjust ändert die Lautstärke um delta Prozentpunkte (audio-ui begrenzt auf 0..100).
 func (v *volumeCtl) Adjust(delta int) error {
-	r, err := v.h.Call(invokeWAMP.VolumeAdjust, delta)
-	if err == nil && len(r) >= 1 {
-		v.set(toInt(r[0]), nil)
-	}
+	v.commandMu.Lock()
+	defer v.commandMu.Unlock()
+	_, err := v.h.Call(invokeWAMP.VolumeAdjust, delta)
 	return err
 }
 
 // SetVolume setzt die Lautstärke absolut (Differenz zum aktuellen Wert).
 func (v *volumeCtl) SetVolume(target int) error {
+	v.commandMu.Lock()
+	defer v.commandMu.Unlock()
 	target = clamp(target, 0, 100)
-	r, err := v.h.Call(invokeWAMP.VolumeAdjust, 0)
-	if err != nil || len(r) < 1 {
+	// VolumeAdjust(0) is still a command and can emit a stale intermediate
+	// volume event. Use the actual read-only API instead.
+	_, kw, err := v.h.CallKw(invokeWAMP.VolumeGet, nil)
+	if err != nil {
 		return err
 	}
-	cur := toInt(r[0])
+	m := toStrMap(kw["music"])
+	value, ok := m["volume"]
+	if !ok || value == nil {
+		return errors.New("volumeGet returned no music volume")
+	}
+	cur := toInt(value)
 	if cur == target {
 		return nil
 	}
-	return v.Adjust(target - cur)
+	_, err = v.h.Call(invokeWAMP.VolumeAdjust, target-cur)
+	return err
 }
 
 func (v *volumeCtl) SetMute(m bool) error {
+	v.commandMu.Lock()
+	defer v.commandMu.Unlock()
 	_, err := v.h.Call(invokeWAMP.MuteSet, m)
-	if err == nil {
-		v.set(-1, &m)
-	}
 	return err
 }
 
 func (v *volumeCtl) ToggleMute() error {
-	r, err := v.h.Call(invokeWAMP.MuteToggle)
-	if err == nil && len(r) >= 1 {
-		if m, ok := r[0].(bool); ok {
-			v.set(-1, &m)
-		}
-	}
+	v.commandMu.Lock()
+	defer v.commandMu.Unlock()
+	_, err := v.h.Call(invokeWAMP.MuteToggle)
 	return err
 }
 
