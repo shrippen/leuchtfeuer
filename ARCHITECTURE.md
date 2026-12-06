@@ -109,7 +109,6 @@ Linux).
   setup help reaches into it or rebuilds it (`AUDIT.md`, finding 3).
 - The checks of all settings are one function in `web.go`; other ways repeat single
   limits (`AUDIT.md`, finding 5).
-- What a DNS provider needs stands in three places (`AUDIT.md`, finding 6).
 - `web/app.js` holds all pages in one file of 1756 lines (`AUDIT.md`, finding 7).
 - `web.go` lists all addresses in one function; `briefing.go` fetches and plays in
   one file (`AUDIT.md`, finding 8).
