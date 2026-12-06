@@ -180,7 +180,8 @@ func (w *webServer) settings() map[string]any {
 	}
 }
 
-func (w *webServer) routes() http.Handler {
+// newMux registers every address; routes adds the access check.
+func (w *webServer) newMux() *http.ServeMux {
 	a := w.app
 	mux := http.NewServeMux()
 	sub, _ := fs.Sub(webFS, "web")
@@ -735,7 +736,11 @@ func (w *webServer) routes() http.Handler {
 		return a.uploadUpdate(r)
 	})
 	post("/api/update/rollback", func(r *http.Request) error { return rollbackUpdate() })
-	return wrapAuth(w, mux)
+	return mux
+}
+
+func (w *webServer) routes() http.Handler {
+	return wrapAuth(w, w.newMux())
 }
 
 // events: Server-Sent Events statt Abfrage alle 2 s. Bei jeder Änderung (Lautstärke, Quelle, Wecker, Einstellungen ...)
