@@ -13,7 +13,7 @@
 # podium.conf und ca-certificates.crt sind per Bind-Mount eingehängt: sie werden an Ort und Stelle überschrieben
 # (gleiche Inode), sonst sähe der Mount die neue Datei nicht.
 #
-# Zielgerät ($D/target.sh, optional, wie beim Hook) kann definieren:
+# Zielgerät (target.sh aus der Stufe, sonst $D/target.sh; optional, wie beim Hook) kann definieren:
 #   target_update_note <apply|rollback>   merkt sich, ob die Hersteller-Software neu starten muss (bei apply: im
 #                                         Verzeichnis der Stufe, vor dem Ersetzen)
 #   target_update_restart                 startet die Hersteller-Software neu, wenn nötig (nach dem Neustart der Dienste)
@@ -53,6 +53,10 @@ apply(){
   S=$1
   [ -d "$S" ] || { echo "Stufe $S fehlt" >&2; exit 1; }
   cd "$S"
+  # Bringt das Paket eine target.sh, gelten deren Funktionen (die installierte kann älter sein); sie bleiben im
+  # Speicher, auch für restart_all und einen späteren Rückfall
+  # shellcheck disable=SC1091
+  [ -f target.sh ] && . ./target.sh
   rm -rf "$P"; mkdir -p "$P"; : > "$P/.new-files"
   # Sicherung der Dateien, die ersetzt oder entfernt werden. Als Hardlink: die neue Datei kommt per mv, die alte
   # bleibt so ohne zweite Kopie erhalten (/data ist auf dem Invoke nur 123 MB groß). An Ort und Stelle

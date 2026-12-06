@@ -71,4 +71,11 @@ sh "$ROOT/device/leuchtfeuer/apply-update.sh" apply $T/s norestart >/dev/null 2>
 check "Invoke: unveränderte podium.conf nicht vermerkt" '[ "$(cat $T/r/leuchtfeuer-podium-changed)" = 0 ]'
 sh $T/au.sh rollback Test3 >/dev/null 2>&1
 check "Invoke: Rückfall vermerkt" '[ "$(cat $T/r/leuchtfeuer-podium-changed)" = 1 ]'
+
+# Update von einem Stand mit alter target.sh (ohne die Funktionen): die neue target.sh aus der Stufe gilt.
+echo 'TARGET_ID=invoke' > $T/d/target.sh; rm -f $T/r/leuchtfeuer-podium-changed
+rm -rf $T/s; mkdir -p $T/s; echo v5 > $T/s/VERSION; echo pod5 > $T/s/podium.conf
+cp "$ROOT/targets/invoke/target.sh" $T/s/target.sh
+sh "$ROOT/device/leuchtfeuer/apply-update.sh" apply $T/s norestart >/dev/null 2>&1
+check "Invoke: alte target.sh installiert, Paket bringt neue: podium.conf vermerkt" '[ "$(cat $T/r/leuchtfeuer-podium-changed)" = 1 ]'
 exit $fail
