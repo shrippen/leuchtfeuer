@@ -10,9 +10,8 @@ src/leuchtfeuerd/access_test.go	TestSSHKeys	ccn=16
 src/leuchtfeuerd/app.go	Do	ccn=29
 src/leuchtfeuerd/auth.go	anonymous__0	ccn=22
 src/leuchtfeuerd/backup.go	restoreBackup	ccn=17
-src/leuchtfeuerd/briefing.go	-	lines=908
+src/leuchtfeuerd/briefing.go	-	lines=870
 src/leuchtfeuerd/briefing.go	Build	ccn=26 length=89
-src/leuchtfeuerd/briefing.go	calendar	ccn=17
 src/leuchtfeuerd/briefing.go	play	ccn=16
 src/leuchtfeuerd/briefing_test.go	TestBriefingAlarmFlow	ccn=18
 src/leuchtfeuerd/briefing_test.go	TestBriefingBuild	ccn=26

@@ -100,8 +100,8 @@ Linux).
 
 ## Known deviations
 
-- The access to Home Assistant and the calendar fetch live inside the briefing; the
-  setup help reaches into it or rebuilds it (`AUDIT.md`, finding 3).
+- The setup help still uses the briefing's HTTP client and its calendar loader
+  (`options.go` through `a.brief`); the rest of `AUDIT.md` finding 3 is fixed.
 - The checks of all settings are one function in `web.go`; other ways repeat single
   limits (`AUDIT.md`, finding 5).
 - `web/app.js` holds all pages in one file of 1756 lines (`AUDIT.md`, finding 7).
