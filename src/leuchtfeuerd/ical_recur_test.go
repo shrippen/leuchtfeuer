@@ -82,22 +82,26 @@ func TestSkipToMatchesSteps(t *testing.T) {
 		}
 		for _, freq := range []string{"DAILY", "WEEKLY"} {
 			for _, interval := range []int{1, 2, 3, 7, 13} {
+				rule := map[string]string{"FREQ": freq, "INTERVAL": strconv.Itoa(interval)}
 				for _, s := range starts {
 					for _, cl := range clocks {
 						d, _ := time.ParseInLocation("2006-01-02", s, loc)
 						start := time.Date(d.Year(), d.Month(), d.Day(), cl.h, cl.m, 0, 0, loc)
-						rule := map[string]string{"FREQ": freq, "INTERVAL": strconv.Itoa(interval)}
-						c := newRecur(icsEvent{start: start, rrule: rule})
-						for _, f := range froms {
-							from, _ := time.ParseInLocation("2006-01-02", f, loc)
-							want := stepSkip(c, c.first(), from)
-							if got := c.skipTo(c.first(), from); !got.Equal(want) {
-								t.Fatalf("%s %s/%d start %v from %s: %v, erwartet %v", zn, freq, interval, start, f, got, want)
-							}
-						}
+						checkSkip(t, newRecur(icsEvent{start: start, rrule: rule}), froms, loc)
 					}
 				}
 			}
+		}
+	}
+}
+
+// checkSkip: skipTo springt zum selben Punkt wie die Schrittfolge, für jedes from.
+func checkSkip(t *testing.T, c *recur, froms []string, loc *time.Location) {
+	for _, f := range froms {
+		from, _ := time.ParseInLocation("2006-01-02", f, loc)
+		want := stepSkip(c, c.first(), from)
+		if got := c.skipTo(c.first(), from); !got.Equal(want) {
+			t.Fatalf("%s %s/%d start %v from %s: %v, erwartet %v", loc, c.freq, c.interval, c.start, f, got, want)
 		}
 	}
 }

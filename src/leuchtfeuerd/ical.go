@@ -120,9 +120,8 @@ func parseICSDuration(s string) time.Duration {
 	return d
 }
 
-// parseICS liest alle VEVENTs.
-func parseICS(data string, def *time.Location) ([]icsEvent, error) {
-	// Zeilen entfalten (Folgezeilen beginnen mit Leerzeichen/Tab)
+// unfoldICS: Zeilen entfalten (Folgezeilen beginnen mit Leerzeichen/Tab).
+func unfoldICS(data string) []string {
 	var lines []string
 	var cur strings.Builder // laufende Zeile; Anhängen statt += (sonst quadratisch)
 	started := false
@@ -144,6 +143,12 @@ func parseICS(data string, def *time.Location) ([]icsEvent, error) {
 	if started {
 		lines = append(lines, cur.String())
 	}
+	return lines
+}
+
+// parseICS liest alle VEVENTs.
+func parseICS(data string, def *time.Location) ([]icsEvent, error) {
+	lines := unfoldICS(data)
 	if !strings.Contains(data, "BEGIN:VCALENDAR") {
 		return nil, fmt.Errorf("kein iCalendar (BEGIN:VCALENDAR fehlt)")
 	}
