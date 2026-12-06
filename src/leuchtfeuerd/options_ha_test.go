@@ -98,7 +98,11 @@ func TestCheckCalendar(t *testing.T) {
 	ta := newTestApp(t, "2026-10-05 07:00:00")
 	ta.brief = newBriefing(ta.app)
 
-	// vier Termine heute (UTC, wie ohne Zeitzone), einer morgen
+	// Zeitzone fest auf UTC: sonst zählt checkCalendar in Europe/Berlin (Vorgabe), und zwischen 22/23 und 24 Uhr UTC
+	// wäre dort schon morgen
+	ta.st.Update(func(s *Settings) { s.Timezone = "UTC" })
+
+	// vier Termine heute, einer morgen
 	day := time.Now().UTC()
 	ics := "BEGIN:VCALENDAR\nVERSION:2.0\n"
 	for i, d := range []time.Time{day, day, day, day, day.AddDate(0, 0, 1)} {
