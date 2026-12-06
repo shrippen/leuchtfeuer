@@ -175,7 +175,9 @@ leuchtfeuerd owns the volume (on the Invoke it delegates to `audio-ui`, which se
   (bluez-alsa `org.bluealsa.PCM1.Volume`, 0-127),
 - phone → PCM `Volume` property changes → btagent sends `POST /volume`.
 
-The speaker is master: a newly connected phone receives the speaker's current volume.
+The speaker is master: a newly connected phone receives the speaker's current volume, and after 2 s without
+changes btagent brings a differing phone back to it (also when leuchtfeuerd rejects a phone change). Values btagent
+set itself count as echoes for 2 s on both sides, so late echoes of quick steps do not bounce back.
 
 `btagent` also reads the phone's AVRCP player (`org.bluez.MediaPlayer1`: status, title, artist, album) and reports it with
 `POST /source`; it pauses the phone on the bus event `claim` from another source and takes `bt-control` (play, pause,

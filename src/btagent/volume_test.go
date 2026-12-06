@@ -91,3 +91,24 @@ func TestVolumeDeviceRejects(t *testing.T) {
 		t.Fatalf("Gerät %d %%, ans Handy %v; erwartet 33 %%, [%d]", s.cur, pushed, musicToPhone(33))
 	}
 }
+
+// Ein spätes Echo einer früheren Stufe darf den vorgemerkten Wert nicht überschreiben: Dreht der Nutzer am Handy
+// wieder zurück (51, 57, 51), muss die letzte Stufe das Gerät erreichen.
+func TestVolumeLateEchoKeepsTarget(t *testing.T) {
+	var toDev, pushed []int
+	s := newVolState(func(_ dbus.ObjectPath, p int) { pushed = append(pushed, p) },
+		func(n int) error { toDev = append(toDev, n); return nil })
+	s.cur, s.lastPhone, s.pcm = 33, 42, "/pcm"
+
+	s.onPhone(51)
+	s.onPhone(57)
+	s.onVolume(40)
+	s.onPhone(51)
+	s.onVolume(45)
+	s.onVolume(40)
+	s.onTick("/pcm", time.Now().Add(echoWindow+time.Second))
+
+	if s.cur != 40 || len(pushed) > 0 || toDev[len(toDev)-1] != 40 {
+		t.Fatalf("Gerät %d %%, ans Gerät %v, ans Handy %v; erwartet 40 %%, zuletzt 40, nichts", s.cur, toDev, pushed)
+	}
+}

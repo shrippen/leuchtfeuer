@@ -155,9 +155,14 @@ func (s *volState) onVolume(n int) {
 	now := time.Now()
 	s.mu.Lock()
 	first := s.cur < 0
-	s.cur = n
 	pcm, last := s.pcm, s.lastPhone
+
+	// Echo: cur hält schon das neueste Ziel aus onPhone; ein spätes Echo einer früheren Stufe darf es nicht
+	// zurücksetzen (51, 57, 51 am Handy: das Echo 40 % vor der letzten Stufe).
 	echo := s.sentDevice.echo(n, now)
+	if !echo {
+		s.cur = n
+	}
 	push := pcm != "" && !echo && (last < 0 || phoneToMusic(last) != n)
 	p := last
 	if push {
