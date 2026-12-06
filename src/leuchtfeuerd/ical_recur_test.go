@@ -1,6 +1,7 @@
 package main
 
 import (
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -31,6 +32,12 @@ func TestICSRecurrence(t *testing.T) {
 		{"yearly bymonth", "2026-03-15", "FREQ=YEARLY;BYMONTH=3,9;BYMONTHDAY=15", "2026-01-01", "2028-01-01", "2026-03-15 2026-09-15 2027-03-15 2027-09-15"},
 		{"yearly interval", "2026-03-15", "FREQ=YEARLY;INTERVAL=2", "2026-01-01", "2031-01-01", "2026-03-15 2028-03-15 2030-03-15"},
 		{"yearly leap day", "2024-02-29", "FREQ=YEARLY", "2024-01-01", "2030-01-01", "2024-02-29 2028-02-29"},
+		{"weekly empty byday", "2026-03-02", "FREQ=WEEKLY;BYDAY=MO,", "2026-03-01", "2026-03-16", "2026-03-02 2026-03-09"},
+		{"weekly short byday", "2026-03-02", "FREQ=WEEKLY;BYDAY=M,WE", "2026-03-01", "2026-03-12", "2026-03-04 2026-03-11"},
+		{"monthly empty byday", "2026-01-13", "FREQ=MONTHLY;BYDAY=2TU,", "2026-02-01", "2026-04-01", "2026-02-10 2026-03-10"},
+		{"monthly short byday", "2026-01-13", "FREQ=MONTHLY;BYDAY=T,2TU", "2026-02-01", "2026-04-01", "2026-02-10 2026-03-10"},
+		{"monthly huge count", "2026-01-13", "FREQ=MONTHLY;BYDAY=-9223372036854775808TU,2TU", "2026-02-01", "2026-04-01", "2026-02-10 2026-03-10"},
+		{"monthly count 54", "2026-01-13", "FREQ=MONTHLY;BYDAY=54TU,2TU", "2026-02-01", "2026-04-01", "2026-02-10 2026-03-10"},
 		{"unknown freq", "2026-03-01", "FREQ=HOURLY", "2026-03-01", "2026-03-10", ""},
 	}
 	for _, c := range cases {
@@ -47,5 +54,75 @@ func TestICSRecurrence(t *testing.T) {
 		if g := strings.Join(got, " "); g != c.want {
 			t.Errorf("%s: %q, erwartet %q", c.name, g, c.want)
 		}
+	}
+}
+
+// stepSkip: die frühere schrittweise Fassung von skipTo, Referenz für den Sprung.
+func stepSkip(c *recur, p, from time.Time) time.Time {
+	for i := 0; i < 200000; i++ {
+		next := c.step(p)
+		if !next.Before(from.AddDate(0, 0, -40)) {
+			break
+		}
+		p = next
+	}
+	return p
+}
+
+func TestSkipToMatchesSteps(t *testing.T) {
+	zones := []string{"UTC", "Europe/Berlin", "America/New_York", "Pacific/Auckland", "Asia/Kolkata"}
+	starts := []string{"2000-01-01", "2003-03-30", "2010-10-31", "2019-02-28", "2024-12-31", "2026-03-29"}
+	clocks := []struct{ h, m int }{{0, 0}, {1, 30}, {3, 30}, {10, 0}, {23, 59}} // nicht 2:30: Sommerzeitlücke, die Schrittfolge driftet dort
+	froms := []string{"2026-01-01", "2026-03-29", "2026-03-30", "2026-10-25", "2026-11-01", "2027-06-15"}
+
+	for _, zn := range zones {
+		loc, err := time.LoadLocation(zn)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, freq := range []string{"DAILY", "WEEKLY"} {
+			for _, interval := range []int{1, 2, 3, 7, 13} {
+				rule := map[string]string{"FREQ": freq, "INTERVAL": strconv.Itoa(interval)}
+				for _, s := range starts {
+					for _, cl := range clocks {
+						d, _ := time.ParseInLocation("2006-01-02", s, loc)
+						start := time.Date(d.Year(), d.Month(), d.Day(), cl.h, cl.m, 0, 0, loc)
+						checkSkip(t, newRecur(icsEvent{start: start, rrule: rule}), froms, loc)
+					}
+				}
+			}
+		}
+	}
+}
+
+// checkSkip: skipTo springt zum selben Punkt wie die Schrittfolge, für jedes from.
+func checkSkip(t *testing.T, c *recur, froms []string, loc *time.Location) {
+	for _, f := range froms {
+		from, _ := time.ParseInLocation("2006-01-02", f, loc)
+		want := stepSkip(c, c.first(), from)
+		if got := c.skipTo(c.first(), from); !got.Equal(want) {
+			t.Fatalf("%s %s/%d start %v from %s: %v, erwartet %v", loc, c.freq, c.interval, c.start, f, got, want)
+		}
+	}
+}
+
+// Viele alte Serien dürfen eventsOn nicht lahmlegen (fremder Kalender).
+func TestEventsOnManyOldSeries(t *testing.T) {
+	const series = 2000
+	loc := time.UTC
+	start := time.Date(1900, 1, 1, 10, 0, 0, 0, loc)
+	evs := make([]icsEvent, series)
+	for i := range evs {
+		evs[i] = icsEvent{uid: strconv.Itoa(i), summary: "x", start: start, dur: time.Hour,
+			rrule: map[string]string{"FREQ": "DAILY"}, exdates: map[int64]bool{}}
+	}
+
+	t0 := time.Now()
+	got := eventsOn(evs, time.Date(2026, 3, 1, 0, 0, 0, 0, loc), loc)
+	if len(got) != series {
+		t.Fatalf("%d Termine, erwartet %d", len(got), series)
+	}
+	if d := time.Since(t0); d > 2*time.Second {
+		t.Errorf("eventsOn brauchte %v", d)
 	}
 }

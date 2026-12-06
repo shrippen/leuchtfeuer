@@ -120,20 +120,35 @@ func parseICSDuration(s string) time.Duration {
 	return d
 }
 
-// parseICS liest alle VEVENTs.
-func parseICS(data string, def *time.Location) ([]icsEvent, error) {
-	// Zeilen entfalten (Folgezeilen beginnen mit Leerzeichen/Tab)
+// unfoldICS: Zeilen entfalten (Folgezeilen beginnen mit Leerzeichen/Tab).
+func unfoldICS(data string) []string {
 	var lines []string
+	var cur strings.Builder // laufende Zeile; Anhängen statt += (sonst quadratisch)
+	started := false
 	sc := bufio.NewScanner(strings.NewReader(data))
 	sc.Buffer(make([]byte, 256<<10), 1<<20)
 	for sc.Scan() {
 		l := strings.TrimRight(sc.Text(), "\r")
-		if (strings.HasPrefix(l, " ") || strings.HasPrefix(l, "\t")) && len(lines) > 0 {
-			lines[len(lines)-1] += l[1:]
+		if (strings.HasPrefix(l, " ") || strings.HasPrefix(l, "\t")) && started {
+			cur.WriteString(l[1:])
 			continue
 		}
-		lines = append(lines, l)
+		if started {
+			lines = append(lines, cur.String())
+		}
+		cur.Reset()
+		cur.WriteString(l)
+		started = true
 	}
+	if started {
+		lines = append(lines, cur.String())
+	}
+	return lines
+}
+
+// parseICS liest alle VEVENTs.
+func parseICS(data string, def *time.Location) ([]icsEvent, error) {
+	lines := unfoldICS(data)
 	if !strings.Contains(data, "BEGIN:VCALENDAR") {
 		return nil, fmt.Errorf("kein iCalendar (BEGIN:VCALENDAR fehlt)")
 	}
@@ -223,6 +238,8 @@ func exKey(t time.Time, allDay bool) int64 {
 	return t.Unix()
 }
 
+const maxByDayNum = 53 // Wochen im Jahr
+
 var icsDays = map[string]time.Weekday{"SU": 0, "MO": 1, "TU": 2, "WE": 3, "TH": 4, "FR": 5, "SA": 6}
 
 // recur: die Wiederholungsregel eines Termins (RRULE) samt Uhrzeit des ersten Termins.
@@ -245,12 +262,28 @@ func newRecur(e icsEvent) *recur {
 	if c.interval < 1 {
 		c.interval = 1
 	}
-	if r["BYDAY"] != "" {
-		c.byDay = strings.Split(r["BYDAY"], ",")
+	for _, bd := range strings.Split(r["BYDAY"], ",") {
+		// Zu kurze Einträge ("", "M") und Zähler außerhalb ±53 entfallen.
+		if validByDay(bd) {
+			c.byDay = append(c.byDay, bd)
+		}
 	}
 	c.byMonthDay = atoiList(r["BYMONTHDAY"])
 	c.byMonth = atoiList(r["BYMONTH"])
 	return c
+}
+
+// validByDay: Wochentag mit optionalem Zähler ("MO", "2TU", "-1FR"), Zähler höchstens ±53.
+func validByDay(bd string) bool {
+	if len(bd) < 2 {
+		return false
+	}
+	num := bd[:len(bd)-2]
+	if num == "" {
+		return true
+	}
+	n, err := strconv.Atoi(num)
+	return err == nil && n >= -maxByDayNum && n <= maxByDayNum
 }
 
 // atoiList: "1,-1,x" -> [1 -1]; Ungültiges entfällt.
@@ -422,8 +455,37 @@ func (c *recur) byDayIn(y int, mo time.Month, days int) []time.Time {
 	return out
 }
 
+// jumpTo: bei DAILY/WEEKLY per Tagesrechnung bis eine Periode vor das Ziel (from - 40 Tage)
+// springen, damit skipTo nur noch wenige Schritte geht; sonst p unverändert.
+func (c *recur) jumpTo(p, from time.Time) time.Time {
+	var periodDays int
+	switch c.freq {
+	case "DAILY":
+		periodDays = c.interval
+	case "WEEKLY":
+		periodDays = 7 * c.interval
+	default:
+		return p
+	}
+
+	target := from.AddDate(0, 0, -40)
+	days := dayNumber(target) - dayNumber(p)
+	n := days/periodDays - 1 // eine Periode Reserve: p bleibt sicher vor dem Ziel
+	if n <= 0 {
+		return p
+	}
+	return p.AddDate(0, 0, n*periodDays)
+}
+
+// dayNumber: Tage seit der Epoche nach dem Kalenderdatum von t (Zeitzone von t).
+func dayNumber(t time.Time) int {
+	y, m, d := t.Date()
+	return int(time.Date(y, m, d, 0, 0, 0, 0, time.UTC).Unix() / 86400)
+}
+
 // skipTo: Perioden weit vor from überspringen (tägliche Termine seit Jahren); nur ohne COUNT.
 func (c *recur) skipTo(p, from time.Time) time.Time {
+	p = c.jumpTo(p, from)
 	for i := 0; i < 200000; i++ {
 		next := c.step(p)
 		if !next.Before(from.AddDate(0, 0, -40)) {

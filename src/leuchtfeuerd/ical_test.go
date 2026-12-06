@@ -130,3 +130,23 @@ func TestICSDuration(t *testing.T) {
 		t.Fatal("HTML angenommen")
 	}
 }
+
+// Viele Folgezeilen dürfen nicht quadratisch kosten (fremder Kalender).
+func TestICSManyFoldedLines(t *testing.T) {
+	const foldedLines = 90000 // ~1 MB; linear: ms, quadratic: many seconds
+	var b strings.Builder
+	b.WriteString("BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nDTSTART:20260301T100000Z\r\nSUMMARY:x\r\n")
+	for i := 0; i < foldedLines; i++ {
+		b.WriteString(" 0123456789\r\n")
+	}
+	b.WriteString("END:VEVENT\r\nEND:VCALENDAR\r\n")
+
+	start := time.Now()
+	evs, err := parseICS(b.String(), time.UTC)
+	if err != nil || len(evs) != 1 {
+		t.Fatalf("%v, %d Termine", err, len(evs))
+	}
+	if d := time.Since(start); d > time.Second {
+		t.Errorf("parseICS brauchte %v", d)
+	}
+}
