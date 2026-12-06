@@ -126,3 +126,37 @@ func TestEventsOnManyOldSeries(t *testing.T) {
 		t.Errorf("eventsOn brauchte %v", d)
 	}
 }
+
+// Doppelte BYMONTH/BYDAY-Werte vervielfachen die Kandidaten nicht (fremder Kalender).
+func TestYearlyDuplicateLists(t *testing.T) {
+	loc := time.UTC
+	rule := map[string]string{
+		"FREQ":    "YEARLY",
+		"BYMONTH": strings.Repeat("1,", 20000) + "1",
+		"BYDAY":   strings.Repeat("MO,", 200) + "MO",
+	}
+	ev := icsEvent{uid: "a", summary: "x", start: time.Date(2026, 1, 5, 9, 0, 0, 0, loc), dur: time.Hour,
+		rrule: rule, exdates: map[int64]bool{}}
+
+	t0 := time.Now()
+	got := eventsOn([]icsEvent{ev}, time.Date(2026, 1, 12, 0, 0, 0, 0, loc), loc)
+	if len(got) != 1 {
+		t.Errorf("%d Termine, erwartet 1", len(got))
+	}
+	if d := time.Since(t0); d > time.Second {
+		t.Errorf("eventsOn brauchte %v", d)
+	}
+}
+
+// Dasselbe Datum über zwei Regeln (1 und -31) zählt einmal.
+func TestDuplicateDatesOnce(t *testing.T) {
+	loc := time.UTC
+	ev := icsEvent{uid: "a", summary: "x", start: time.Date(2026, 1, 1, 9, 0, 0, 0, loc), dur: time.Hour,
+		rrule:   map[string]string{"FREQ": "MONTHLY", "BYMONTHDAY": "1,-31,1", "COUNT": "2"},
+		exdates: map[int64]bool{}}
+
+	got := ev.occurrences(time.Date(2026, 1, 1, 0, 0, 0, 0, loc), time.Date(2027, 1, 1, 0, 0, 0, 0, loc))
+	if len(got) != 2 || got[1].Month() != time.February {
+		t.Errorf("%v, erwartet 1. Januar und 1. Februar", got)
+	}
+}
