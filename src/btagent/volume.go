@@ -35,6 +35,7 @@ type volState struct {
 	sentPhone  echoes    // ans Handy gesetzte Werte (0..127)
 	sentDevice echoes    // ans Gerät gesetzte Werte (%)
 	lastSent   time.Time // letzte eigene Änderung, Gerät oder Handy
+	connected  time.Time // Zeitpunkt, zu dem das Handy verbunden wurde
 }
 
 var vs = newVolState(setPhone, postVolume)
@@ -189,7 +190,10 @@ func (s *volState) onPhone(p int) {
 	}
 	known := p == s.lastPhone
 	s.lastPhone = p
-	if known || s.sentPhone.echo(p, now) {
+
+	// Kurz nach dem Verbinden meldet das Handy noch seinen alten Wert; der Abgleich holt es aufs Gerät.
+	settling := now.Sub(s.connected) <= echoWindow
+	if known || settling || s.sentPhone.echo(p, now) {
 		s.mu.Unlock()
 		return // Echo unserer eigenen Änderung
 	}
@@ -228,6 +232,7 @@ func (s *volState) onTick(pcm dbus.ObjectPath, now time.Time) {
 	s.pcm = pcm
 	if changed {
 		s.lastPhone = -1
+		s.connected = now
 	}
 	cur, last := s.cur, s.lastPhone
 	quiet := now.Sub(s.lastSent) > echoWindow

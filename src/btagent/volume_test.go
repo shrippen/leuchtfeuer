@@ -289,3 +289,24 @@ func TestModelReconnectSamePath(t *testing.T) {
 		t.Fatalf("Gerät sprang auf %d %%; ans Gerät %v, ans Handy %v", m.s.cur, m.devWrites, m.phoneWrites)
 	}
 }
+
+// Meldet das Handy seinen eigenen Wert erst nach dem Verbinden, zählt er ebenso nicht: Das Gerät bleibt
+// Master, der Abgleich bringt das Handy auf den Wert des Geräts.
+func TestModelReconnectLateReport(t *testing.T) {
+	m := newVolModel()
+	m.userPhone(51)
+	m.userKnob(20)
+	m.s.onRemoved(modelPCM)
+	m.s.onAdded(modelPCM, time.Now())
+
+	// Echo des Gerätewerts (25) kommt vor der Meldung des Handys (64).
+	for _, p := range m.echoPhone {
+		m.s.onPhone(p)
+	}
+	m.echoPhone = nil
+	m.userPhone(64)
+	m.settle(t)
+	if m.s.cur != 20 || m.phone != musicToPhone(20) {
+		t.Fatalf("Gerät %d %%, Handy %d/127; ans Gerät %v, ans Handy %v", m.s.cur, m.phone, m.devWrites, m.phoneWrites)
+	}
+}
