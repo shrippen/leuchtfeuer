@@ -38,7 +38,10 @@ type PEQBand struct {
 	Q  float64 `json:"q"`  // 0,3 ... 10
 }
 
-const maxPEQ = 6
+const (
+	maxPEQ    = 6
+	eqMaxTone = 12 // Bass und Höhen in dB, ±
+)
 
 // cleanPEQ begrenzt die Raumfilter auf sinnvolle Werte.
 func cleanPEQ(in []PEQBand) []PEQBand {
@@ -76,7 +79,7 @@ type eqParams struct {
 
 // eqEffective berechnet die wirksamen Werte aus Einstellungen und Lautstärke (0 ... 100).
 func eqEffective(s EqSettings, vol int) eqParams {
-	p := eqParams{BassDB: float64(clamp(s.Bass, -12, 12)), BassHz: 120, TrebleDB: float64(clamp(s.Treble, -12, 12)), TrebleHz: 6000, Ratio: 1}
+	p := eqParams{BassDB: float64(clamp(s.Bass, -eqMaxTone, eqMaxTone)), BassHz: 120, TrebleDB: float64(clamp(s.Treble, -eqMaxTone, eqMaxTone)), TrebleHz: 6000, Ratio: 1}
 	if s.Loudness {
 		q := 1 - float64(clamp(vol, 0, 100))/100 // 0 bei voller, 1 bei kleinster Lautstärke
 		p.BassDB += 9 * q
@@ -201,7 +204,7 @@ func (e *eqWriter) Run() {
 
 // check hält den Klang in Grenzen; die Version setzt der Dienst.
 func (v *EqSettings) check() error {
-	v.Version, v.Bass, v.Treble = 1, clamp(v.Bass, -12, 12), clamp(v.Treble, -12, 12)
+	v.Version, v.Bass, v.Treble = 1, clamp(v.Bass, -eqMaxTone, eqMaxTone), clamp(v.Treble, -eqMaxTone, eqMaxTone)
 	v.Room = cleanPEQ(v.Room)
 	return nil
 }

@@ -102,5 +102,7 @@ Linux).
 
 - The setup help still uses the briefing's HTTP client and its calendar loader
   (`options.go` through `a.brief`); the rest of `AUDIT.md` finding 3 is fixed.
+- The MQTT light-ring command writes its settings without the section's check and
+  repeats its limits (`AUDIT.md`, finding 5).
 - `web.go` lists all addresses in one function; `briefing.go` fetches and plays in
   one file (`AUDIT.md`, finding 8).

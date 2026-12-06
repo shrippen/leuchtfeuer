@@ -5,12 +5,25 @@ import (
 	"strings"
 )
 
-// Prüfungen der Bereiche Briefing und Home Assistant. Die Typen stehen in briefing.go.
+// Prüfungen der Briefing- und Home-Assistant-Einstellungen; die Typen stehen in briefing.go.
 
 const (
 	briefMaxItems = 20
 	briefMaxDays  = 7
 )
+
+// check prüft einen Baustein; Kalender und Podcast brauchen, wenn aktiv, eine Adresse.
+func (it *BriefItem) check(n int) error {
+	if !briefTypes[it.Type] {
+		return fmt.Errorf("Baustein %d: unbekannte Art %q", n, it.Type)
+	}
+	needsURL := (it.Type == "calendar" || it.Type == "podcast") && it.On
+	if needsURL && !(isHTTPURL(it.URL) || strings.HasPrefix(it.URL, "webcal://")) {
+		return fmt.Errorf("Baustein %d (%s): Adresse nötig", n, it.Name)
+	}
+	it.Days = clamp(it.Days, 0, briefMaxDays)
+	return nil
+}
 
 // check setzt die Sprache, prüft Ort, Bausteine, Sprachausgabe und Folge-Quelle.
 func (v *BriefingSettings) check() error {
@@ -23,15 +36,10 @@ func (v *BriefingSettings) check() error {
 	if len(v.Items) > briefMaxItems {
 		return fmt.Errorf("höchstens %d Bausteine", briefMaxItems)
 	}
-	for i, it := range v.Items {
-		if !briefTypes[it.Type] {
-			return fmt.Errorf("Baustein %d: unbekannte Art %q", i+1, it.Type)
+	for i := range v.Items {
+		if err := v.Items[i].check(i + 1); err != nil {
+			return err
 		}
-		needsURL := (it.Type == "calendar" || it.Type == "podcast") && it.On
-		if needsURL && !(isHTTPURL(it.URL) || strings.HasPrefix(it.URL, "webcal://")) {
-			return fmt.Errorf("Baustein %d (%s): Adresse nötig", i+1, it.Name)
-		}
-		v.Items[i].Days = clamp(it.Days, 0, briefMaxDays)
 	}
 	if v.TTS != "" && v.TTS != "ha" && v.TTS != "url" {
 		return fmt.Errorf("Sprachausgabe: ha, url oder leer")

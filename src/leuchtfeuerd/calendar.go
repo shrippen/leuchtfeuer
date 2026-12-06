@@ -15,7 +15,7 @@ func (b *briefing) loadCalendar(ctx context.Context, u string, loc *time.Locatio
 	if strings.HasPrefix(u, "webcal://") {
 		u = "https://" + strings.TrimPrefix(u, "webcal://")
 	}
-	if !strings.HasPrefix(u, "http://") && !strings.HasPrefix(u, "https://") {
+	if !isHTTPURL(u) {
 		return nil, errCalURL
 	}
 	body, err := b.get(ctx, u, nil)

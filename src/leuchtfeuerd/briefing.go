@@ -430,7 +430,7 @@ func (b *briefing) calendar(ctx context.Context, it BriefItem, at time.Time, lan
 	if err != nil {
 		return "", err
 	}
-	day := at.AddDate(0, 0, clamp(it.Days, 0, 7))
+	day := at.AddDate(0, 0, clamp(it.Days, 0, briefMaxDays))
 	list := eventsOn(evs, day, at.Location())
 	if it.Days == 0 { // heute: was schon vorbei ist, nicht mehr
 		var keep []calEvent
