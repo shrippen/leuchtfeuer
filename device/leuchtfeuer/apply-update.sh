@@ -49,15 +49,16 @@ restart_all(){
   sh $D/boot.sh init
 }
 
-# Zeilen aus .remove als ./Pfad. Übersprungen (und protokolliert): Pfade nach außen (.., / am Anfang) und
-# Einstellungen oder Schlüssel, die ein Update nie löschen darf.
+# Zeilen aus .remove als ./Pfad. Erlaubt nur, was ein Update auch ersetzen darf (wie allowedUpdatePath in update.go), nie
+# Einstellungen oder Schlüssel. Übersprungen und protokolliert: alles andere, dazu .., ./, // und / am Anfang.
 removelist(){
   while read -r f; do
     case $f in
       "") continue ;;
-      /*|*..*|config|authorized_keys|leuchtfeuerd.json|*.key|bluez/var/*) log "übersprungen (.remove): $f" >&2; continue ;;
+      /*|*..*|*./*|*//*) log "übersprungen (.remove): $f" >&2; continue ;;
+      bin/*|lib/*|services/*|bluez/bin/*|bluez/lib/*|bluez/libexec/*) echo "./$f" ;;
+      *) log "übersprungen (.remove): $f" >&2 ;;
     esac
-    echo "./$f"
   done < .remove
 }
 
@@ -73,7 +74,8 @@ apply(){
   # Sicherung der Dateien, die ersetzt oder entfernt werden. Als Hardlink: die neue Datei kommt per mv, die alte
   # bleibt so ohne zweite Kopie erhalten (/data ist auf dem Invoke nur 123 MB groß). An Ort und Stelle
   # überschriebene Dateien (inplace) und Dateisysteme ohne Hardlinks: Kopie.
-  { find . -type f ! -name .remove ! -name VERSION; [ -f .remove ] && removelist 2>/dev/null; } | while read -r f; do
+  RM=; [ -f .remove ] && RM=$(removelist)
+  { find . -type f ! -name .remove ! -name VERSION; [ -n "$RM" ] && printf '%s\n' "$RM"; } | while read -r f; do
     if [ -f "$D/$f" ]; then
       mkdir -p "$P/$(dirname "$f")"
       if inplace "$f" || ! ln "$D/$f" "$P/$f" 2>/dev/null; then cp -p "$D/$f" "$P/$f"; fi
@@ -85,7 +87,7 @@ apply(){
     if inplace "$f" && [ -f "$D/$f" ]; then cat "$f" > "$D/$f"; rm -f "$f"; continue; fi
     mkdir -p "$D/$(dirname "$f")"; mv -f "$f" "$D/$f"
   done
-  if [ -f .remove ]; then removelist | while read -r f; do rm -f "$D/$f"; done; fi
+  [ -n "$RM" ] && printf '%s\n' "$RM" | while read -r f; do rm -f "$D/$f"; done
   cd $D; rm -rf "$S"
   chmod 600 $D/authorized_keys 2>/dev/null || true
   chmod 755 $D/*.sh $D/bin/* $D/services/*.sh 2>/dev/null || true
