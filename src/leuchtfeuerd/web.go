@@ -581,8 +581,8 @@ func (w *webServer) routes() http.Handler {
 		a.pl.Stop()
 		return nil
 	})
-	post("/api/alarm/stop", func(r *http.Request) error { a.sch.StopAlarm(); return nil })
-	post("/api/alarm/snooze", func(r *http.Request) error { a.sch.Snooze(); return nil })
+	post("/api/alarm/stop", func(r *http.Request) error { return a.Do("alarm_stop") })
+	post("/api/alarm/snooze", func(r *http.Request) error { return a.Do("alarm_snooze") })
 	post("/api/timers", func(r *http.Request) error {
 		var v struct {
 			Name    string `json:"name"`
@@ -623,11 +623,7 @@ func (w *webServer) routes() http.Handler {
 		if err := decode(r, &v); err != nil {
 			return err
 		}
-		if v.Action != "open" && v.Action != "close" && v.Action != "toggle" {
-			return fmt.Errorf("open, close oder toggle")
-		}
-		a.bus.Publish("bt-pairing", map[string]string{"action": v.Action})
-		return nil
+		return a.Pair(v.Action)
 	})
 	post("/api/services/restart", func(r *http.Request) error {
 		var v struct {

@@ -157,26 +157,20 @@ func (m *mqttBridge) command(name, payload string) {
 			}
 		}
 	case "pairing":
-		a.bus.Publish("bt-pairing", map[string]string{"action": map[bool]string{true: "open", false: "close"}[payload == "ON"]})
+		act := pairClose
+		if payload == "ON" {
+			act = pairOpen
+		}
+		if err := a.Pair(act); err != nil {
+			log.Printf("MQTT-Kopplung: %v", err)
+		}
 	case "timer_minutes":
 		if v, err := strconv.ParseFloat(payload, 64); err == nil && v > 0 {
 			a.sch.AddTimer("", int(v*60))
 		}
-	case "alarm_stop":
-		a.sch.StopAlarm()
-	case "alarm_snooze":
-		a.sch.Snooze()
-	case "timer_dismiss":
-		a.sch.DismissTimer()
-	case "chime":
-		a.ann.Play(announceReq{Tone: "chime"})
-	case "briefing":
-		if err := a.Do("briefing"); err != nil {
-			log.Printf("MQTT-Briefing: %v", err)
-		}
-	case "voice":
-		if err := a.Do("voice"); err != nil {
-			log.Printf("MQTT-Sprachassistent: %v", err)
+	case "alarm_stop", "alarm_snooze", "timer_dismiss", "chime", "briefing", "voice":
+		if err := a.Do(name); err != nil {
+			log.Printf("MQTT-Befehl %s: %v", name, err)
 		}
 	case "sleep_minutes":
 		if v, err := strconv.ParseFloat(payload, 64); err == nil {

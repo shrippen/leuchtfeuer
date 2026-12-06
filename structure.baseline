@@ -28,7 +28,7 @@ src/leuchtfeuerd/ical.go	occurrences	ccn=31 length=177
 src/leuchtfeuerd/ical.go	parseICS	ccn=38 length=92
 src/leuchtfeuerd/main.go	main	ccn=22 length=136
 src/leuchtfeuerd/mixer.go	sync	ccn=23
-src/leuchtfeuerd/mqtt.go	command	ccn=29
+src/leuchtfeuerd/mqtt.go	command	ccn=25
 src/leuchtfeuerd/output.go	Set	ccn=18
 src/leuchtfeuerd/output_test.go	TestOutputBluetooth	ccn=22
 src/leuchtfeuerd/output_test.go	TestOutputCardsAndConf	ccn=18
@@ -43,9 +43,9 @@ src/leuchtfeuerd/update_test.go	TestEqEffectiveAndEncode	ccn=23
 src/leuchtfeuerd/viz.go	step	ccn=16
 src/leuchtfeuerd/voice.go	serve	ccn=22 length=83
 src/leuchtfeuerd/voice_test.go	TestVoiceSatellite	ccn=25 length=117
-src/leuchtfeuerd/web.go	-	lines=1148
+src/leuchtfeuerd/web.go	-	lines=1144
 src/leuchtfeuerd/web.go	putSettings	ccn=114 length=320
-src/leuchtfeuerd/web.go	routes	length=561
+src/leuchtfeuerd/web.go	routes	length=557
 src/leuchtfeuerd/web/app.js	-	lines=1756
 src/leuchtfeuerd/web/app.js	alarmCard	ccn=17
 src/leuchtfeuerd/web/app.js	briefItemHTML	ccn=26
