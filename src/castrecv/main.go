@@ -19,9 +19,6 @@ import (
 	"net"
 	"net/http"
 	"os"
-	"os/exec"
-	"regexp"
-	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -43,14 +40,11 @@ var (
 	sink    = flag.String("device", "leuchtfeuer_music", "ALSA-Gerät")
 	iface   = flag.String("iface", "wlan0", "Netzwerkschnittstelle für mDNS (leer = alle)")
 	port    = flag.Int("port", 8009, "Cast-Port (TLS)")
-	mixer   = flag.String("mixer", "system", "ALSA-Regler für die Lautstärke (Drehrad)")
 	devID   string
 	pl      *player
 	srv     = &server{conns: map[*conn]bool{}}
 	app     map[string]any // gestartete Anwendung oder nil
 	appLock sync.Mutex
-	muted   bool
-	premute int
 )
 
 type conn struct {
@@ -97,52 +91,26 @@ func (s *server) broadcast(src, ns string, payload any) {
 	}
 }
 
-var levelRe = regexp.MustCompile(`Front Left: (\d+) `)
-
-// getVolume liefert die Lautstärke 0..1 und Stumm. Maßgeblich ist leuchtfeuerd (über den lokalen Bus, wie Drehrad und Bluetooth);
-// ohne Verbindung zu leuchtfeuerd gilt der ALSA-Regler des Drehrads.
+// getVolume liefert die Lautstärke 0..1 und Stumm, wie leuchtfeuerd sie über den lokalen Bus meldet.
+// Ohne Bus ist der Wert unbekannt: volle Lautstärke, nicht stumm.
 func getVolume() (float64, bool) {
-	if v, m, ok := ui.get(); ok {
+	if v, m, ok := bus.get(); ok {
 		return float64(v) / 100, m
 	}
-	out, err := exec.Command("amixer", "-c", "0", "sget", *mixer).Output()
-	if err != nil {
-		return 1, muted
-	}
-	if m := levelRe.FindSubmatch(out); m != nil {
-		v, _ := strconv.Atoi(string(m[1]))
-		return float64(v) / 255, muted
-	}
-	return 1, muted
+	return 1, false
 }
 
-func setMixer(v int) {
-	exec.Command("amixer", "-c", "0", "-q", "sset", *mixer, strconv.Itoa(v)).Run()
-}
-
+// setVolume reicht die Lautstärke an leuchtfeuerd weiter. Ohne Bus stellt der Empfänger nichts selbst.
 func setVolume(vol map[string]any) {
-	if ui.connected() {
-		if l, ok := vol["level"].(float64); ok {
-			ui.setVolume(int(l*100 + 0.5))
-		}
-		if m, ok := vol["muted"].(bool); ok {
-			ui.setMute(m)
-		}
+	if !bus.connected() {
+		log.Printf("Lautstärke: %v", errNoBus)
 		return
 	}
 	if l, ok := vol["level"].(float64); ok {
-		muted = false
-		setMixer(int(l*255 + 0.5))
+		bus.setVolume(int(l*100 + 0.5))
 	}
-	if m, ok := vol["muted"].(bool); ok && m != muted {
-		if m {
-			v, _ := getVolume()
-			premute = int(v*255 + 0.5)
-			setMixer(0)
-		} else {
-			setMixer(premute)
-		}
-		muted = m
+	if m, ok := vol["muted"].(bool); ok {
+		bus.setMute(m)
 	}
 }
 
@@ -174,7 +142,7 @@ func mediaStatus(reqID float64) map[string]any {
 
 func broadcastMedia() {
 	srv.broadcast(transportID, nsMedia, mediaStatus(0))
-	ui.reportState()
+	bus.reportState()
 }
 func broadcastReceiver() { srv.broadcast("receiver-0", nsReceiver, receiverStatus(0)) }
 
@@ -347,7 +315,7 @@ func main() {
 	flag.Parse()
 	devID = deviceID()
 	pl = newPlayer(*sink, broadcastMedia)
-	ui.start()
+	bus.start()
 
 	// HTTP 8008 und HTTPS 8443: manche Sender fragen /setup/eureka_info ab
 	info := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

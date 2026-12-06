@@ -107,8 +107,6 @@ Linux).
   `app.go` holds the link to its vendor software (not in `AUDIT.md`).
 - The access to Home Assistant and the calendar fetch live inside the briefing; the
   setup help reaches into it or rebuilds it (`AUDIT.md`, finding 3).
-- The Cast receiver sets the volume at the Invoke's mixer itself when the bus is down
-  (`AUDIT.md`, finding 4).
 - The checks of all settings are one function in `web.go`; other ways repeat single
   limits (`AUDIT.md`, finding 5).
 - What a DNS provider needs stands in three places (`AUDIT.md`, finding 6).
