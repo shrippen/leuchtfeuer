@@ -29,15 +29,15 @@ func TestSourceNamesInHA(t *testing.T) {
 	}
 }
 
-// Jede Quelle braucht eine Beschriftung in app.js.
+// Jede Quelle braucht eine Beschriftung in core.js.
 func TestSourceLabelsInWeb(t *testing.T) {
-	b, err := os.ReadFile("web/app.js")
+	b, err := os.ReadFile("web/core.js")
 	if err != nil {
 		t.Fatal(err)
 	}
 	m := regexp.MustCompile(`const SRC = \{(.*?)\};`).FindSubmatch(b)
 	if m == nil {
-		t.Fatal("SRC in app.js nicht gefunden")
+		t.Fatal("SRC in core.js nicht gefunden")
 	}
 	labels := map[string]bool{}
 	for _, x := range regexp.MustCompile(`(?:^|[,{ ])([a-z]+):`).FindAllSubmatch(m[1], -1) {
@@ -45,7 +45,7 @@ func TestSourceLabelsInWeb(t *testing.T) {
 	}
 	for _, n := range allSourceNames {
 		if !labels[n] {
-			t.Errorf("app.js SRC ohne Beschriftung für %q", n)
+			t.Errorf("core.js SRC ohne Beschriftung für %q", n)
 		}
 	}
 }
