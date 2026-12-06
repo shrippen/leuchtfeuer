@@ -3,8 +3,10 @@ package main
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"log"
 	"os"
+	"strings"
 	"sync"
 	"time"
 )
@@ -225,4 +227,66 @@ func (st *store) Snapshot() Settings {
 	var s Settings
 	json.Unmarshal(b, &s)
 	return s
+}
+
+// checkRadio schneidet Leerraum ab; jeder Sender braucht Name und http(s)-Adresse.
+func checkRadio(list *[]Preset) error {
+	v := *list
+	for i := range v {
+		v[i].Name, v[i].URL = strings.TrimSpace(v[i].Name), strings.TrimSpace(v[i].URL)
+		if v[i].Name == "" || !isHTTPURL(v[i].URL) {
+			return fmt.Errorf("Sender %d: Name und http(s)-Adresse nötig", i+1)
+		}
+	}
+	return nil
+}
+
+// checkButtons lässt nur bekannte Aktionen zu.
+func checkButtons(m *map[string]map[string]string) error {
+	known := map[string]bool{}
+	for _, n := range actionNames {
+		known[n] = true
+	}
+	for b, presses := range *m {
+		for p, act := range presses {
+			if !known[act] {
+				return fmt.Errorf("Taste %s/%s: unbekannte Aktion %q", b, p, act)
+			}
+		}
+	}
+	return nil
+}
+
+// check setzt Standardwerte; TLS ohne eigenen Port wechselt auf den TLS-Port.
+func (v *MQTTSettings) check() error {
+	if v.Port == 0 {
+		v.Port = 1883
+	}
+	if v.Discovery == "" {
+		v.Discovery = "homeassistant"
+	}
+	if v.TLS && v.Port == 1883 {
+		v.Port = 8883
+	}
+	return nil
+}
+
+// check hält die Schwellen in sinnvollen Grenzen.
+func (v *WifiSettings) check() error {
+	v.IntervalSec = clamp(v.IntervalSec, 10, 600)
+	v.LossPct = clamp(v.LossPct, 1, 100)
+	v.RttMs = clamp(v.RttMs, 20, 5000)
+	v.PenaltyMins = clamp(v.PenaltyMins, 1, 1440)
+	return nil
+}
+
+type timezoneReq struct {
+	Timezone string `json:"timezone"`
+}
+
+func (v *timezoneReq) check() error {
+	if _, err := time.LoadLocation(v.Timezone); err != nil {
+		return fmt.Errorf("Zeitzone %q unbekannt", v.Timezone)
+	}
+	return nil
 }

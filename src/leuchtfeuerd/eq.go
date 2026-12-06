@@ -198,3 +198,10 @@ func (e *eqWriter) Run() {
 		<-e.kick
 	}
 }
+
+// check hält den Klang in Grenzen; die Version setzt der Dienst.
+func (v *EqSettings) check() error {
+	v.Version, v.Bass, v.Treble = 1, clamp(v.Bass, -12, 12), clamp(v.Treble, -12, 12)
+	v.Room = cleanPEQ(v.Room)
+	return nil
+}

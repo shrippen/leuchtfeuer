@@ -1,6 +1,9 @@
 package main
 
-import "time"
+import (
+	"fmt"
+	"time"
+)
 
 // Gesetzliche Feiertage in Deutschland, bundesweit ("DE") oder mit den Feiertagen eines Landes ("DE-BY" ...).
 // Für Wecker mit "An Feiertagen nicht klingeln". Quelle der Regeln: Feiertagsgesetze der Länder (Stand 2026).
@@ -85,3 +88,20 @@ func holidayName(region string, d time.Time) string {
 }
 
 func parseDayTime(s string) (time.Time, error) { return time.Parse("2006-01-02", s) }
+
+type holidayReq struct {
+	Region string `json:"region"`
+}
+
+// check lässt "" (aus) und die bekannten Regionen zu.
+func (v *holidayReq) check() error {
+	if v.Region == "" {
+		return nil
+	}
+	for _, h := range holidayRegions {
+		if h == v.Region {
+			return nil
+		}
+	}
+	return fmt.Errorf("unbekannte Feiertags-Region %q", v.Region)
+}

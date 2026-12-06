@@ -413,3 +413,11 @@ func rollbackUpdate() error {
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
 	return cmd.Start()
 }
+
+// check verlangt für die Release-Adresse https:// (Pakete werden über sie geladen).
+func (v *UpdateSettings) check() error {
+	if v.URL != "" && !strings.HasPrefix(v.URL, "https://") {
+		return fmt.Errorf("Release-Adresse muss mit https:// beginnen")
+	}
+	return nil
+}
