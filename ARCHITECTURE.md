@@ -18,7 +18,7 @@ Linux).
 | Path | Its one task |
 |---|---|
 | `src/leuchtfeuerd/` | The service on the speaker, one Go program, one file per topic: alarms and timers (`sched`), sources, briefing with calendar, announcements, sound, light ring, voice satellite, other speakers, updates, backup, HTTPS, access. |
-| `src/leuchtfeuerd/web.go`, `mqtt.go`, `bus.go`, `events.go` | The ways in: the HTTP API with the web interface, Home Assistant over MQTT, the local bus for the own receivers, the events of foreign receivers. |
+| `src/leuchtfeuerd/web.go`, `mqtt.go`, `bus.go`, `events.go` | The ways in: the HTTP API with the web interface (`web.go` builds the mux; each topic registers its addresses in a `…Routes` function in its file, which only translates the request and calls the topic), Home Assistant over MQTT, the local bus for the own receivers, the events of foreign receivers. |
 | `src/leuchtfeuerd/app.go` | The core's state, the small interfaces it works against (volume, player, LED), web radio (play, stop), the device's buttons (multiple press, button to action), and `Do`, which gives actions a name and runs them through the functions of the topics. |
 | `src/leuchtfeuerd/store.go`, `cfg.go` | The settings: the service's own (JSON) and the shell configuration the hook shares. Each section's `check()` sits in the file of its topic; `settings_api.go` maps a section of `PUT /api/settings` to its check. |
 | `src/leuchtfeuerd/target.go`, `target_<id>.go` | What a device provides: volume (required), and the extensions buttons, light ring, vendor sounds. The only Go files that know a device. |
@@ -91,7 +91,7 @@ Linux).
 | A new receiver | Its start script in `device/leuchtfeuer/services/` (or `targets/<id>/services/`), `tools/build-<name>.sh` and `build.sh`, the packaging of each target (`targets/<id>/assemble.sh`, `targets/generic/setup.sh`, `install.sh`), its name in `mixer.go`, the audio chain; until they are derived, its labels in `web/core.js`, `web/pages/settings.js` and `custom_components/leuchtfeuer/` |
 | A new named action | Its steps in the file of their topic, the action in `Do` and the list of names in `app.go`; `docs/API.md`; until they are derived, the labels in `web/pages/buttons.js` and the lists in `custom_components/leuchtfeuer/` |
 | A new setting | `store.go` (field and default), its check, the page in `web/`, `docs/API.md` |
-| A new address of the API | `web.go`, `docs/API.md`; for Home Assistant also `custom_components/leuchtfeuer/api.py` |
+| A new address of the API | Its routes function in the file of its topic, called from `newMux` in `web.go`; `routes_test.go`; `docs/API.md`; for Home Assistant also `custom_components/leuchtfeuer/api.py` |
 | A new source for the briefing | `briefing_fetch.go` (fetching) and `briefing.go` (its text), with a test; its editor in `web/pages/briefing.js`, `docs/API.md` |
 | A new DNS provider for HTTPS | `https.go` (a file `dns_<name>.go` where no library has it), with a test |
 | Something only the Invoke has | `target_invoke.go`, `targets/invoke/` |
@@ -104,4 +104,3 @@ Linux).
   (`options.go` through `a.brief`); the rest of `AUDIT.md` finding 3 is fixed.
 - The MQTT light-ring command writes its settings without the section's check and
   repeats its limits (`AUDIT.md`, finding 5).
-- `web.go` lists all addresses in one function (`AUDIT.md`, finding 8).
