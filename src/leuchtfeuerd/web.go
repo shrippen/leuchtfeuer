@@ -10,7 +10,6 @@ import (
 	"io/fs"
 	"log"
 	"net/http"
-	"os"
 	"strings"
 	"time"
 )
@@ -182,7 +181,6 @@ func (w *webServer) settings() map[string]any {
 
 // newMux registers every address; routes adds the access check.
 func (w *webServer) newMux() *http.ServeMux {
-	a := w.app
 	mux := http.NewServeMux()
 	sub, _ := fs.Sub(webFS, "web")
 	mux.Handle("/", http.FileServer(http.FS(sub)))
@@ -197,10 +195,26 @@ func (w *webServer) newMux() *http.ServeMux {
 			fail(rw, 400, err)
 			return
 		}
-		a.emit("settings", nil)
+		w.app.emit("settings", nil)
 		writeJSON(rw, map[string]bool{"ok": true})
 	})
-	post := func(path string, f func(r *http.Request) error) {
+	mux.HandleFunc("/metrics", w.metrics)
+	for _, add := range []func(*http.ServeMux){
+		w.playRoutes, w.actionRoutes, w.soundRoutes, w.measureRoutes, w.briefingRoutes, w.optionRoutes,
+		w.peerRoutes, w.accessRoutes, w.deviceRoutes, w.outputRoutes, w.cmdRoutes, w.backupRoutes, w.updateRoutes,
+	} {
+		add(mux)
+	}
+	return mux
+}
+
+func (w *webServer) routes() http.Handler {
+	return wrapAuth(w, w.newMux())
+}
+
+// postRoute registers POST-only handlers that answer {"ok":true} or 400 with the error.
+func postRoute(mux *http.ServeMux) func(string, func(*http.Request) error) {
+	return func(path string, f func(r *http.Request) error) {
 		mux.HandleFunc(path, func(rw http.ResponseWriter, r *http.Request) {
 			if r.Method != http.MethodPost {
 				http.Error(rw, "POST nötig", http.StatusMethodNotAllowed)
@@ -213,6 +227,26 @@ func (w *webServer) newMux() *http.ServeMux {
 			writeJSON(rw, map[string]bool{"ok": true})
 		})
 	}
+}
+
+// getRoute registers handlers that answer a JSON value or 400 with the error.
+func getRoute(mux *http.ServeMux) func(string, func(*http.Request) (any, error)) {
+	return func(path string, f func(r *http.Request) (any, error)) {
+		mux.HandleFunc(path, func(rw http.ResponseWriter, r *http.Request) {
+			v, err := f(r)
+			if err != nil {
+				fail(rw, 400, err)
+				return
+			}
+			writeJSON(rw, v)
+		})
+	}
+}
+
+// playRoutes: Wiedergabe: Lautstärke, Webradio, Wecker.
+func (w *webServer) playRoutes(mux *http.ServeMux) {
+	a := w.app
+	post, getJ := postRoute(mux), getRoute(mux)
 	post("/api/volume", func(r *http.Request) error {
 		var v struct {
 			Volume *int `json:"volume"`
@@ -263,6 +297,16 @@ func (w *webServer) newMux() *http.ServeMux {
 	})
 	post("/api/alarm/stop", func(r *http.Request) error { return a.Do("alarm_stop") })
 	post("/api/alarm/snooze", func(r *http.Request) error { return a.Do("alarm_snooze") })
+	// Sendersuche
+	getJ("/api/radio/search", func(r *http.Request) (any, error) {
+		return a.rb.Search(r.URL.Query().Get("q"), r.URL.Query().Get("country"))
+	})
+}
+
+// actionRoutes: Timer, benannte Aktionen, Bluetooth-Kopplung, Dienste neu starten.
+func (w *webServer) actionRoutes(mux *http.ServeMux) {
+	a := w.app
+	post := postRoute(mux)
 	post("/api/timers", func(r *http.Request) error {
 		var v struct {
 			Name    string `json:"name"`
@@ -314,123 +358,12 @@ func (w *webServer) newMux() *http.ServeMux {
 		}
 		return restartService(v.Name)
 	})
-	mux.HandleFunc("/metrics", w.metrics)
-	getJ := func(path string, f func(r *http.Request) (any, error)) {
-		mux.HandleFunc(path, func(rw http.ResponseWriter, r *http.Request) {
-			v, err := f(r)
-			if err != nil {
-				fail(rw, 400, err)
-				return
-			}
-			writeJSON(rw, v)
-		})
-	}
-	// Sendersuche
-	getJ("/api/radio/search", func(r *http.Request) (any, error) {
-		return a.rb.Search(r.URL.Query().Get("q"), r.URL.Query().Get("country"))
-	})
-	// Klänge austauschen
-	getJ("/api/sounds", func(r *http.Request) (any, error) {
-		return map[string]any{"tones": listTones(), "vendor": a.sounds.Scan(r.URL.Query().Get("rescan") == "1")}, nil
-	})
-	post("/api/sounds/upload", func(r *http.Request) error {
-		t := r.URL.Query().Get("target")
-		b, err := readUpload(r.Body)
-		if err != nil {
-			return err
-		}
-		if len(b) == 0 {
-			return fmt.Errorf("keine Datei")
-		}
-		if id, ok := strings.CutPrefix(t, "tone:"); ok {
-			return replaceTone(id, b)
-		}
-		if p, ok := strings.CutPrefix(t, "vendor:"); ok {
-			return a.sounds.ReplaceVendor(p, b)
-		}
-		return fmt.Errorf("Ziel tone:<Name> oder vendor:<Pfad>")
-	})
-	post("/api/sounds/reset", func(r *http.Request) error {
-		var v struct{ Target string }
-		if err := decode(r, &v); err != nil {
-			return err
-		}
-		if id, ok := strings.CutPrefix(v.Target, "tone:"); ok {
-			return resetTone(id)
-		}
-		if p, ok := strings.CutPrefix(v.Target, "vendor:"); ok {
-			return a.sounds.ResetVendor(p)
-		}
-		return fmt.Errorf("Ziel tone:<Name> oder vendor:<Pfad>")
-	})
-	post("/api/sounds/play", func(r *http.Request) error { // auf dem Lautsprecher anhören (über die Durchsage)
-		var v struct {
-			Target   string
-			Original bool
-		}
-		if err := decode(r, &v); err != nil {
-			return err
-		}
-		name, b, err := a.sounds.soundSource(v.Target, v.Original)
-		if err != nil {
-			return err
-		}
-		f, err := os.CreateTemp("", "lf-preview-*.wav")
-		if err != nil {
-			return err
-		}
-		f.Write(b)
-		f.Close()
-		time.AfterFunc(5*time.Minute, func() { os.Remove(f.Name()) })
-		return a.ann.Play(announceReq{file: f.Name(), Name: name})
-	})
-	mux.HandleFunc("/api/sounds/file", func(rw http.ResponseWriter, r *http.Request) { // im Browser anhören
-		name, b, err := a.sounds.soundSource(r.URL.Query().Get("target"), r.URL.Query().Get("original") == "1")
-		if err != nil {
-			fail(rw, 400, err)
-			return
-		}
-		rw.Header().Set("Content-Type", "audio/wav")
-		rw.Header().Set("Content-Disposition", `inline; filename="`+strings.ReplaceAll(name, `"`, "")+`"`)
-		rw.Header().Set("Cache-Control", "no-store")
-		rw.Write(b)
-	})
-	// Raum einmessen
-	post("/api/measure/start", func(r *http.Request) error {
-		var v struct{ Seconds int }
-		if err := decode(r, &v); err != nil {
-			return err
-		}
-		return a.meas.Start(v.Seconds)
-	})
-	post("/api/measure/stop", func(r *http.Request) error { a.meas.Stop(); return nil })
-	// Briefing
-	getJ("/api/briefing/preview", func(r *http.Request) (any, error) {
-		if a.brief == nil {
-			return nil, fmt.Errorf("Briefing nicht verfügbar")
-		}
-		return a.brief.Build(a.sch.Now(), false), nil
-	})
-	post("/api/briefing/start", func(r *http.Request) error {
-		if a.brief == nil {
-			return fmt.Errorf("Briefing nicht verfügbar")
-		}
-		return a.brief.Start("api")
-	})
-	post("/api/briefing/stop", func(r *http.Request) error {
-		if a.brief != nil {
-			a.brief.Stop()
-		}
-		if k, _, _, _ := a.pl.Info(); k == "briefing" {
-			a.pl.Stop()
-		}
-		return nil
-	})
-	getJ("/api/briefing/geocode", func(r *http.Request) (any, error) {
-		return a.brief.Geocode(r.URL.Query().Get("q"), r.URL.Query().Get("lang"))
-	})
-	getJ("/api/briefing/pollen-regions", func(r *http.Request) (any, error) { return a.brief.PollenRegions() })
-	// Auswahllisten der Oberfläche (options.go)
+}
+
+// optionRoutes: Auswahllisten der Oberfläche (options.go) und Sprachassistent.
+func (w *webServer) optionRoutes(mux *http.ServeMux) {
+	a := w.app
+	post, getJ := postRoute(mux), getRoute(mux)
 	getJ("/api/audio/inputs", func(r *http.Request) (any, error) {
 		if demoMode { // nie die Soundkarten des Rechners zeigen, auf dem die Demo läuft
 			return audioInputs(""), nil
@@ -448,82 +381,18 @@ func (w *webServer) newMux() *http.ServeMux {
 		}
 		writeJSON(rw, a.haTest(v.URL, v.Token))
 	})
-	mux.HandleFunc("/api/briefing/check-calendar", func(rw http.ResponseWriter, r *http.Request) {
-		var v struct {
-			URL  string `json:"url"`
-			Days int    `json:"days"`
-		}
-		if r.Method != http.MethodPost || decode(r, &v) != nil {
-			http.Error(rw, `{"error":"POST {url, days}"}`, http.StatusBadRequest)
-			return
-		}
-		res, err := a.checkCalendar(v.URL, v.Days)
-		if err != nil {
-			rw.WriteHeader(http.StatusBadGateway)
-			writeJSON(rw, map[string]string{"error": err.Error()})
-			return
-		}
-		writeJSON(rw, res)
-	})
-	post("/api/eq/preview", func(r *http.Request) error {
-		if a.meas == nil {
-			return fmt.Errorf("Hörprobe nicht verfügbar")
-		}
-		return a.meas.Preview()
-	})
-	// Sprachassistent
 	post("/api/voice/listen", func(r *http.Request) error {
 		if a.voice == nil {
 			return fmt.Errorf("Sprachassistent nicht verfügbar")
 		}
 		return a.voice.PushToTalk()
 	})
-	// andere Leuchtfeuer
-	getJ("/api/peers", func(r *http.Request) (any, error) {
-		if a.peers == nil {
-			return map[string]any{"peers": []peerStatus{}, "found": []foundPeer{}}, nil
-		}
-		return map[string]any{"peers": a.peers.Status(), "found": a.peers.Found()}, nil
-	})
-	post("/api/peers/add", func(r *http.Request) error {
-		var v struct{ Name, URL, Token string }
-		if err := decode(r, &v); err != nil {
-			return err
-		}
-		_, err := a.peers.Add(v.Name, v.URL, v.Token)
-		return err
-	})
-	post("/api/peers/delete", func(r *http.Request) error {
-		var v struct{ URL string }
-		if err := decode(r, &v); err != nil {
-			return err
-		}
-		return a.peers.Delete(v.URL)
-	})
-	post("/api/peers/copy", func(r *http.Request) error {
-		var v struct {
-			URL      string
-			Sections []string
-		}
-		if err := decode(r, &v); err != nil {
-			return err
-		}
-		return a.peers.Copy(v.URL, v.Sections)
-	})
-	post("/api/peers/update", func(r *http.Request) error {
-		var v struct{ URL string }
-		if err := decode(r, &v); err != nil {
-			return err
-		}
-		return a.peers.Update(v.URL)
-	})
-	post("/api/peers/action", func(r *http.Request) error {
-		var v struct{ URL, Action string }
-		if err := decode(r, &v); err != nil {
-			return err
-		}
-		return a.peers.Action(v.URL, v.Action)
-	})
+}
+
+// deviceRoutes: Protokolle, WLAN, LED, Ereignisse, Dienstgruppen.
+func (w *webServer) deviceRoutes(mux *http.ServeMux) {
+	a := w.app
+	post := postRoute(mux)
 	mux.HandleFunc("/api/logs/stream", func(rw http.ResponseWriter, r *http.Request) {
 		if a.logs == nil {
 			fail(rw, 503, fmt.Errorf("Protokolle nicht verfügbar"))
@@ -532,71 +401,6 @@ func (w *webServer) newMux() *http.ServeMux {
 		a.logs.stream(rw, r)
 	})
 	mux.HandleFunc("/api/logs/names", func(rw http.ResponseWriter, r *http.Request) { writeJSON(rw, logNames()) })
-	mux.HandleFunc("/api/tokens", func(rw http.ResponseWriter, r *http.Request) {
-		switch r.Method {
-		case http.MethodGet:
-			writeJSON(rw, w.tokens.List())
-		case http.MethodPost:
-			var v struct{ Name, Scope string }
-			if err := decode(r, &v); err != nil {
-				fail(rw, 400, err)
-				return
-			}
-			tok, t, err := w.tokens.Create(v.Name, v.Scope)
-			if err != nil {
-				fail(rw, 400, err)
-				return
-			}
-			log.Printf("API-Schlüssel %q (%s) angelegt", t.Name, t.Scope)
-			writeJSON(rw, map[string]any{"token": tok, "info": t})
-		default:
-			http.Error(rw, "GET oder POST", http.StatusMethodNotAllowed)
-		}
-	})
-	post("/api/tokens/delete", func(r *http.Request) error {
-		var v struct{ ID string }
-		if err := decode(r, &v); err != nil {
-			return err
-		}
-		return w.tokens.Delete(v.ID)
-	})
-	mux.HandleFunc("/api/ssh-keys", func(rw http.ResponseWriter, r *http.Request) {
-		switch r.Method {
-		case http.MethodGet:
-			k, err := listSSHKeys()
-			if err != nil {
-				fail(rw, 500, err)
-				return
-			}
-			writeJSON(rw, k)
-		case http.MethodPost:
-			var v struct{ Key string }
-			if err := decode(r, &v); err != nil {
-				fail(rw, 400, err)
-				return
-			}
-			k, err := addSSHKey(v.Key)
-			if err != nil {
-				fail(rw, 400, err)
-				return
-			}
-			log.Printf("SSH-Schlüssel %s (%s) eingetragen", k.Fingerprint, k.Comment)
-			writeJSON(rw, k)
-		default:
-			http.Error(rw, "GET oder POST", http.StatusMethodNotAllowed)
-		}
-	})
-	post("/api/ssh-keys/delete", func(r *http.Request) error {
-		var v struct{ Fingerprint string }
-		if err := decode(r, &v); err != nil {
-			return err
-		}
-		if err := deleteSSHKey(v.Fingerprint); err != nil {
-			return err
-		}
-		log.Printf("SSH-Schlüssel %s entfernt", v.Fingerprint)
-		return nil
-	})
 	mux.HandleFunc("/api/logs", func(rw http.ResponseWriter, r *http.Request) {
 		t, err := tailLog(r.URL.Query().Get("name"), 200)
 		if err != nil {
@@ -621,37 +425,6 @@ func (w *webServer) newMux() *http.ServeMux {
 	})
 	mux.HandleFunc("/api/events", w.events)
 	// Ausgabe der Tonkette (output.go)
-	mux.HandleFunc("/api/outputs", func(rw http.ResponseWriter, r *http.Request) {
-		switch r.Method {
-		case http.MethodGet:
-			writeJSON(rw, a.out.List())
-		case http.MethodPut:
-			var v struct {
-				ID string `json:"id"`
-			}
-			if err := decode(r, &v); err != nil {
-				fail(rw, 400, err)
-				return
-			}
-			if err := a.out.Set(v.ID); err != nil {
-				fail(rw, 400, err)
-				return
-			}
-			writeJSON(rw, a.out.List())
-		default:
-			http.Error(rw, "GET oder PUT nötig", http.StatusMethodNotAllowed)
-		}
-	})
-	post("/api/outputs/bluetooth", func(r *http.Request) error {
-		var v struct {
-			Action string `json:"action"`
-			Addr   string `json:"addr"`
-		}
-		if err := decode(r, &v); err != nil {
-			return err
-		}
-		return a.out.Bluetooth(v.Action, v.Addr)
-	})
 	post("/api/services/group", func(r *http.Request) error {
 		var v struct {
 			Group   string `json:"group"`
@@ -666,6 +439,12 @@ func (w *webServer) newMux() *http.ServeMux {
 		a.emit("settings", nil)
 		return nil
 	})
+}
+
+// cmdRoutes: Durchsage, Einschlafen, Wecker überspringen, Bluetooth-Steuerung.
+func (w *webServer) cmdRoutes(mux *http.ServeMux) {
+	a := w.app
+	post := postRoute(mux)
 	post("/api/announce", func(r *http.Request) error {
 		var v announceReq
 		if err := decode(r, &v); err != nil {
@@ -708,39 +487,6 @@ func (w *webServer) newMux() *http.ServeMux {
 		}
 		return fmt.Errorf("play, pause, stop, next oder previous")
 	})
-	mux.HandleFunc("/api/backup", func(rw http.ResponseWriter, r *http.Request) {
-		sendTarGz(rw, fileName("leuchtfeuer-sicherung", a.cfg.Get("DEVICE_NAME", hw.DefaultName)), writeBackup)
-	})
-	mux.HandleFunc("/api/diag", func(rw http.ResponseWriter, r *http.Request) {
-		sendTarGz(rw, fileName("leuchtfeuer-diagnose", a.cfg.Get("DEVICE_NAME", hw.DefaultName)), w.writeDiag)
-	})
-	post("/api/restore", func(r *http.Request) error {
-		n, err := restoreBackup(http.MaxBytesReader(nil, r.Body, 60<<20))
-		if err != nil {
-			return err
-		}
-		log.Printf("Sicherung zurückgespielt (%d Dateien), Dienste starten neu", n)
-		restartAllServices()
-		return nil
-	})
-	mux.HandleFunc("/api/update", func(rw http.ResponseWriter, r *http.Request) {
-		info, err := a.checkUpdate()
-		if err != nil {
-			info.Message = err.Error()
-		}
-		writeJSON(rw, info)
-	})
-	post("/api/update/install", func(r *http.Request) error { return a.startUpdate() })
-	post("/api/update/upload", func(r *http.Request) error {
-		r.Body = http.MaxBytesReader(nil, r.Body, 310<<20)
-		return a.uploadUpdate(r)
-	})
-	post("/api/update/rollback", func(r *http.Request) error { return rollbackUpdate() })
-	return mux
-}
-
-func (w *webServer) routes() http.Handler {
-	return wrapAuth(w, w.newMux())
 }
 
 // events: Server-Sent Events statt Abfrage alle 2 s. Bei jeder Änderung (Lautstärke, Quelle, Wecker, Einstellungen ...)
