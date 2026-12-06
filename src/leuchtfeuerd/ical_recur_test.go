@@ -72,7 +72,7 @@ func stepSkip(c *recur, p, from time.Time) time.Time {
 func TestSkipToMatchesSteps(t *testing.T) {
 	zones := []string{"UTC", "Europe/Berlin", "America/New_York", "Pacific/Auckland", "Asia/Kolkata"}
 	starts := []string{"2000-01-01", "2003-03-30", "2010-10-31", "2019-02-28", "2024-12-31", "2026-03-29"}
-	clocks := []struct{ h, m int }{{0, 0}, {1, 30}, {3, 30}, {10, 0}, {23, 59}} // nicht 2:30: Sommerzeitlücke, die Schrittfolge driftet dort
+	clocks := []struct{ h, m int }{{0, 0}, {1, 30}, {2, 30}, {3, 30}, {10, 0}, {23, 59}}
 	froms := []string{"2026-01-01", "2026-03-29", "2026-03-30", "2026-10-25", "2026-11-01", "2027-06-15"}
 
 	for _, zn := range zones {
@@ -124,5 +124,129 @@ func TestEventsOnManyOldSeries(t *testing.T) {
 	}
 	if d := time.Since(t0); d > 2*time.Second {
 		t.Errorf("eventsOn brauchte %v", d)
+	}
+}
+
+// Doppelte BYMONTH/BYDAY-Werte vervielfachen die Kandidaten nicht (fremder Kalender).
+func TestYearlyDuplicateLists(t *testing.T) {
+	loc := time.UTC
+	rule := map[string]string{
+		"FREQ":    "YEARLY",
+		"BYMONTH": strings.Repeat("1,", 20000) + "1",
+		"BYDAY":   strings.Repeat("MO,", 200) + "MO",
+	}
+	ev := icsEvent{uid: "a", summary: "x", start: time.Date(2026, 1, 5, 9, 0, 0, 0, loc), dur: time.Hour,
+		rrule: rule, exdates: map[int64]bool{}}
+
+	t0 := time.Now()
+	got := eventsOn([]icsEvent{ev}, time.Date(2026, 1, 12, 0, 0, 0, 0, loc), loc)
+	if len(got) != 1 {
+		t.Errorf("%d Termine, erwartet 1", len(got))
+	}
+	if d := time.Since(t0); d > time.Second {
+		t.Errorf("eventsOn brauchte %v", d)
+	}
+}
+
+// Dasselbe Datum über zwei Regeln (1 und -31) zählt einmal.
+func TestDuplicateDatesOnce(t *testing.T) {
+	loc := time.UTC
+	ev := icsEvent{uid: "a", summary: "x", start: time.Date(2026, 1, 1, 9, 0, 0, 0, loc), dur: time.Hour,
+		rrule:   map[string]string{"FREQ": "MONTHLY", "BYMONTHDAY": "1,-31,1", "COUNT": "2"},
+		exdates: map[int64]bool{}}
+
+	got := ev.occurrences(time.Date(2026, 1, 1, 0, 0, 0, 0, loc), time.Date(2027, 1, 1, 0, 0, 0, 0, loc))
+	if len(got) != 2 || got[1].Month() != time.February {
+		t.Errorf("%v, erwartet 1. Januar und 1. Februar", got)
+	}
+}
+
+func TestSkipToMatchesStepsMonthly(t *testing.T) {
+	zones := []string{"UTC", "Europe/Berlin", "Pacific/Auckland"}
+	starts := []string{"0001-01-01", "1900-02-28", "2000-01-31", "2019-12-31", "2026-03-15"}
+	froms := []string{"2026-01-01", "2026-03-29", "2026-12-31", "2027-06-15", "2040-02-29"}
+
+	for _, zn := range zones {
+		loc, err := time.LoadLocation(zn)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, freq := range []string{"MONTHLY", "YEARLY"} {
+			for _, interval := range []int{1, 2, 5, 12, 13, 100} {
+				rule := map[string]string{"FREQ": freq, "INTERVAL": strconv.Itoa(interval)}
+				for _, s := range starts {
+					d, _ := time.ParseInLocation("2006-01-02", s, loc)
+					start := time.Date(d.Year(), d.Month(), d.Day(), 10, 0, 0, 0, loc)
+					checkSkip(t, newRecur(icsEvent{start: start, rrule: rule}), froms, loc)
+				}
+			}
+		}
+	}
+}
+
+// Viele alte MONTHLY/YEARLY-Serien dürfen eventsOn nicht lahmlegen (fremder Kalender).
+func TestEventsOnManyOldMonthly(t *testing.T) {
+	const series = 2000
+	loc := time.UTC
+	start := time.Date(1, 1, 1, 10, 0, 0, 0, loc)
+	evs := make([]icsEvent, series)
+	for i := range evs {
+		freq := "MONTHLY"
+		if i%2 == 1 {
+			freq = "YEARLY"
+		}
+		evs[i] = icsEvent{uid: strconv.Itoa(i), summary: "x", start: start, dur: time.Hour,
+			rrule: map[string]string{"FREQ": freq}, exdates: map[int64]bool{}}
+	}
+
+	t0 := time.Now()
+	got := eventsOn(evs, time.Date(2027, 1, 1, 0, 0, 0, 0, loc), loc)
+	if len(got) != series {
+		t.Fatalf("%d Termine, erwartet %d", len(got), series)
+	}
+	if d := time.Since(t0); d > 200*time.Millisecond {
+		t.Errorf("eventsOn brauchte %v", d)
+	}
+}
+
+// Tägliche Termine bleiben nach der Sommerzeitlücke (02:30 existiert am 29.3.2026 nicht) bei 02:30.
+func TestDailyKeepsClockAfterDST(t *testing.T) {
+	loc, err := time.LoadLocation("Europe/Berlin")
+	if err != nil {
+		t.Fatal(err)
+	}
+	days := []time.Time{
+		time.Date(2026, 3, 30, 0, 0, 0, 0, loc), time.Date(2026, 4, 20, 0, 0, 0, 0, loc),
+		time.Date(2026, 5, 15, 0, 0, 0, 0, loc), time.Date(2026, 10, 24, 0, 0, 0, 0, loc),
+		time.Date(2026, 10, 26, 0, 0, 0, 0, loc), time.Date(2028, 6, 1, 0, 0, 0, 0, loc),
+		time.Date(2060, 6, 1, 0, 0, 0, 0, loc),
+	}
+	for _, freq := range []string{"DAILY", "WEEKLY"} {
+		ev := icsEvent{uid: "a", summary: "x", start: time.Date(2026, 3, 1, 2, 30, 0, 0, loc), dur: time.Hour,
+			rrule: map[string]string{"FREQ": freq}, exdates: map[int64]bool{}}
+		for _, day := range days {
+			for freq == "WEEKLY" && day.Weekday() != time.Sunday { // Start war ein Sonntag
+				day = day.AddDate(0, 0, 1)
+			}
+			got := eventsOn([]icsEvent{ev}, day, loc)
+			if len(got) != 1 {
+				t.Errorf("%s %s: %d Termine, erwartet 1", freq, day.Format("2006-01-02"), len(got))
+				continue
+			}
+			if h, m, _ := got[0].Start.Clock(); h != 2 || m != 30 {
+				t.Errorf("%s %s: %s, erwartet 02:30", freq, day.Format("2006-01-02"), got[0].Start.Format("15:04"))
+			}
+		}
+	}
+}
+
+// Gleiche BYDAY-Regeln in anderer Schreibweise ("MO", "0MO", "+0MO") zählen einmal; unbekannte Tage entfallen.
+func TestByDaySpellings(t *testing.T) {
+	cases := map[string]int{"MO,0MO,+0MO,00MO": 1, "1MO,01MO,+1MO": 1, "1MO,-1MO,MO": 3, "1XX,MO": 1}
+	for in, want := range cases {
+		c := newRecur(icsEvent{rrule: map[string]string{"FREQ": "MONTHLY", "BYDAY": in}})
+		if len(c.byDay) != want {
+			t.Errorf("BYDAY=%s: %v, erwartet %d Einträge", in, c.byDay, want)
+		}
 	}
 }

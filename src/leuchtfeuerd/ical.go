@@ -3,6 +3,7 @@ package main
 import (
 	"bufio"
 	"fmt"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -239,6 +240,8 @@ func exKey(t time.Time, allDay bool) int64 {
 }
 
 const maxByDayNum = 53 // Wochen im Jahr
+const maxMonthDay = 31
+const maxMonth = 12
 
 var icsDays = map[string]time.Weekday{"SU": 0, "MO": 1, "TU": 2, "WE": 3, "TH": 4, "FR": 5, "SA": 6}
 
@@ -262,37 +265,54 @@ func newRecur(e icsEvent) *recur {
 	if c.interval < 1 {
 		c.interval = 1
 	}
+	// Zu kurze Einträge ("", "M"), unbekannte Tage und Zähler außerhalb ±53 entfallen; Doppelte nach Bedeutung
+	// ("MO" = "0MO" = "+0MO") einmal.
+	seen := map[string]bool{}
 	for _, bd := range strings.Split(r["BYDAY"], ",") {
-		// Zu kurze Einträge ("", "M") und Zähler außerhalb ±53 entfallen.
-		if validByDay(bd) {
-			c.byDay = append(c.byDay, bd)
+		key, ok := byDayKey(bd)
+		if ok && !seen[key] {
+			seen[key] = true
+			c.byDay = append(c.byDay, key)
 		}
 	}
-	c.byMonthDay = atoiList(r["BYMONTHDAY"])
-	c.byMonth = atoiList(r["BYMONTH"])
+	c.byMonthDay = atoiList(r["BYMONTHDAY"], -maxMonthDay, maxMonthDay)
+	c.byMonth = atoiList(r["BYMONTH"], 1, maxMonth)
 	return c
 }
 
-// validByDay: Wochentag mit optionalem Zähler ("MO", "2TU", "-1FR"), Zähler höchstens ±53.
-func validByDay(bd string) bool {
+// byDayKey: Wochentag mit optionalem Zähler in einer Schreibweise ("+02TU" -> "2TU", "0MO" -> "MO");
+// ok false bei unbekanntem Tag oder Zähler außerhalb ±53.
+func byDayKey(bd string) (string, bool) {
 	if len(bd) < 2 {
-		return false
+		return "", false
+	}
+	day := bd[len(bd)-2:]
+	if _, ok := icsDays[day]; !ok {
+		return "", false
 	}
 	num := bd[:len(bd)-2]
 	if num == "" {
-		return true
+		return day, true
 	}
 	n, err := strconv.Atoi(num)
-	return err == nil && n >= -maxByDayNum && n <= maxByDayNum
+	if err != nil || n < -maxByDayNum || n > maxByDayNum {
+		return "", false
+	}
+	if n == 0 {
+		return day, true
+	}
+	return strconv.Itoa(n) + day, true
 }
 
-// atoiList: "1,-1,x" -> [1 -1]; Ungültiges entfällt.
-func atoiList(s string) []int {
+// atoiList: "1,-1,x" -> [1 -1]; Ungültiges, 0, Werte außerhalb von lo..hi und Doppelte entfallen.
+func atoiList(s string, lo, hi int) []int {
 	var out []int
 	for _, f := range strings.Split(s, ",") {
-		if n, err := strconv.Atoi(f); err == nil {
-			out = append(out, n)
+		n, err := strconv.Atoi(f)
+		if err != nil || n < lo || n > hi || n == 0 || slices.Contains(out, n) {
+			continue
 		}
+		out = append(out, n)
 	}
 	return out
 }
@@ -328,13 +348,13 @@ func (c *recur) first() time.Time {
 	return c.start
 }
 
-// step: Beginn der nächsten Periode.
+// step: Beginn der nächsten Periode (Tage nach Kalenderdatum, nicht in Stunden: Uhrzeit bleibt).
 func (c *recur) step(p time.Time) time.Time {
 	switch c.freq {
 	case "DAILY":
-		return p.AddDate(0, 0, c.interval)
+		return c.at(p.Year(), p.Month(), p.Day()+c.interval)
 	case "WEEKLY":
-		return p.AddDate(0, 0, 7*c.interval)
+		return c.at(p.Year(), p.Month(), p.Day()+7*c.interval)
 	case "MONTHLY":
 		return c.at(p.Year(), p.Month()+time.Month(c.interval), 1)
 	default:
@@ -356,7 +376,8 @@ func (c *recur) period(p time.Time) []time.Time {
 		return nil
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].Before(out[j]) })
-	return out
+	// dasselbe Datum über mehrere Regeln ("1,-31", "MO,1MO") zählt einmal
+	return slices.CompactFunc(out, func(a, b time.Time) bool { return a.Equal(b) })
 }
 
 // weekDays: die BYDAY-Tage der Woche von p; ohne BYDAY nur p.
@@ -455,26 +476,40 @@ func (c *recur) byDayIn(y int, mo time.Month, days int) []time.Time {
 	return out
 }
 
-// jumpTo: bei DAILY/WEEKLY per Tagesrechnung bis eine Periode vor das Ziel (from - 40 Tage)
-// springen, damit skipTo nur noch wenige Schritte geht; sonst p unverändert.
+// jumpTo: per Datumsrechnung bis eine Periode vor das Ziel (from - 40 Tage) springen, damit skipTo nur noch
+// wenige Schritte geht; p unverändert, wenn kein Sprung nötig ist. Der Sprung bleibt im Raster des Intervalls.
 func (c *recur) jumpTo(p, from time.Time) time.Time {
-	var periodDays int
+	target := from.AddDate(0, 0, -40)
 	switch c.freq {
 	case "DAILY":
-		periodDays = c.interval
+		return c.jumpDays(p, target, c.interval)
 	case "WEEKLY":
-		periodDays = 7 * c.interval
-	default:
-		return p
+		return c.jumpDays(p, target, 7*c.interval)
+	case "MONTHLY":
+		months := (target.Year()-p.Year())*12 + int(target.Month()-p.Month())
+		n := months/c.interval - 1 // eine Periode Reserve
+		if n <= 0 {
+			return p
+		}
+		return c.at(p.Year(), p.Month()+time.Month(n*c.interval), 1)
+	case "YEARLY":
+		n := (target.Year()-p.Year())/c.interval - 1
+		if n <= 0 {
+			return p
+		}
+		return c.at(p.Year()+n*c.interval, p.Month(), 1)
 	}
+	return p
+}
 
-	target := from.AddDate(0, 0, -40)
+// jumpDays: p um ganze Perioden zu je periodDays Tagen bis eine Periode vor target verschieben.
+func (c *recur) jumpDays(p, target time.Time, periodDays int) time.Time {
 	days := dayNumber(target) - dayNumber(p)
 	n := days/periodDays - 1 // eine Periode Reserve: p bleibt sicher vor dem Ziel
 	if n <= 0 {
 		return p
 	}
-	return p.AddDate(0, 0, n*periodDays)
+	return c.at(p.Year(), p.Month(), p.Day()+n*periodDays) // Datum, nicht Zeitpunkt: keine Drift über die Sommerzeit
 }
 
 // dayNumber: Tage seit der Epoche nach dem Kalenderdatum von t (Zeitzone von t).
@@ -483,7 +518,7 @@ func dayNumber(t time.Time) int {
 	return int(time.Date(y, m, d, 0, 0, 0, 0, time.UTC).Unix() / 86400)
 }
 
-// skipTo: Perioden weit vor from überspringen (tägliche Termine seit Jahren); nur ohne COUNT.
+// skipTo: Perioden weit vor from überspringen (Termine seit Jahren); nur ohne COUNT.
 func (c *recur) skipTo(p, from time.Time) time.Time {
 	p = c.jumpTo(p, from)
 	for i := 0; i < 200000; i++ {
