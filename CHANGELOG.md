@@ -4,25 +4,51 @@
 
 ### English
 
-Bluetooth volume stays where you set it: quick volume steps on the phone no longer make the speaker and phone fight over the level.
-
-#### Fixed
-- Bluetooth volume: several quick volume steps on the phone could make the volume jump back and forth between a few levels without end. The speaker's late confirmations went back to the phone as new changes. Leuchtfeuer now recognises its own values for two seconds, and after two quiet seconds it brings the phone to the speaker's volume, so the speaker always has the final say.
+AirPlay works again with iPhone, iPad and Mac, and the volume stays where you set it, over Bluetooth and on the Invoke. Speakers on 1.0.2 need one update by hand (see Note).
 
 #### Improved
 - The Home Assistant integration links its documentation and issue tracker to the public project page and GitHub; web radio search and the voice satellite name GitHub as the project address.
+- Briefing and room measurement now appear among the playing sources: in the web interface, in Home Assistant and in the metrics.
+- HTTPS settings: the fields of a DNS provider come first, its secret (token, password) after them.
+- A setting that cannot be saved is now written to the log instead of being lost silently.
+- Cast sets the volume only through Leuchtfeuer, like Bluetooth; if the service is not reachable, it logs an error instead of changing the mixer itself.
+- The web interface uses the current Kante design; a paired but disconnected device shows “–”.
+
+#### Fixed
+- Bluetooth volume: several quick volume steps on the phone could make the volume jump back and forth between a few levels without end. The speaker's late confirmations went back to the phone as new changes. Leuchtfeuer now recognises its own values for two seconds, and after two quiet seconds it brings the phone to the speaker's volume, so the speaker always has the final say.
+- Invoke volume: quick changes (knob, phone, Home Assistant) could overshoot or jump back. The speaker read its volume with a command that itself changed it, and two changes could run at once. It now reads without changing and runs one change at a time. Found and fixed by Eddy Zhiqiang Ji.
+- AirPlay: iPhone, iPad and Mac broke off the connection before playing. The receiver answered Apple's sign-in challenge with an encryption instead of a signature. Found and fixed by Eddy Zhiqiang Ji.
+- AirPlay fell silent after a second when the phone was also connected over Bluetooth: its player status counted as Bluetooth playback. Now only sound that really arrives over Bluetooth counts. Found and fixed by Eddy Zhiqiang Ji.
+- Update from the web interface: it refused Leuchtfeuer's own release packages.
+- Security: an update package could name files outside the program folder for deletion, such as settings and keys. Only program files may now be removed.
+
+#### Note
+- Speakers on 1.0.2 cannot install this update from the web interface (the bug fixed above). Update once by hand: on the Invoke with `./install.sh --prebuilt`, on other Linux by running `setup.sh` from the new package. Settings, keys and pairings stay; later updates work from the web interface again.
 
 All changes: https://github.com/shrippen/leuchtfeuer/compare/v1.0.2...v1.0.3
 
 ### Deutsch
 
-Die Bluetooth-Lautstärke bleibt, wo man sie einstellt: Schnelle Lautstärkestufen am Handy lassen Lautsprecher und Handy nicht mehr um den Pegel kämpfen.
-
-#### Behoben
-- Bluetooth-Lautstärke: Mehrere schnelle Lautstärkestufen am Handy konnten die Lautstärke endlos zwischen einigen Werten hin und her springen lassen. Die verspäteten Bestätigungen des Lautsprechers gingen als neue Änderung ans Handy zurück. Leuchtfeuer erkennt seine eigenen Werte jetzt zwei Sekunden lang, und nach zwei ruhigen Sekunden bringt es das Handy auf die Lautstärke des Lautsprechers; der Lautsprecher hat immer das letzte Wort.
+AirPlay geht wieder mit iPhone, iPad und Mac, und die Lautstärke bleibt, wo man sie einstellt, über Bluetooth und am Invoke. Lautsprecher mit 1.0.2 brauchen ein Update von Hand (siehe Hinweis).
 
 #### Verbessert
 - Die Home-Assistant-Integration verweist für Dokumentation und Fehlermeldungen auf die öffentliche Projektseite und GitHub; Webradio-Suche und Sprachsatellit nennen GitHub als Projektadresse.
+- Briefing und Raumeinmessung erscheinen jetzt unter den spielenden Quellen: in der Weboberfläche, in Home Assistant und in den Metriken.
+- HTTPS-Einstellungen: Die Felder eines DNS-Anbieters stehen zuerst, sein Geheimnis (Token, Passwort) danach.
+- Eine Einstellung, die sich nicht speichern lässt, steht jetzt im Protokoll, statt still verloren zu gehen.
+- Cast stellt die Lautstärke nur über Leuchtfeuer, wie Bluetooth; ist der Dienst nicht erreichbar, protokolliert es einen Fehler, statt den Regler selbst zu verstellen.
+- Die Weboberfläche nutzt das aktuelle Kante-Design; ein gekoppeltes, nicht verbundenes Gerät zeigt „–“.
+
+#### Behoben
+- Bluetooth-Lautstärke: Mehrere schnelle Lautstärkestufen am Handy konnten die Lautstärke endlos zwischen einigen Werten hin und her springen lassen. Die verspäteten Bestätigungen des Lautsprechers gingen als neue Änderung ans Handy zurück. Leuchtfeuer erkennt seine eigenen Werte jetzt zwei Sekunden lang, und nach zwei ruhigen Sekunden bringt es das Handy auf die Lautstärke des Lautsprechers; der Lautsprecher hat immer das letzte Wort.
+- Invoke-Lautstärke: Schnelle Änderungen (Drehknopf, Handy, Home Assistant) konnten überschießen oder zurückspringen. Der Lautsprecher las seine Lautstärke mit einem Befehl, der sie selbst änderte, und zwei Änderungen konnten gleichzeitig laufen. Jetzt liest er, ohne zu ändern, und führt eine Änderung nach der anderen aus. Gefunden und behoben von Eddy Zhiqiang Ji.
+- AirPlay: iPhone, iPad und Mac brachen die Verbindung vor der Wiedergabe ab. Der Empfänger beantwortete Apples Anmeldeprüfung mit einer Verschlüsselung statt einer Signatur. Gefunden und behoben von Eddy Zhiqiang Ji.
+- AirPlay verstummte nach einer Sekunde, wenn das Handy auch über Bluetooth verbunden war: Sein Player-Status galt als Bluetooth-Wiedergabe. Jetzt zählt nur Ton, der wirklich über Bluetooth ankommt. Gefunden und behoben von Eddy Zhiqiang Ji.
+- Update aus der Weboberfläche: Es lehnte die eigenen Release-Pakete von Leuchtfeuer ab.
+- Sicherheit: Ein Update-Paket konnte Dateien außerhalb des Programmordners zum Löschen nennen, etwa Einstellungen und Schlüssel. Jetzt dürfen nur Programmdateien entfernt werden.
+
+#### Hinweis
+- Lautsprecher mit 1.0.2 können dieses Update nicht aus der Weboberfläche einspielen (der oben behobene Fehler). Einmal von Hand aktualisieren: am Invoke mit `./install.sh --prebuilt`, auf anderem Linux mit `setup.sh` aus dem neuen Paket. Einstellungen, Schlüssel und Kopplungen bleiben; spätere Updates gehen wieder aus der Weboberfläche.
 
 ## [1.0.2] — 2026-10-10
 
