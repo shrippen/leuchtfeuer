@@ -9,6 +9,6 @@
   "iot_class": "local_push",
   "issue_tracker": "https://github.com/shrippen/leuchtfeuer/issues",
   "requirements": [],
-  "version": "1.0.2",
+  "version": "1.0.3",
   "zeroconf": ["_leuchtfeuer._tcp.local."]
 }
