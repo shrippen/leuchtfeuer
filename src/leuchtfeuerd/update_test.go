@@ -50,6 +50,23 @@ func TestReleaseSignature(t *testing.T) {
 	}
 }
 
+// Dateiliste der echten Pakete (tests/update_paths_test.sh): jede Datei muss ein Update erlauben.
+func TestPackageFilesAllowed(t *testing.T) {
+	list := os.Getenv("LEUCHTFEUER_PACKAGE_LIST")
+	if list == "" {
+		t.Skip("LEUCHTFEUER_PACKAGE_LIST nicht gesetzt (tests/update_paths_test.sh)")
+	}
+	b, err := os.ReadFile(list)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range strings.Fields(string(b)) {
+		if !allowedUpdatePath(p) {
+			t.Errorf("Paket enthält unzulässige Datei %s", p)
+		}
+	}
+}
+
 func TestUpdatePathsAndExtract(t *testing.T) {
 	for p, ok := range map[string]bool{"bin/leuchtfeuerd": true, "./services/a.sh": true, "hook.sh": true, "lib/ladspa/x.so": true,
 		"config": false, "authorized_keys": false, "../etc/passwd": false, "bin/../config": false, "/bin/sh": false, "bluez/var/x": false} {

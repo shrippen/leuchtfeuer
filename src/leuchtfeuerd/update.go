@@ -98,7 +98,8 @@ func allowedUpdatePath(p string) bool {
 	}
 	switch p {
 	case "boot.sh", "hook.sh", "apply-update.sh", "asound-music.conf", "podium.conf", "ca-certificates.crt",
-		"dropbearmulti", "VERSION", ".remove":
+		"dropbearmulti", "VERSION", ".remove", "target.sh", "migrate.sh", "dbus-system.conf",
+		"setup.sh", "leuchtfeuer.service", "config.example", "ARCH":
 		return true
 	}
 	for _, pre := range []string{"bin/", "lib/", "services/", "bluez/bin/", "bluez/lib/", "bluez/libexec/"} {
