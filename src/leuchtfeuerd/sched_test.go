@@ -1,6 +1,11 @@
 package main
 
 import (
+	"bytes"
+	"log"
+	"os"
+	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 )
@@ -141,6 +146,22 @@ func TestTimerFiresAndIsRemoved(t *testing.T) {
 	ta.sch.tick()
 	if ta.pl.kind != "timer" || len(ta.st.Snapshot().Timers) != 0 {
 		t.Fatalf("Timer: kind=%q übrig=%d", ta.pl.kind, len(ta.st.Snapshot().Timers))
+	}
+}
+
+func TestTimerSaveErrorLogged(t *testing.T) {
+	ta := newTestApp(t, "2026-10-01 12:00:00")
+	ta.sch.AddTimer("Tee", 180)
+	ta.st.path = filepath.Join(t.TempDir(), "fehlt", "leuchtfeuerd.json")
+
+	var buf bytes.Buffer
+	log.SetOutput(&buf)
+	defer log.SetOutput(os.Stderr)
+
+	ta.at("2026-10-01 12:03:00")
+	ta.sch.tick()
+	if !strings.Contains(buf.String(), "Timer speichern") {
+		t.Fatalf("Speicherfehler nicht protokolliert: %q", buf.String())
 	}
 }
 

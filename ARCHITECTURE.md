@@ -105,7 +105,6 @@ Linux).
 - Shared code knows the Invoke in three places: `update.go` lists its files,
   `apply-update.sh` restarts its vendor service, and `wampx.go` with a field in
   `app.go` holds the link to its vendor software (not in `AUDIT.md`).
-- A failed save of the settings goes unnoticed in seven places (`AUDIT.md`, finding 2).
 - The access to Home Assistant and the calendar fetch live inside the briefing; the
   setup help reaches into it or rebuilds it (`AUDIT.md`, finding 3).
 - The Cast receiver sets the volume at the Invoke's mixer itself when the bus is down
