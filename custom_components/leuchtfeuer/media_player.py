@@ -151,6 +151,9 @@ class LeuchtfeuerMediaPlayer(LeuchtfeuerEntity, MediaPlayerEntity):
     def media_title(self) -> str | None:
         src = active_source(self.status) or {}
         player = self.status.get("player") or {}
+        # Briefing: Quellentitel ist nur "Briefing", der Spieler kennt den Titel der Folge
+        if src.get("name") == "briefing" and player.get("title"):
+            return player["title"]
         if src.get("title"):
             return src["title"]
         if src.get("name") in (None, "radio", "alarm", "briefing") and player.get("kind"):

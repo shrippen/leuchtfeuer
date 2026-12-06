@@ -103,6 +103,17 @@ def test_state_mapping(sources, player, expected) -> None:
     assert media_state({"sources": sources, "player": player}) == expected
 
 
+async def test_briefing_title(hass: HomeAssistant, setup) -> None:
+    """Der Dienst nennt das Briefing als Quelle mit Titel "Briefing"; der Titel der Folge gewinnt."""
+    status = copy.deepcopy(STATUS)
+    status["sources"] = [{"name": "briefing", "state": "playing", "title": "Briefing"}]
+    status["activeSource"] = "briefing"
+    status["player"] = {"kind": "briefing", "name": "Briefing", "state": "playing", "title": "Folge 7"}
+    _push(hass, setup, status)
+    await hass.async_block_till_done()
+    assert hass.states.get(MP).attributes[ATTR_MEDIA_TITLE] == "Folge 7"
+
+
 async def test_entities(hass: HomeAssistant, setup) -> None:
     st = hass.states.get(MP)
     assert st.state == MediaPlayerState.PLAYING
