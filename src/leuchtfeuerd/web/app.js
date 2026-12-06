@@ -1336,7 +1336,12 @@ function bindDevices() {
 
 // ---------------------------------------------------------------- System
 let tokensList = null, sshKeys = null, newToken = '', logES = null, logLines = [], logSvc = '', logFilter = '', logNames = [];
-const DNS_NAMES = { cloudflare: 'Cloudflare', hetzner: 'Hetzner (Hetzner Console)', desec: 'deSEC', netcup: 'netcup', gandi: 'Gandi', porkbun: 'Porkbun', namecheap: 'Namecheap', acmedns: 'ACME-DNS' };
+const DNS_FIELDS = { // Beschriftung; welche Felder ein Anbieter braucht und welche geheim sind, liefert der Dienst (CFG.dnsProviders)
+  netcupCustomer: ['Customer number', 'Kundennummer', 'inputmode="numeric" autocomplete="off"'], netcupPassword: ['API password', 'API-Passwort'], secret: ['Secret API key', 'Geheimer API-Schlüssel'], user: ['User', 'Benutzer', 'autocomplete="off"'], server: ['ACME-DNS server', 'ACME-DNS-Server', 'placeholder="https://auth.example.org" autocomplete="off"'], subdomain: ['Subdomain', 'Subdomain', 'autocomplete="off"'] };
+const dnsFieldsOf = p => ((CFG.dnsProviders || []).find(d => d.id === p) || { fields: [] }).fields;
+const dnsFieldIds = secret => [...new Set((CFG.dnsProviders || []).flatMap(d => d.fields.filter(f => f.secret === secret).map(f => f.id)))];
+const dnsFieldHTML = (HS, id, secret) => { const [en, de, extra] = DNS_FIELDS[id] || [id, id, ''], cls = dnsFieldsOf(HS.dns).some(f => f.id === id) ? '' : 'hidden';
+  return secret ? `<div class="field ${cls}" data-dnsf="${id}"><label for="hs-f-${id}">${T(en, de)}</label><input class="input" id="hs-f-${id}" type="password" autocomplete="off" placeholder="${HS[id + 'Set'] ? tt('empty = keep', 'leer = behalten') : ''}"></div>` : `<div class="stack ${cls}" data-dnsf="${id}">${fld('hs-f-' + id, en, de, HS[id] || '', extra)}</div>`; };
 const DNS_HINTS = {
   cloudflare: ['API token with the permission Zone > DNS > Edit, ideally limited to this zone (My Profile > API Tokens).', 'API-Token mit der Berechtigung Zone > DNS > Bearbeiten, am besten nur für diese Zone (Mein Profil > API-Token).'],
   hetzner: ['API token of the project with the zone, permission read & write (Hetzner Console > project > Security > API tokens).', 'API-Token des Projekts mit der Zone, Berechtigung Lesen & Schreiben (Hetzner Console > Projekt > Sicherheit > API-Token).'],
@@ -1391,14 +1396,11 @@ function viewSystem() {
     <div id="hs-acme" class="stack ${HS.mode === 'acme' ? '' : 'hidden'}">
       ${fld('hs-domain', 'Domain name', 'Domainname', HS.domain || '', 'placeholder="lautsprecher.example.de" autocomplete="off"', 'acmedomain')}
       ${fld('hs-email', 'E-mail for Let\'s Encrypt (optional)', 'E-Mail für Let\'s Encrypt (optional)', HS.email || '', 'type="email" autocomplete="off"')}
-      <div class="field"><label for="hs-dns">${T('DNS provider', 'DNS-Anbieter')}</label><select class="select" id="hs-dns"><option value="">${tt('Choose …', 'Wählen …')}</option>${(CFG.dnsProviders || []).map(p => `<option value="${p}" ${p === HS.dns ? 'selected' : ''}>${esc(DNS_NAMES[p] || p)}</option>`).join('')}</select></div>
+      <div class="field"><label for="hs-dns">${T('DNS provider', 'DNS-Anbieter')}</label><select class="select" id="hs-dns"><option value="">${tt('Choose …', 'Wählen …')}</option>${(CFG.dnsProviders || []).map(d => `<option value="${d.id}" ${d.id === HS.dns ? 'selected' : ''}>${esc(d.name)}</option>`).join('')}</select></div>
       <p class="small" id="hs-dns-hint">${dnsHint(HS.dns)}</p>
-      <div id="hs-netcup" class="stack ${HS.dns === 'netcup' ? '' : 'hidden'}">${fld('hs-nc-cust', 'Customer number', 'Kundennummer', HS.netcupCustomer || '', 'inputmode="numeric" autocomplete="off"')}</div>
-      <div id="hs-user" class="stack ${['namecheap', 'acmedns'].includes(HS.dns) ? '' : 'hidden'}">${fld('hs-user-v', 'User', 'Benutzer', HS.user || '', 'autocomplete="off"')}</div>
-      <div id="hs-acmedns" class="stack ${HS.dns === 'acmedns' ? '' : 'hidden'}">${fld('hs-server', 'ACME-DNS server', 'ACME-DNS-Server', HS.server || '', 'placeholder="https://auth.example.org" autocomplete="off"')}${fld('hs-sub', 'Subdomain', 'Subdomain', HS.subdomain || '', 'autocomplete="off"')}</div>
+      ${dnsFieldIds(false).map(i => dnsFieldHTML(HS, i, false)).join('')}
       <div class="field"><label for="hs-token" id="hs-token-l">${dnsTokenLabel(HS.dns)}</label><input class="input" id="hs-token" type="password" autocomplete="off" placeholder="${HS.tokenSet ? tt('empty = keep', 'leer = behalten') : ''}"></div>
-      <div class="field ${HS.dns === 'porkbun' ? '' : 'hidden'}" id="hs-secret-f"><label for="hs-secret">${T('Secret API key', 'Geheimer API-Schlüssel')}</label><input class="input" id="hs-secret" type="password" autocomplete="off" placeholder="${HS.secretSet ? tt('empty = keep', 'leer = behalten') : ''}"></div>
-      <div class="field ${HS.dns === 'netcup' ? '' : 'hidden'}" id="hs-nc-pass-f"><label for="hs-nc-pass">${T('API password', 'API-Passwort')}</label><input class="input" id="hs-nc-pass" type="password" autocomplete="off" placeholder="${HS.netcupPasswordSet ? tt('empty = keep', 'leer = behalten') : ''}"></div>
+      ${dnsFieldIds(true).map(i => dnsFieldHTML(HS, i, true)).join('')}
       ${fld('hs-alias', 'Challenge domain (CNAME target, optional)', 'Challenge-Domain (CNAME-Ziel, optional)', HS.alias || '', 'placeholder="lautsprecher.acme.dedyn.io" autocomplete="off"', 'acmealias')}
       <p class="small mono" id="hs-cname">${cnameHint(HS.domain, HS.alias)}</p>
       <div class="row">${sw('hs-staging', HS.staging, 'Test certificate (staging)', 'Test-Zertifikat (Staging)')}${hp('staging')}</div></div>
@@ -1452,10 +1454,8 @@ function bindSystem() {
   $('#pw-save').onclick = () => act(async () => { await api('/api/settings/device', 'PUT', { ...CFG.device, webPassword: $('#pw').value }); $('#pw').value = ''; }, tt('Password changed - sign in again', 'Passwort geändert - bitte neu anmelden'));
   $('#hs-mode').addEventListener('change', () => { const m = segVal('hs-mode'); $('#hs-on').classList.toggle('hidden', !m); $('#hs-acme').classList.toggle('hidden', m !== 'acme'); });
   $('#hs-dns').onchange = () => {
-    const p = $('#hs-dns').value, nc = p === 'netcup';
-    $('#hs-dns-hint').innerHTML = dnsHint(p); $('#hs-netcup').classList.toggle('hidden', !nc); $('#hs-nc-pass-f').classList.toggle('hidden', !nc);
-    $('#hs-user').classList.toggle('hidden', !['namecheap', 'acmedns'].includes(p)); $('#hs-acmedns').classList.toggle('hidden', p !== 'acmedns');
-    $('#hs-secret-f').classList.toggle('hidden', p !== 'porkbun');
+    const p = $('#hs-dns').value, ids = dnsFieldsOf(p).map(f => f.id); $('#hs-dns-hint').innerHTML = dnsHint(p);
+    $$('[data-dnsf]').forEach(e => e.classList.toggle('hidden', !ids.includes(e.dataset.dnsf)));
     $('#hs-token-l').innerHTML = dnsTokenLabel(p);
   };
   const cn = () => { $('#hs-cname').innerHTML = cnameHint($('#hs-domain').value, $('#hs-alias').value); };
@@ -1463,8 +1463,7 @@ function bindSystem() {
   $('#hs-save').onclick = () => act(async () => {
     const mode = segVal('hs-mode'), port = +$('#hs-port').value || 443, domain = $('#hs-domain').value.trim();
     await api('/api/settings/https', 'PUT', { mode, port, domain, email: $('#hs-email').value.trim(), dns: $('#hs-dns').value, alias: $('#hs-alias').value.trim(), staging: swVal('hs-staging'),
-      token: $('#hs-token').value, netcupCustomer: $('#hs-nc-cust').value.trim(), netcupPassword: $('#hs-nc-pass').value,
-      user: $('#hs-user-v').value.trim(), server: $('#hs-server').value.trim(), subdomain: $('#hs-sub').value.trim(), secret: $('#hs-secret').value });
+      token: $('#hs-token').value, ...Object.fromEntries([...dnsFieldIds(false).map(i => [i, $('#hs-f-' + i).value.trim()]), ...dnsFieldIds(true).map(i => [i, $('#hs-f-' + i).value])]) });
     const host = mode === 'acme' ? domain : location.hostname;
     const next = mode ? `https://${host}${port === 443 ? '' : ':' + port}/#/system` : `http://${location.hostname}${location.protocol === 'http:' && location.port ? ':' + location.port : ''}/#/system`;
     toast(tt(`Restarting - opening ${next} in 20 s`, `Startet neu - öffne ${next} in 20 s`), 'ok');

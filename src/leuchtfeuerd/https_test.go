@@ -188,3 +188,59 @@ func TestDNSProviderBuild(t *testing.T) {
 		}
 	}
 }
+
+var dnsGood = map[string]string{
+	"token": "t", "netcupCustomer": "1", "netcupPassword": "p", "secret": "s", "user": "u",
+	"server": "https://x.example", "subdomain": "s",
+}
+
+// dnsCase lässt in Provider d die Angabe drop weg ("" = nichts) und gibt die Fehler beider Prüfungen zurück.
+func dnsCase(t *testing.T, d dnsDef, drop string) (saveErr, connErr error) {
+	vals := map[string]any{"mode": "acme", "port": 443, "domain": "a.example.de", "dns": d.ID}
+	cfg := "ACME_DNS=\"" + d.ID + "\"\n"
+	keys := map[string]string{"token": "ACME_DNS_TOKEN"}
+	for _, f := range d.Fields {
+		keys[f.Form] = f.Key
+	}
+	for form, key := range keys {
+		if form == drop {
+			continue
+		}
+		vals[form] = dnsGood[form]
+		cfg += key + "=\"" + dnsGood[form] + "\"\n"
+	}
+
+	raw, _ := json.Marshal(vals)
+	var v httpsSettings
+	json.Unmarshal(raw, &v)
+	kv, saveErr := httpsConfig(v, httpsSettings{})
+	for form, key := range keys {
+		if _, ok := vals[form]; saveErr == nil && ok && kv[key] == "" {
+			t.Errorf("%s: %s nicht in der config gelandet", d.ID, key)
+		}
+	}
+
+	dir := t.TempDir()
+	cfgPath := filepath.Join(dir, "config")
+	os.WriteFile(cfgPath, []byte(cfg), 0o600)
+	migrateConfigSecrets(&shellConfig{path: cfgPath}, dir)
+	_, connErr = dnsProvider(&shellConfig{path: cfgPath}, dir)
+	return saveErr, connErr
+}
+
+// Jede Zeile der Anbietertabelle: Speichern und Verbinden nehmen dieselben Angaben an
+// und lehnen dieselben fehlenden Angaben ab.
+func TestDNSTableBothChecks(t *testing.T) {
+	for _, d := range dnsProviders {
+		drops := []string{"", "token"}
+		for _, f := range d.Fields {
+			drops = append(drops, f.Form)
+		}
+		for _, drop := range drops {
+			saveErr, connErr := dnsCase(t, d, drop)
+			if (saveErr == nil) != (connErr == nil) || (saveErr == nil) != (drop == "") {
+				t.Errorf("%s ohne %q: Speichern %v, Verbinden %v", d.ID, drop, saveErr, connErr)
+			}
+		}
+	}
+}
