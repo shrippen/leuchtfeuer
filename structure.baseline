@@ -20,9 +20,7 @@ src/leuchtfeuerd/dns_netcup_test.go	ServeHTTP	nesting=5
 src/leuchtfeuerd/dns_netcup_test.go	TestNetcupReplacesStaleChallenge	ccn=16
 src/leuchtfeuerd/holidays.go	holidayName	ccn=45
 src/leuchtfeuerd/https.go	httpsConfig	ccn=27
-src/leuchtfeuerd/ical.go	anonymous__2	ccn=31 nesting=6
 src/leuchtfeuerd/ical.go	eventsOn	ccn=17
-src/leuchtfeuerd/ical.go	occurrences	ccn=31 length=177
 src/leuchtfeuerd/ical.go	parseICS	ccn=38 length=92
 src/leuchtfeuerd/main.go	main	ccn=22 length=136
 src/leuchtfeuerd/mixer.go	sync	ccn=23
