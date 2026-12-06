@@ -225,8 +225,217 @@ func exKey(t time.Time, allDay bool) int64 {
 
 var icsDays = map[string]time.Weekday{"SU": 0, "MO": 1, "TU": 2, "WE": 3, "TH": 4, "FR": 5, "SA": 6}
 
-// occurrences liefert die Anfangszeiten eines Termins im Zeitraum [from, to).
-func (e icsEvent) occurrences(from, to time.Time) []time.Time {
+// recur: die Wiederholungsregel eines Termins (RRULE) samt Uhrzeit des ersten Termins.
+type recur struct {
+	freq       string
+	interval   int
+	byDay      []string
+	byMonthDay []int
+	byMonth    []int
+	start      time.Time
+	loc        *time.Location
+	h, mi, se  int
+}
+
+func newRecur(e icsEvent) *recur {
+	r := e.rrule
+	c := &recur{freq: r["FREQ"], start: e.start, loc: e.start.Location()}
+	c.h, c.mi, c.se = e.start.Clock()
+	c.interval, _ = strconv.Atoi(r["INTERVAL"])
+	if c.interval < 1 {
+		c.interval = 1
+	}
+	if r["BYDAY"] != "" {
+		c.byDay = strings.Split(r["BYDAY"], ",")
+	}
+	c.byMonthDay = atoiList(r["BYMONTHDAY"])
+	c.byMonth = atoiList(r["BYMONTH"])
+	return c
+}
+
+// atoiList: "1,-1,x" -> [1 -1]; Ungültiges entfällt.
+func atoiList(s string) []int {
+	var out []int
+	for _, f := range strings.Split(s, ",") {
+		if n, err := strconv.Atoi(f); err == nil {
+			out = append(out, n)
+		}
+	}
+	return out
+}
+
+// untilTime: Ende der Wiederholung (UNTIL), Null ohne Angabe.
+func untilTime(u string, loc *time.Location) time.Time {
+	if u == "" {
+		return time.Time{}
+	}
+	t, _, err := icsTime(map[string]string{}, u, loc)
+	if err != nil {
+		return time.Time{}
+	}
+	if len(u) == 8 { // Datum: einschließlich des ganzen Tages
+		t = t.Add(24*time.Hour - time.Second)
+	}
+	return t
+}
+
+// at: Tag y-m-d zur Uhrzeit des ersten Termins.
+func (c *recur) at(y int, m time.Month, d int) time.Time {
+	return time.Date(y, m, d, c.h, c.mi, c.se, 0, c.loc)
+}
+
+// first: Beginn der ersten Periode (Tag, Woche, Monat, Jahr).
+func (c *recur) first() time.Time {
+	switch c.freq {
+	case "MONTHLY":
+		return c.at(c.start.Year(), c.start.Month(), 1)
+	case "YEARLY":
+		return c.at(c.start.Year(), 1, 1)
+	}
+	return c.start
+}
+
+// step: Beginn der nächsten Periode.
+func (c *recur) step(p time.Time) time.Time {
+	switch c.freq {
+	case "DAILY":
+		return p.AddDate(0, 0, c.interval)
+	case "WEEKLY":
+		return p.AddDate(0, 0, 7*c.interval)
+	case "MONTHLY":
+		return c.at(p.Year(), p.Month()+time.Month(c.interval), 1)
+	default:
+		return c.at(p.Year()+c.interval, p.Month(), 1)
+	}
+}
+
+// period: Kandidaten der Periode ab p, sortiert.
+func (c *recur) period(p time.Time) []time.Time {
+	var out []time.Time
+	switch c.freq {
+	case "DAILY":
+		out = []time.Time{p}
+	case "WEEKLY":
+		out = c.weekDays(p)
+	case "MONTHLY", "YEARLY":
+		out = c.monthDays(p)
+	default:
+		return nil
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].Before(out[j]) })
+	return out
+}
+
+// weekDays: die BYDAY-Tage der Woche von p; ohne BYDAY nur p.
+func (c *recur) weekDays(p time.Time) []time.Time {
+	if len(c.byDay) == 0 {
+		return []time.Time{p}
+	}
+	var out []time.Time
+	// Woche ab Montag (WKST=MO, Standard)
+	ws := p.AddDate(0, 0, -((int(p.Weekday()) + 6) % 7))
+	for i := 0; i < 7; i++ {
+		d := ws.AddDate(0, 0, i)
+		for _, bd := range c.byDay {
+			if wd, ok := icsDays[bd[len(bd)-2:]]; ok && wd == d.Weekday() {
+				out = append(out, c.at(d.Year(), d.Month(), d.Day()))
+			}
+		}
+	}
+	return out
+}
+
+// months: die Monate der Periode p (Jahr: Monat des Starts oder BYMONTH).
+func (c *recur) months(p time.Time) []time.Month {
+	if c.freq != "YEARLY" {
+		return []time.Month{p.Month()}
+	}
+	if len(c.byMonth) == 0 {
+		return []time.Month{c.start.Month()}
+	}
+	var out []time.Month
+	for _, m := range c.byMonth {
+		out = append(out, time.Month(m))
+	}
+	return out
+}
+
+// monthDays: die Termine der Monate der Periode p.
+func (c *recur) monthDays(p time.Time) []time.Time {
+	var out []time.Time
+	for _, mo := range c.months(p) {
+		days := time.Date(p.Year(), mo+1, 0, 0, 0, 0, 0, c.loc).Day()
+		switch {
+		case len(c.byMonthDay) > 0:
+			out = append(out, c.byMonthDayIn(p.Year(), mo, days)...)
+		case len(c.byDay) > 0:
+			out = append(out, c.byDayIn(p.Year(), mo, days)...)
+		default:
+			if d := c.start.Day(); d <= days {
+				out = append(out, c.at(p.Year(), mo, d))
+			}
+		}
+	}
+	return out
+}
+
+// byMonthDayIn: BYMONTHDAY im Monat (negativ: vom Monatsende, -1 = letzter Tag).
+func (c *recur) byMonthDayIn(y int, mo time.Month, days int) []time.Time {
+	var out []time.Time
+	for _, md := range c.byMonthDay {
+		if md < 0 {
+			md = days + md + 1
+		}
+		if md >= 1 && md <= days {
+			out = append(out, c.at(y, mo, md))
+		}
+	}
+	return out
+}
+
+// byDayIn: BYDAY im Monat, auch mit Zähler ("2TU", "-1FR"; ohne = jeder).
+func (c *recur) byDayIn(y int, mo time.Month, days int) []time.Time {
+	var out []time.Time
+	for _, bd := range c.byDay {
+		wd, ok := icsDays[bd[len(bd)-2:]]
+		if !ok {
+			continue
+		}
+		n, _ := strconv.Atoi(bd[:len(bd)-2]) // 0 = jeder
+		var hits []int
+		for d := 1; d <= days; d++ {
+			if time.Date(y, mo, d, 0, 0, 0, 0, c.loc).Weekday() == wd {
+				hits = append(hits, d)
+			}
+		}
+		switch {
+		case n == 0:
+			for _, d := range hits {
+				out = append(out, c.at(y, mo, d))
+			}
+		case n > 0 && n <= len(hits):
+			out = append(out, c.at(y, mo, hits[n-1]))
+		case n < 0 && -n <= len(hits):
+			out = append(out, c.at(y, mo, hits[len(hits)+n]))
+		}
+	}
+	return out
+}
+
+// skipTo: Perioden weit vor from überspringen (tägliche Termine seit Jahren); nur ohne COUNT.
+func (c *recur) skipTo(p, from time.Time) time.Time {
+	for i := 0; i < 200000; i++ {
+		next := c.step(p)
+		if !next.Before(from.AddDate(0, 0, -40)) {
+			break
+		}
+		p = next
+	}
+	return p
+}
+
+// overlapIn: prüft, ob ein Termin mit Anfang s den Zeitraum [from, to) berührt.
+func (e icsEvent) overlapIn(from, to time.Time) func(time.Time) bool {
 	dur := e.dur
 	if !e.end.IsZero() {
 		dur = e.end.Sub(e.start)
@@ -234,160 +443,29 @@ func (e icsEvent) occurrences(from, to time.Time) []time.Time {
 	if dur <= 0 && e.allDay {
 		dur = 24 * time.Hour
 	}
-	overlaps := func(s time.Time) bool { return s.Before(to) && s.Add(dur).After(from) || s.Equal(from) }
+	return func(s time.Time) bool { return s.Before(to) && s.Add(dur).After(from) || s.Equal(from) }
+}
+
+// occurrences liefert die Anfangszeiten eines Termins im Zeitraum [from, to).
+func (e icsEvent) occurrences(from, to time.Time) []time.Time {
+	overlaps := e.overlapIn(from, to)
 	if e.rrule == nil {
 		if overlaps(e.start) {
 			return []time.Time{e.start}
 		}
 		return nil
 	}
-	r := e.rrule
-	interval, _ := strconv.Atoi(r["INTERVAL"])
-	if interval < 1 {
-		interval = 1
-	}
-	count, _ := strconv.Atoi(r["COUNT"])
-	var until time.Time
-	if u := r["UNTIL"]; u != "" {
-		if t, _, err := icsTime(map[string]string{}, u, e.start.Location()); err == nil {
-			until = t
-			if len(u) == 8 { // Datum: einschließlich des ganzen Tages
-				until = until.Add(24*time.Hour - time.Second)
-			}
-		}
-	}
-	var byDay []string
-	if r["BYDAY"] != "" {
-		byDay = strings.Split(r["BYDAY"], ",")
-	}
-	var byMonthDay, byMonth []int
-	for _, s := range strings.Split(r["BYMONTHDAY"], ",") {
-		if n, err := strconv.Atoi(s); err == nil {
-			byMonthDay = append(byMonthDay, n)
-		}
-	}
-	for _, s := range strings.Split(r["BYMONTH"], ",") {
-		if n, err := strconv.Atoi(s); err == nil {
-			byMonth = append(byMonth, n)
-		}
-	}
-	loc := e.start.Location()
-	h, mi, se := e.start.Clock()
-	at := func(y int, m time.Month, d int) time.Time { return time.Date(y, m, d, h, mi, se, 0, loc) }
-	// Kandidaten einer Periode (Tag, Woche, Monat, Jahr), sortiert
-	period := func(p time.Time) []time.Time {
-		var c []time.Time
-		switch r["FREQ"] {
-		case "DAILY":
-			c = []time.Time{p}
-		case "WEEKLY":
-			if len(byDay) == 0 {
-				c = []time.Time{p}
-				break
-			}
-			// Woche ab Montag (WKST=MO, Standard)
-			ws := p.AddDate(0, 0, -((int(p.Weekday()) + 6) % 7))
-			for i := 0; i < 7; i++ {
-				d := ws.AddDate(0, 0, i)
-				for _, bd := range byDay {
-					if wd, ok := icsDays[bd[len(bd)-2:]]; ok && wd == d.Weekday() {
-						c = append(c, at(d.Year(), d.Month(), d.Day()))
-					}
-				}
-			}
-		case "MONTHLY", "YEARLY":
-			months := []time.Month{p.Month()}
-			if r["FREQ"] == "YEARLY" {
-				months = []time.Month{e.start.Month()}
-			}
-			if r["FREQ"] == "YEARLY" && len(byMonth) > 0 {
-				months = nil
-				for _, m := range byMonth {
-					months = append(months, time.Month(m))
-				}
-			}
-			for _, mo := range months {
-				first := time.Date(p.Year(), mo, 1, 0, 0, 0, 0, loc)
-				days := first.AddDate(0, 1, -1).Day()
-				switch {
-				case len(byMonthDay) > 0:
-					for _, md := range byMonthDay {
-						if md < 0 {
-							md = days + md + 1
-						}
-						if md >= 1 && md <= days {
-							c = append(c, at(p.Year(), mo, md))
-						}
-					}
-				case len(byDay) > 0:
-					for _, bd := range byDay {
-						wd, ok := icsDays[bd[len(bd)-2:]]
-						if !ok {
-							continue
-						}
-						n, _ := strconv.Atoi(bd[:len(bd)-2]) // 0 = jeder
-						var hits []int
-						for d := 1; d <= days; d++ {
-							if time.Date(p.Year(), mo, d, 0, 0, 0, 0, loc).Weekday() == wd {
-								hits = append(hits, d)
-							}
-						}
-						switch {
-						case n == 0:
-							for _, d := range hits {
-								c = append(c, at(p.Year(), mo, d))
-							}
-						case n > 0 && n <= len(hits):
-							c = append(c, at(p.Year(), mo, hits[n-1]))
-						case n < 0 && -n <= len(hits):
-							c = append(c, at(p.Year(), mo, hits[len(hits)+n]))
-						}
-					}
-				default:
-					if d := e.start.Day(); d <= days {
-						c = append(c, at(p.Year(), mo, d))
-					}
-				}
-			}
-		default:
-			return nil
-		}
-		sort.Slice(c, func(i, j int) bool { return c[i].Before(c[j]) })
-		return c
-	}
-	step := func(p time.Time) time.Time {
-		switch r["FREQ"] {
-		case "DAILY":
-			return p.AddDate(0, 0, interval)
-		case "WEEKLY":
-			return p.AddDate(0, 0, 7*interval)
-		case "MONTHLY":
-			return time.Date(p.Year(), p.Month()+time.Month(interval), 1, h, mi, se, 0, loc)
-		default:
-			return time.Date(p.Year()+interval, p.Month(), 1, h, mi, se, 0, loc)
-		}
-	}
+	c := newRecur(e)
+	count, _ := strconv.Atoi(e.rrule["COUNT"])
+	until := untilTime(e.rrule["UNTIL"], c.loc)
 	var out []time.Time
 	n := 0
-	p := e.start
-	if r["FREQ"] == "MONTHLY" || r["FREQ"] == "YEARLY" {
-		p = time.Date(e.start.Year(), e.start.Month(), 1, h, mi, se, 0, loc)
-		if r["FREQ"] == "YEARLY" {
-			p = time.Date(e.start.Year(), 1, 1, h, mi, se, 0, loc)
-		}
-	}
-	// ohne COUNT: Perioden weit vor dem Zeitraum überspringen (tägliche Termine seit Jahren)
+	p := c.first()
 	if count == 0 {
-		for i := 0; i < 200000; i++ {
-			next := step(p)
-			if !next.Before(from.AddDate(0, 0, -40)) {
-				break
-			}
-			p = next
-		}
+		p = c.skipTo(p, from)
 	}
 	for i := 0; i < 5000 && p.Before(to); i++ {
-		for _, t := range period(p) {
+		for _, t := range c.period(p) {
 			if t.Before(e.start) {
 				continue
 			}
@@ -399,7 +477,7 @@ func (e icsEvent) occurrences(from, to time.Time) []time.Time {
 				out = append(out, t)
 			}
 		}
-		p = step(p)
+		p = c.step(p)
 	}
 	return out
 }
