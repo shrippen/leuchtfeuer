@@ -124,15 +124,25 @@ func parseICSDuration(s string) time.Duration {
 func parseICS(data string, def *time.Location) ([]icsEvent, error) {
 	// Zeilen entfalten (Folgezeilen beginnen mit Leerzeichen/Tab)
 	var lines []string
+	var cur strings.Builder // laufende Zeile; Anhängen statt += (sonst quadratisch)
+	started := false
 	sc := bufio.NewScanner(strings.NewReader(data))
 	sc.Buffer(make([]byte, 256<<10), 1<<20)
 	for sc.Scan() {
 		l := strings.TrimRight(sc.Text(), "\r")
-		if (strings.HasPrefix(l, " ") || strings.HasPrefix(l, "\t")) && len(lines) > 0 {
-			lines[len(lines)-1] += l[1:]
+		if (strings.HasPrefix(l, " ") || strings.HasPrefix(l, "\t")) && started {
+			cur.WriteString(l[1:])
 			continue
 		}
-		lines = append(lines, l)
+		if started {
+			lines = append(lines, cur.String())
+		}
+		cur.Reset()
+		cur.WriteString(l)
+		started = true
+	}
+	if started {
+		lines = append(lines, cur.String())
 	}
 	if !strings.Contains(data, "BEGIN:VCALENDAR") {
 		return nil, fmt.Errorf("kein iCalendar (BEGIN:VCALENDAR fehlt)")
