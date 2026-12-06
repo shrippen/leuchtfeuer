@@ -265,10 +265,14 @@ func newRecur(e icsEvent) *recur {
 	if c.interval < 1 {
 		c.interval = 1
 	}
+	// Zu kurze Einträge ("", "M"), unbekannte Tage und Zähler außerhalb ±53 entfallen; Doppelte nach Bedeutung
+	// ("MO" = "0MO" = "+0MO") einmal.
+	seen := map[string]bool{}
 	for _, bd := range strings.Split(r["BYDAY"], ",") {
-		// Zu kurze Einträge ("", "M") und Zähler außerhalb ±53 entfallen.
-		if validByDay(bd) && !slices.Contains(c.byDay, bd) {
-			c.byDay = append(c.byDay, bd)
+		key, ok := byDayKey(bd)
+		if ok && !seen[key] {
+			seen[key] = true
+			c.byDay = append(c.byDay, key)
 		}
 	}
 	c.byMonthDay = atoiList(r["BYMONTHDAY"], -maxMonthDay, maxMonthDay)
@@ -276,17 +280,28 @@ func newRecur(e icsEvent) *recur {
 	return c
 }
 
-// validByDay: Wochentag mit optionalem Zähler ("MO", "2TU", "-1FR"), Zähler höchstens ±53.
-func validByDay(bd string) bool {
+// byDayKey: Wochentag mit optionalem Zähler in einer Schreibweise ("+02TU" -> "2TU", "0MO" -> "MO");
+// ok false bei unbekanntem Tag oder Zähler außerhalb ±53.
+func byDayKey(bd string) (string, bool) {
 	if len(bd) < 2 {
-		return false
+		return "", false
+	}
+	day := bd[len(bd)-2:]
+	if _, ok := icsDays[day]; !ok {
+		return "", false
 	}
 	num := bd[:len(bd)-2]
 	if num == "" {
-		return true
+		return day, true
 	}
 	n, err := strconv.Atoi(num)
-	return err == nil && n >= -maxByDayNum && n <= maxByDayNum
+	if err != nil || n < -maxByDayNum || n > maxByDayNum {
+		return "", false
+	}
+	if n == 0 {
+		return day, true
+	}
+	return strconv.Itoa(n) + day, true
 }
 
 // atoiList: "1,-1,x" -> [1 -1]; Ungültiges, 0, Werte außerhalb von lo..hi und Doppelte entfallen.

@@ -72,7 +72,7 @@ func stepSkip(c *recur, p, from time.Time) time.Time {
 func TestSkipToMatchesSteps(t *testing.T) {
 	zones := []string{"UTC", "Europe/Berlin", "America/New_York", "Pacific/Auckland", "Asia/Kolkata"}
 	starts := []string{"2000-01-01", "2003-03-30", "2010-10-31", "2019-02-28", "2024-12-31", "2026-03-29"}
-	clocks := []struct{ h, m int }{{0, 0}, {1, 30}, {3, 30}, {10, 0}, {23, 59}} // nicht 2:30: Sommerzeitlücke, die Schrittfolge driftet dort
+	clocks := []struct{ h, m int }{{0, 0}, {1, 30}, {2, 30}, {3, 30}, {10, 0}, {23, 59}}
 	froms := []string{"2026-01-01", "2026-03-29", "2026-03-30", "2026-10-25", "2026-11-01", "2027-06-15"}
 
 	for _, zn := range zones {
@@ -236,6 +236,17 @@ func TestDailyKeepsClockAfterDST(t *testing.T) {
 			if h, m, _ := got[0].Start.Clock(); h != 2 || m != 30 {
 				t.Errorf("%s %s: %s, erwartet 02:30", freq, day.Format("2006-01-02"), got[0].Start.Format("15:04"))
 			}
+		}
+	}
+}
+
+// Gleiche BYDAY-Regeln in anderer Schreibweise ("MO", "0MO", "+0MO") zählen einmal; unbekannte Tage entfallen.
+func TestByDaySpellings(t *testing.T) {
+	cases := map[string]int{"MO,0MO,+0MO,00MO": 1, "1MO,01MO,+1MO": 1, "1MO,-1MO,MO": 3, "1XX,MO": 1}
+	for in, want := range cases {
+		c := newRecur(icsEvent{rrule: map[string]string{"FREQ": "MONTHLY", "BYDAY": in}})
+		if len(c.byDay) != want {
+			t.Errorf("BYDAY=%s: %v, erwartet %d Einträge", in, c.byDay, want)
 		}
 	}
 }
