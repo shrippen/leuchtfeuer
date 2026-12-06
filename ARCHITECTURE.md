@@ -102,9 +102,6 @@ Linux).
 
 - The names of the sources stand in the service, twice in `web/app.js` and in the
   Home Assistant integration, with no test (not in `AUDIT.md`).
-- Shared code knows the Invoke in three places: `update.go` lists its files,
-  `apply-update.sh` restarts its vendor service, and `wampx.go` with a field in
-  `app.go` holds the link to its vendor software (not in `AUDIT.md`).
 - The access to Home Assistant and the calendar fetch live inside the briefing; the
   setup help reaches into it or rebuilds it (`AUDIT.md`, finding 3).
 - The checks of all settings are one function in `web.go`; other ways repeat single
