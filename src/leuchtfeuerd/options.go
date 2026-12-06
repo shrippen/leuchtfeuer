@@ -4,10 +4,9 @@ import (
 	"context"
 	"encoding/binary"
 	"encoding/json"
+	"errors"
 	"fmt"
-	"io"
 	"math"
-	"net/http"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -92,7 +91,7 @@ func (a *app) haOptions() (map[string][]haOption, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
 	defer cancel()
 	get := func(tpl string) ([]haOption, error) {
-		s, err := a.brief.haTemplate(ctx, ha, tpl)
+		s, err := newHA(a.brief.client, ha).template(ctx, tpl)
 		if err != nil {
 			return nil, err
 		}
@@ -211,25 +210,13 @@ func (a *app) haTest(url, token string) haTestResult {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
 	defer cancel()
-	req, err := http.NewRequestWithContext(ctx, "GET", strings.TrimRight(ha.URL, "/")+"/api/config", nil)
+	c := newHA(a.brief.client, ha)
+	version, err := c.version(ctx)
 	if err != nil {
 		return haTestResult{Message: err.Error()}
 	}
-	req.Header.Set("Authorization", "Bearer "+ha.Token)
-	resp, err := a.brief.client.Do(req)
-	if err != nil {
-		return haTestResult{Message: err.Error()}
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode != 200 {
-		return haTestResult{Message: "Home Assistant /api/config: " + resp.Status}
-	}
-	var cfg struct {
-		Version string `json:"version"`
-	}
-	json.NewDecoder(io.LimitReader(resp.Body, 1<<20)).Decode(&cfg)
-	res := haTestResult{OK: true, Version: cfg.Version}
-	if s, err := a.brief.haTemplate(ctx, ha, "{{ states.tts | list | count }}"); err == nil {
+	res := haTestResult{OK: true, Version: version}
+	if s, err := c.template(ctx, "{{ states.tts | list | count }}"); err == nil {
 		res.Admin = true
 		res.TTS, _ = strconv.Atoi(strings.TrimSpace(s))
 	} else {
@@ -250,24 +237,16 @@ func (a *app) checkCalendar(u string, days int) (calCheck, error) {
 	if demoMode {
 		return calCheck{}, fmt.Errorf("im Demo-Modus nicht verfügbar / not in demo mode")
 	}
-	u = strings.TrimSpace(u)
-	if strings.HasPrefix(u, "webcal://") {
-		u = "https://" + strings.TrimPrefix(u, "webcal://")
-	}
-	if !strings.HasPrefix(u, "http://") && !strings.HasPrefix(u, "https://") {
-		return calCheck{}, fmt.Errorf("keine http(s)-Adresse / not an http(s) address")
-	}
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 	defer cancel()
-	body, err := a.brief.get(ctx, u, nil)
-	if err != nil {
-		return calCheck{}, err
-	}
 	loc, _ := time.LoadLocation(a.st.Snapshot().Timezone)
 	if loc == nil {
 		loc = time.UTC
 	}
-	evs, err := parseICS(string(body), loc)
+	evs, err := a.brief.loadCalendar(ctx, u, loc)
+	if errors.Is(err, errCalURL) {
+		return calCheck{}, fmt.Errorf("keine http(s)-Adresse / not an http(s) address")
+	}
 	if err != nil {
 		return calCheck{}, err
 	}

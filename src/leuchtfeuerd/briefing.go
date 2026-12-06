@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"encoding/xml"
+	"errors"
 	"fmt"
 	"io"
 	"log"
@@ -422,18 +423,10 @@ func (b *briefing) pollen(ctx context.Context, it BriefItem, lang string) (strin
 // ---- Kalender ----
 
 func (b *briefing) calendar(ctx context.Context, it BriefItem, at time.Time, lang string) (string, error) {
-	u := strings.TrimSpace(it.URL)
-	if strings.HasPrefix(u, "webcal://") {
-		u = "https://" + strings.TrimPrefix(u, "webcal://")
-	}
-	if !strings.HasPrefix(u, "http://") && !strings.HasPrefix(u, "https://") {
+	evs, err := b.loadCalendar(ctx, it.URL, at.Location())
+	if errors.Is(err, errCalURL) {
 		return "", fmt.Errorf("Kalender %q: keine Adresse", it.Name)
 	}
-	body, err := b.get(ctx, u, nil)
-	if err != nil {
-		return "", err
-	}
-	evs, err := parseICS(string(body), at.Location())
 	if err != nil {
 		return "", err
 	}
@@ -531,37 +524,6 @@ func parseRSSDate(s string) (time.Time, error) {
 
 // ---- Home Assistant ----
 
-func (b *briefing) haPost(ctx context.Context, ha HASettings, path string, body any) ([]byte, error) {
-	if ha.URL == "" || ha.Token == "" {
-		return nil, fmt.Errorf("Home Assistant: Adresse und Token nötig")
-	}
-	j, _ := json.Marshal(body)
-	req, err := http.NewRequestWithContext(ctx, "POST", strings.TrimRight(ha.URL, "/")+path, bytes.NewReader(j))
-	if err != nil {
-		return nil, err
-	}
-	req.Header.Set("Authorization", "Bearer "+ha.Token)
-	req.Header.Set("Content-Type", "application/json")
-	resp, err := b.client.Do(req)
-	if err != nil {
-		return nil, err
-	}
-	defer resp.Body.Close()
-	out, _ := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
-	if resp.StatusCode != 200 {
-		return nil, fmt.Errorf("Home Assistant %s: %s %s", path, resp.Status, strings.TrimSpace(string(out)))
-	}
-	return out, nil
-}
-
-func (b *briefing) haTemplate(ctx context.Context, ha HASettings, tpl string) (string, error) {
-	if strings.TrimSpace(tpl) == "" {
-		return "", nil
-	}
-	out, err := b.haPost(ctx, ha, "/api/template", map[string]string{"template": tpl})
-	return strings.TrimSpace(string(out)), err
-}
-
 // tts liefert eine abspielbare Adresse für einen Text (Home Assistant oder eigene Adresse).
 func (b *briefing) tts(ctx context.Context, set BriefingSettings, ha HASettings, text string) (string, error) {
 	switch set.TTS {
@@ -569,12 +531,12 @@ func (b *briefing) tts(ctx context.Context, set BriefingSettings, ha HASettings,
 		if ha.TTSEngine == "" {
 			return "", fmt.Errorf("Home Assistant: TTS-Entität fehlt (z. B. tts.piper)")
 		}
-		out, err := b.haPost(ctx, ha, "/api/tts_get_url", map[string]any{"engine_id": ha.TTSEngine, "message": text, "language": set.Lang})
+		out, err := newHA(b.client, ha).post(ctx, "/api/tts_get_url", map[string]any{"engine_id": ha.TTSEngine, "message": text, "language": set.Lang})
 		if err != nil {
 			// Viele Entitäten kennen nur Sprachen mit Region ("de-DE", z. B. Pico TTS) und antworten auf "de" mit 500;
 			// dann ohne Angabe, also in der Sprache der Entität
 			var err2 error
-			if out, err2 = b.haPost(ctx, ha, "/api/tts_get_url", map[string]any{"engine_id": ha.TTSEngine, "message": text}); err2 != nil {
+			if out, err2 = newHA(b.client, ha).post(ctx, "/api/tts_get_url", map[string]any{"engine_id": ha.TTSEngine, "message": text}); err2 != nil {
 				return "", err
 			}
 		}
@@ -583,7 +545,7 @@ func (b *briefing) tts(ctx context.Context, set BriefingSettings, ha HASettings,
 			return "", err
 		}
 		if r.Path != "" { // die Adresse von HA ist oft die interne; der Pfad mit unserer HA-Adresse passt sicher
-			return strings.TrimRight(ha.URL, "/") + r.Path, nil
+			return newHA(b.client, ha).base() + r.Path, nil
 		}
 		return r.URL, nil
 	case "url":
@@ -634,7 +596,7 @@ func (b *briefing) Build(at time.Time, speak bool) []briefSegment {
 			case "podcast":
 				seg.Audio, err = b.podcast(ctx, it)
 			case "ha":
-				seg.Text, err = b.haTemplate(ctx, ha, it.Text)
+				seg.Text, err = newHA(b.client, ha).template(ctx, it.Text)
 			case "text":
 				seg.Text = strings.TrimSpace(it.Text)
 			}
