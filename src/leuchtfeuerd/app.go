@@ -41,8 +41,6 @@ type ledAPI interface {
 type app struct {
 	cfg     *shellConfig
 	st      *store
-	h       *hub // Router der Hersteller-Software (nur Invoke, target_invoke.go)
-	hOnce   sync.Once
 	bus     *localBus  // eigene Programme (btagent, castrecv), bus.go
 	out     *outputMgr // Ausgabe der Tonkette (output.go)
 	vol     audioCtl

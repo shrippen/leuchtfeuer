@@ -142,3 +142,22 @@ func TestLocalBus(t *testing.T) {
 		t.Fatalf("Ring: %v", led.anims)
 	}
 }
+
+// Die Konfigurationsdatei der Hersteller-Software darf nur auf dem Invoke per Update ersetzt werden.
+func TestUpdateFilesPerTarget(t *testing.T) {
+	old := hw
+	t.Cleanup(func() { hw = old })
+
+	hw = targets["invoke"]
+	if !allowedUpdatePath("podium.conf") {
+		t.Fatal("Invoke: podium.conf nicht erlaubt")
+	}
+
+	hw = targets["generic"]
+	if allowedUpdatePath("podium.conf") {
+		t.Fatal("generic: podium.conf erlaubt")
+	}
+	if !allowedUpdatePath("hook.sh") {
+		t.Fatal("generic: hook.sh nicht erlaubt")
+	}
+}

@@ -43,26 +43,32 @@ func init() {
 		MixerCard: "0", MirrorCtl: "system", TempPath: "/sys/class/hwmon/hwmon0/device/tsen_temp", TempDiv: 1, WifiIface: "wlan0",
 		SoundDirs:   []string{"/usr/share", "/usr/local/share", "/etc", "/opt"},
 		Link:        "audio-ui (WAMP)",
+		UpdateFiles: []string{"podium.conf"},
 		ButtonNames: []string{"mic", "bluetooth", "volumeup", "volumedown", "reset", "play", "mute"},
-		newVolume:   func(a *app) audioCtl { return newVolumeCtl(a.wamp()) },
+		newVolume:   func(a *app) audioCtl { return newVolumeCtl(invokeHub()) },
 		start:       startInvoke,
-		linkOK:      func(a *app) bool { return a.wamp().Connected() },
+		linkOK:      func(a *app) bool { return invokeHub().Connected() },
 		buttons:     true,
 		ring: &ringSpec{
 			writer: func() ringWriter { return &ringI2C{} },
-			led:    func(a *app) ledAPI { return &ledHW{h: a.wamp()} },
+			led:    func(a *app) ledAPI { return &ledHW{h: invokeHub()} },
 		},
 	})
 }
 
-// wamp: der Router der Hersteller-Software (nur auf dem Invoke; einmal angelegt).
-func (a *app) wamp() *hub {
-	a.hOnce.Do(func() { a.h = newHub() })
-	return a.h
+var (
+	hubOnce sync.Once
+	hubConn *hub
+)
+
+// invokeHub: der Router der Hersteller-Software (einmal angelegt).
+func invokeHub() *hub {
+	hubOnce.Do(func() { hubConn = newHub() })
+	return hubConn
 }
 
 func startInvoke(a *app) {
-	h := a.wamp()
+	h := invokeHub()
 	h.Subscribe(invokeWAMP.InputEvent, func(args []any) {
 		if len(args) < 1 {
 			return

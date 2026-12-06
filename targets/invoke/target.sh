@@ -110,3 +110,21 @@ target_tick(){
 }
 
 target_net(){ dhcp_name; }
+
+# Update: podium.conf geändert (oder Rückfall)? Dann nach dem Neustart der Dienste "podium" neu starten.
+# Aufruf von apply-update.sh; bei apply im Verzeichnis der Stufe.
+PODIUM_FLAG=$R/leuchtfeuer-podium-changed
+
+target_update_note(){
+  if [ "$1" = rollback ]; then echo 1 > $PODIUM_FLAG; return 0; fi
+  c=0
+  [ -f podium.conf ] && ! cmp -s podium.conf $D/podium.conf 2>/dev/null && c=1
+  echo $c > $PODIUM_FLAG
+}
+
+target_update_restart(){
+  if grep -q ' /etc/podium/podium.conf ' /proc/mounts && [ "$(cat $PODIUM_FLAG 2>/dev/null)" = 1 ]; then
+    stop podium; sleep 3; start podium
+  fi
+  rm -f $PODIUM_FLAG
+}

@@ -33,6 +33,7 @@ type target struct {
 	TempDiv      float64  // Teiler auf °C (1 oder 1000 für Milligrad)
 	WifiIface    string   // WLAN-Schnittstelle (wpa_cli, Gerätekennung, mDNS)
 	SoundDirs    []string // Klänge der Hersteller-Software (sounds.go); leer = keine
+	UpdateFiles  []string // Dateien der Hersteller-Software, die ein Update zusätzlich ersetzen darf
 	Link         string   // Verbindung zur Hersteller-Software für die Statusanzeige ("" = keine)
 	ButtonNames  []string // Namen der Tasten (Home Assistant: Ereignis-Typen)
 	Package      string   // Endung des Release-Pakets (Updates): leuchtfeuer-<Version>-<Package>.tar.gz
