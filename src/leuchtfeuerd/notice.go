@@ -183,6 +183,11 @@ func startNotice(a *app) *updateNotice {
 	return n
 }
 
+// noticeLocked: außerhalb der Weboberfläche abgeschaltet; der Schalter dort hätte dann keine Wirkung.
+func noticeLocked(cfg *shellConfig) bool {
+	return envOr("LEUCHTFEUER_UPDATE_CHECK", cfg.Get("LEUCHTFEUER_UPDATE_CHECK", "")) == "0"
+}
+
 // newAppNotice: abgeschaltet im Demo-Modus, in den Einstellungen oder mit LEUCHTFEUER_UPDATE_CHECK=0 (Umgebung des
 // Dienstes oder Datei config).
 func newAppNotice(a *app) *updateNotice {
@@ -190,8 +195,7 @@ func newAppNotice(a *app) *updateNotice {
 		path: dataDir + "/" + noticeFile, source: versionsURL, current: a.version,
 		client: &http.Client{Timeout: 20 * time.Second}, clock: time.Now,
 		off: func() bool {
-			env := envOr("LEUCHTFEUER_UPDATE_CHECK", a.cfg.Get("LEUCHTFEUER_UPDATE_CHECK", ""))
-			return demoMode || env == "0" || a.st.Snapshot().Update.NoCheck
+			return demoMode || noticeLocked(a.cfg) || a.st.Snapshot().Update.NoCheck
 		},
 	}
 }

@@ -51,10 +51,12 @@ type updateInfo struct {
 	RolledBack string `json:"rolledBack"` // Grund des letzten Rückfalls ("" = keiner)
 	NewVersion string `json:"newVersion"` // Update-Hinweis (notice.go): neueres Release, "" = keins oder ausgeblendet
 	NewURL     string `json:"newUrl"`     // dessen Release-Seite
-	OfferKey   string `json:"offerKey"`   // Schlüssel aus dem Paket, solange keiner gesetzt ist (updatekey.go)
-	OfferKeyID string `json:"offerKeyId"` // sein Fingerabdruck
-	asset      string
-	sig        string
+	// Hinweis per config oder Umgebung abgeschaltet: der Schalter der Weboberfläche wirkt dann nicht
+	NoticeLocked bool   `json:"noticeLocked"`
+	OfferKey     string `json:"offerKey"`   // Schlüssel aus dem Paket, solange keiner gesetzt ist (updatekey.go)
+	OfferKeyID   string `json:"offerKeyId"` // sein Fingerabdruck
+	asset        string
+	sig          string
 }
 
 var upd struct {
@@ -245,6 +247,7 @@ func (a *app) updateStatus() updateInfo {
 	upd.mu.Lock()
 	info := updateInfo{Current: currentVersion(), Busy: upd.busy, Message: upd.msg}
 	upd.mu.Unlock()
+	info.NoticeLocked = noticeLocked(a.cfg)
 	info.KeySet = a.cfg.Get("UPDATE_PUBKEY", "") != ""
 	if !info.KeySet {
 		info.OfferKey, info.OfferKeyID = packageKey()

@@ -46,5 +46,8 @@ printf 'DEVICE_NAME="A"\n' > "$T/speaker-without"
 printf 'DEVICE_NAME="A"\nUPDATE_PUBKEY="eigener"\n' > "$T/speaker-with"
 c=$(SPEAKER=$T/speaker-without staged update-without --config "$T/new.conf"); want "Update ohne Schlüssel" keine "$c"
 c=$(SPEAKER=$T/speaker-with staged update-with --config "$T/new.conf"); want "Update mit eigenem Schlüssel" 'UPDATE_PUBKEY="eigener"' "$c"
+# Die Vorlage enthält die Zeile leer: auch dann bleibt der vorhandene Schlüssel
+c=$(SPEAKER=$T/speaker-with staged update-template --config "$T/repo/device/leuchtfeuer/config.example"); want "Update mit der Vorlage" 'UPDATE_PUBKEY="eigener"' "$c"
+grep -qx 'UPDATE_PUBKEY=""' "$T/repo/device/leuchtfeuer/config.example" || { echo "FEHLER: Vorlage verändert"; fail=1; }
 [ $fail = 0 ] && echo "install.sh: Prüfschlüssel in Ordnung"
 exit $fail

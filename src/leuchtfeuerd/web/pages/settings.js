@@ -126,7 +126,8 @@ function viewSettings() {
       <p class="small">${T('Without internet on the speaker: upload the package and its .sig file.', 'Ohne Internet am Lautsprecher: Paket und .sig-Datei hochladen.')}</p>
       <div class="row"><input type="file" id="u-pkg" accept=".gz"><input type="file" id="u-sig" accept=".sig"><button class="btn btn-outline btn-sm" id="u-up">${ico('up')}${T('Upload', 'Hochladen')}</button></div>`
       : noKeyHTML()}
-    ${sw('u-notice', !(CFG.settings.update || {}).noCheck, 'Tell me about new versions', 'Auf neue Versionen hinweisen')}
+    ${(S.update || {}).noticeLocked ? `<p class="small">${T('The notice about new versions is switched off in the file config (LEUCHTFEUER_UPDATE_CHECK).', 'Der Hinweis auf neue Versionen ist in der Datei config abgeschaltet (LEUCHTFEUER_UPDATE_CHECK).')}</p>`
+      : sw('u-notice', !(CFG.settings.update || {}).noCheck, 'Tell me about new versions', 'Auf neue Versionen hinweisen')}
     <p class="small">${T('Asks shrippen.github.io at most once a day; nothing is sent along.', 'Fragt höchstens einmal am Tag bei shrippen.github.io nach; es wird nichts mitgeschickt.')}</p>
     <div class="row"><button class="btn btn-outline btn-sm" id="u-back">${ico('restart')}${T('Roll back last update', 'Letztes Update zurücknehmen')}</button></div></div>`,
   };
@@ -362,7 +363,7 @@ function bindSettings() {
     });
     const ut = $('#u-trust');
     if (ut) ut.onclick = () => { if (confirm(tt('Trust this key for updates? Only packages signed with it can then be installed from here.', 'Diesem Schlüssel für Updates vertrauen? Von hier lassen sich dann nur damit signierte Pakete installieren.'))) act(async () => { await api('/api/update/trust-key', 'POST', {}); await refresh(); render(); }, tt('Key saved', 'Schlüssel gespeichert')); };
-    $('#u-notice').onchange = () => act(async () => { await api('/api/settings/update', 'PUT', { url: (CFG.settings.update || {}).url || '', noCheck: !swVal('u-notice') }); await loadCfg(); }, tt('Saved', 'Gespeichert'));
+    if ($('#u-notice')) $('#u-notice').onchange = () => act(async () => { await api('/api/settings/update', 'PUT', { url: (CFG.settings.update || {}).url || '', noCheck: !swVal('u-notice') }); await loadCfg(); }, tt('Saved', 'Gespeichert'));
     const ui = $('#u-inst');
     if (ui) ui.onclick = () => { if (confirm(tt('Install the update now? All services restart; a failing update is rolled back automatically.', 'Update jetzt installieren? Alle Dienste starten neu; ein fehlerhaftes Update wird von selbst zurückgenommen.'))) act(() => api('/api/update/install', 'POST', {}), tt('Update is being installed', 'Update wird installiert')); };
     const uu = $('#u-up');

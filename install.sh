@@ -221,13 +221,14 @@ scripts/set-web-password.sh ändern."
 fi
 WEBPASS_SHOW=0
 if [ -z "$WEBPASS" ] && [ "$MODE" = first ]; then WEBPASS=$(head -c 12 /dev/urandom | od -An -tx1 | tr -d ' \n'); WEBPASS_SHOW=1; fi
-# a replaced settings file would lose the existing hash and update key: carry them over
+# a replaced settings file would lose the existing hash and update key: carry them over (the template has empty lines)
 if [ "$MODE" = update ] && [ -n "$CONFIG" ]; then
   cur=$(sshd 'cat /data/leuchtfeuer/config' 2>/dev/null || true)
   for k in WEB_PASSWORD_HASH UPDATE_PUBKEY; do
     old=$(cfgval $k "$cur")
-    if [ -z "$old" ] || grep -q "^$k=" "$CONFIG"; then continue; fi
+    if [ -z "$old" ] || [ -n "$(cfgval $k "$(cat "$CONFIG")")" ]; then continue; fi
     [ "$CONFIG" = "$STAGE/config.chosen" ] || { cp "$CONFIG" "$STAGE/config.chosen"; CONFIG="$STAGE/config.chosen"; }
+    sed -i "/^$k=/d" "$CONFIG"
     printf '%s="%s"\n' $k "$old" >> "$CONFIG"
   done
 fi
