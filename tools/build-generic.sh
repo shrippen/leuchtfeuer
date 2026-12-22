@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Baut die eigenen Programme für das Zielgerät "generic" (beliebiges Linux): leuchtfeuerd, castrecv, btagent, sendspin-player,
-# librespot (Debian hat kein Paket) und die beiden LADSPA-Plugins der Tonkette. Musikdienste anderer Projekte (shairport-sync, gmediarender,
+# librespot (Debian hat kein Paket) und die Plugins der Tonkette. Musikdienste anderer Projekte (shairport-sync, gmediarender,
 # snapclient) kommen dort aus den Paketen des Systems (Kopfzeile "# requires:" der Dienste).
 #   tools/build-generic.sh [amd64|arm64|armv7]   -> build/generic-<arch>/   (Vorgabe: Architektur dieses Rechners)
 # C-Compiler: CC, sonst cc (amd64), aarch64-linux-gnu-gcc (arm64), arm-linux-gnueabihf-gcc (armv7).
@@ -28,6 +28,7 @@ fi
 "$cc" -shared -fPIC -O2 -Wall -Wextra -o "$out/leuchtfeuer-viz-tap.so" "$here/device/src/leuchtfeuer-viz-tap.c"
 # shellcheck disable=SC2086
 "$cc" -shared -fPIC -O2 $cflags -Wall -Wextra -o "$out/leuchtfeuer-eq.so" "$here/device/src/leuchtfeuer-eq.c" -lm
+sh "$here/device/src/build-pipe.sh" "$cc" "$out/leuchtfeuer-pipe.so"
 # Empfänger (dauert Minuten); NO_RECEIVERS=1 lässt sie weg, nur für Tests (auch targets/generic/assemble.sh)
 [ "${NO_RECEIVERS:-0}" = 1 ] || { "$here/tools/build-sendspin.sh" "$arch" "$out"; "$here/tools/build-librespot.sh" "$arch" "$out"; }
 file "$out"/* 2>/dev/null || ls -la "$out"

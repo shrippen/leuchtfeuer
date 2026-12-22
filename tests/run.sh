@@ -17,6 +17,7 @@ done
 step "go vet leuchtfeuerd (Demo)" sh -c "cd src/leuchtfeuerd && go vet -tags demo ./..."
 step "Klang-Plugin" sh -c "cc -O2 -Wall -Wextra -Werror -o /tmp/leuchtfeuer-eq-test tests/eq_test.c device/src/leuchtfeuer-eq.c -lm && /tmp/leuchtfeuer-eq-test"
 step "Visualizer-Plugin übersetzt" sh -c "cc -shared -fPIC -O2 -Wall -Wextra -Werror -o /tmp/leuchtfeuer-tap.so device/src/leuchtfeuer-viz-tap.c"
+step "Gruppen-Plugin" sh tests/pipe_test.sh
 step "Hook" sh tests/hook_test.sh
 step "apply-update.sh" sh tests/apply_update_test.sh
 step "Umzug älterer Installationen" sh tests/migrate_test.sh
@@ -25,6 +26,8 @@ step "Installationsskript (generic)" bash tests/get_test.sh
 step "Sendspin-Empfänger (Ton, Bus, Bau)" sh tests/sendspin_test.sh
 step "AirPlay-Dienst (mDNS-Verfahren)" sh tests/shairport_test.sh
 step "Paketdateien für Updates erlaubt" sh tests/update_paths_test.sh
+step "install.sh: Prüfschlüssel" bash tests/install_key_test.sh
+step "flash.sh: geschrieben wird nur mit Sicherung" bash tests/flash_test.sh
 step "Build: Quellen vom Host laden und prüfen" bash tests/build_fetch_test.sh
 step "ELF: schwache Versionsanforderung" sh tests/elf_weak_test.sh
 if command -v curl >/dev/null && command -v cc >/dev/null; then
@@ -34,7 +37,7 @@ step "Shell-Syntax" sh -c 'for f in device/leuchtfeuer/*.sh device/leuchtfeuer/s
 if command -v shellcheck >/dev/null; then
   step "shellcheck (Gerät, POSIX sh)" shellcheck -s sh -S warning -e SC3043 device/leuchtfeuer/*.sh device/leuchtfeuer/services/*.sh targets/*/target.sh targets/*/boot.sh targets/*/setup.sh docs/get.sh targets/*/services/*.sh targets/*/modules/*/services/*.sh targets/*/modules/*/bin/*
 fi
-step "Weboberfläche (Syntax)" sh -c "node --check src/leuchtfeuerd/web/app.js && node --check src/leuchtfeuerd/web/core.js && for f in src/leuchtfeuerd/web/pages/*.js; do node --check \$f || exit 1; done && node --check src/leuchtfeuerd/web/roomeq.js && node --check src/leuchtfeuerd/web/dnsfields.js && node --check src/leuchtfeuerd/web/login.js"
+step "Weboberfläche (Syntax)" sh -c "node --check src/leuchtfeuerd/web/app.js && node --check src/leuchtfeuerd/web/core.js && node --check src/leuchtfeuerd/web/player.js && for f in src/leuchtfeuerd/web/pages/*.js; do node --check \$f || exit 1; done && node --check src/leuchtfeuerd/web/roomeq.js && node --check src/leuchtfeuerd/web/dnsfields.js && node --check src/leuchtfeuerd/web/login.js"
 step "Raum einmessen (Auswertung)" node tests/roomeq_test.js
 step "DNS-Felder der Oberfläche" node tests/dnsfields_test.js
 step "Home-Assistant-Integration" sh tests/homeassistant/run.sh

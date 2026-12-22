@@ -4,14 +4,43 @@
 // Erscheint bei einer frischen Installation von selbst (settings.setupDone = false), sonst unter Sichern & Update.
 // Werte vom Browser vorbelegt; erst „Fertig“ speichert alles auf einmal.
 let wiz = null;
-const WSTEPS = [['name', 'Name', 'Name'], ['time', 'Time', 'Zeit'], ['place', 'Place', 'Ort'], ['radio', 'Stations', 'Sender'], ['ha', 'Home Assistant', 'Home Assistant']];
+const WSTEPS = [['name', 'Name', 'Name'], ['sound', 'Sound card', 'Soundkarte'], ['time', 'Time', 'Zeit'], ['place', 'Place', 'Ort'], ['radio', 'Stations', 'Sender'], ['ha', 'Home Assistant', 'Home Assistant']];
+// Die Soundkarte nur, wo das Gerät die Soundkarten-Hilfe hat (Raspberry Pi und andere Linux-Rechner).
+const wsteps = () => WSTEPS.filter(([k]) => k !== 'sound' || can('soundCards'));
+// Karten hören und eine wählen; übernommen wird sie wie alles erst mit „Fertig“.
+function soundStep() {
+  if (!wiz.outs) return `<p>${T('Loading …', 'Lädt …')}</p>`;
+  const cards = wiz.outs.filter(o => o.kind === 'card' && o.available);
+  if (!cards.length) return noCardHint();
+  const chosen = wiz.card || (wiz.outs.find(o => o.current) || {}).id;
+  return `<p>${T('Which sound card is the speaker connected to? Play the test tone and choose the one you hear. Without a choice the output stays as it is.', 'An welcher Soundkarte hängt der Lautsprecher? Testton abspielen und die wählen, die man hört. Ohne Wahl bleibt die Ausgabe, wie sie ist.')}</p>
+    <div class="list">${cards.map(o => `<div class="item"><div><div class="t">${cardTitle(o)}</div><div class="s">${cardSub(o)}</div></div>
+      <div class="row"><button class="btn btn-outline btn-sm" data-cardtest="${esc(o.id)}">${ico('play')}${T('Test tone', 'Testton')}</button><button class="btn btn-outline btn-sm" data-wzcard="${esc(o.id)}" aria-pressed="${o.id === chosen}">${o.id === chosen ? T('Chosen', 'Gewählt') : T('Choose', 'Wählen')}</button></div></div>`).join('')}</div>`;
+}
+async function loadWizCards() {
+  try {
+    const d = await api('/api/outputs');
+    if (!wiz) return;
+    wiz.outs = d.outputs;
+    if (!d.outputs.some(o => o.id === wiz.card && o.available)) wiz.card = null; // gewählte Karte inzwischen abgezogen
+    render();
+  }
+  catch (e) { toast(friendly(e.message), 'error'); }
+}
+function bindSound() {
+  if (!wiz.outs) loadWizCards();
+  $$('[data-cardtest]').forEach(x => x.onclick = () => testCard(x.dataset.cardtest));
+  $$('[data-wzcard]').forEach(x => x.onclick = () => { wiz.card = x.dataset.wzcard; render(); });
+}
+
 function viewSetup() {
   if (!wiz) {
     const tz = browserTZ() || CFG.settings.timezone;
     wiz = { step: 0, name: CFG.device.name, tz, hol: CFG.settings.holidays || (myCountry() === 'DE' ? 'DE' : ''), place: null, places: [], radio: [], found: null, ha: null };
   }
-  const k = WSTEPS[wiz.step][0], B = CFG.settings.briefing || {};
+  const steps = wsteps(), k = steps[wiz.step][0], B = CFG.settings.briefing || {};
   const body = {
+    sound: soundStep,
     name: () => `<p>${T('This is how the speaker shows up in Spotify, AirPlay, Cast, UPnP and Bluetooth.', 'So erscheint der Lautsprecher in Spotify, AirPlay, Cast, UPnP und Bluetooth.')}</p>
       ${fld('wz-name', 'Name', 'Name', wiz.name, 'placeholder="' + tt('e.g. Kitchen', 'z. B. Küche') + '"')}`,
     time: () => `<p>${T('Alarms and the briefing use this time zone. Taken from this browser.', 'Wecker und Briefing nutzen diese Zeitzone. Vom Browser übernommen.')}</p>
@@ -31,16 +60,18 @@ function viewSetup() {
     ha: () => `<p>${T('Do you use Home Assistant? Then the speaker can become a media player, voice satellite and announcement speaker there.', 'Nutzt du Home Assistant? Dann wird der Lautsprecher dort Mediaplayer, Sprach-Satellit und Durchsage-Lautsprecher.')}</p>
       ${seg('wz-ha', [['yes', 'Yes, connect it next', 'Ja, gleich verbinden'], ['no', 'No', 'Nein']], wiz.ha || '')}`,
   };
-  const last = wiz.step === WSTEPS.length - 1;
+  const last = wiz.step === steps.length - 1;
   return `<div class="card" data-tier="yellow" data-nodirty style="max-width:44rem;margin:0 auto">
     <h3>${T('Set up the speaker', 'Lautsprecher einrichten')}</h3>
-    <ol class="steps is-row">${WSTEPS.map(([, en, de], i) => `<li ${i < wiz.step ? 'class="is-done"' : ''} ${i === wiz.step ? 'aria-current="step"' : ''}>${T(en, de)}</li>`).join('')}</ol>
+    <ol class="steps is-row">${steps.map(([, en, de], i) => `<li ${i < wiz.step ? 'class="is-done"' : ''} ${i === wiz.step ? 'aria-current="step"' : ''}>${T(en, de)}</li>`).join('')}</ol>
     ${body[k]()}
     <div class="row between"><button class="btn btn-quiet btn-sm" id="wz-skip">${T('Skip the assistant', 'Assistent überspringen')}</button>
       <div class="row">${wiz.step ? `<button class="btn btn-outline btn-sm" id="wz-back">${T('Back', 'Zurück')}</button>` : ''}<button class="btn btn-accent btn-sm" id="wz-next">${last ? T('Done', 'Fertig') : T('Next', 'Weiter')}</button></div></div></div>`;
 }
 function bindSetup() {
   bindSeg($('#view'));
+  const steps = wsteps();
+  if (steps[wiz.step][0] === 'sound') bindSound();
   const keep = () => {
     const v = id => { const e = $('#' + id); return e ? e.value : undefined; };
     if (v('wz-name') !== undefined) wiz.name = v('wz-name').trim() || wiz.name;
@@ -50,10 +81,10 @@ function bindSetup() {
   };
   const done = async () => { await api('/api/settings/setup', 'PUT', { done: true }); await loadCfg(); };
   $('#wz-skip').onclick = () => act(async () => { await done(); wiz = null; location.hash = '#/'; });
-  const b = $('#wz-back'); if (b) b.onclick = () => { keep(); wiz.step--; render(); };
+  const b = $('#wz-back'); if (b) b.onclick = () => { keep(); wiz.step--; wiz.outs = null; render(); };
   $('#wz-next').onclick = () => {
     keep();
-    if (wiz.step < WSTEPS.length - 1) { wiz.step++; render(); if (WSTEPS[wiz.step][0] === 'radio' && !wiz.found) radioSearch(); return; }
+    if (wiz.step < steps.length - 1) { wiz.step++; wiz.outs = null; render(); if (steps[wiz.step][0] === 'radio' && !wiz.found) radioSearch(); return; }
     act(async () => {
       if (wiz.name && wiz.name !== CFG.device.name) { await api('/api/settings/device', 'PUT', { ...CFG.device, name: wiz.name }); needsRestart(['DEVICE_NAME']); }
       if (wiz.tz && wiz.tz !== CFG.settings.timezone) await api('/api/settings/timezone', 'PUT', { timezone: wiz.tz });
@@ -61,6 +92,7 @@ function bindSetup() {
       if (wiz.place) await api('/api/settings/briefing', 'PUT', { ...CFG.settings.briefing, place: wiz.place.name, lat: wiz.place.lat, lon: wiz.place.lon });
       const have = CFG.settings.radio || [], add = wiz.radio.filter(r => !have.some(h => h.url === r.url));
       if (add.length) await api('/api/settings/radio', 'PUT', [...add, ...have]);
+      if (wiz.card) await api('/api/outputs', 'PUT', { id: wiz.card });
       await done();
       const toHA = wiz.ha === 'yes'; wiz = null; location.hash = toHA ? '#/ha' : '#/';
     }, tt('Set up', 'Eingerichtet'));

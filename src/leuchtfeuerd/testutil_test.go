@@ -116,8 +116,8 @@ func newTestApp(t *testing.T, start string) *testApp {
 	a := &app{cfg: cfg, st: st}
 	a.bus = newLocalBus(a)
 	a.out = newOutputMgr(a)
+	a.grp = newGroupHub(a)
 	a.spin = newSendspinHub(a)
-	a.spin.addrs = func() string { return "192.0.2.1" }
 	a.out.confFile = func() string { return filepath.Join(t.TempDir(), "output.conf") }
 	a.out.restart = func() {}
 	a.clock = func() time.Time { return ta.now }

@@ -2,6 +2,7 @@ package main
 
 import (
 	"log"
+	"reflect"
 	"sort"
 	"strings"
 	"sync"
@@ -11,7 +12,7 @@ import (
 
 // Wiedergabe am Handy über AVRCP (BlueZ org.bluez.MediaPlayer1): Titel, Interpret, Album und Zustand gehen als
 // POST /source {name: "bluetooth", state, title, artist, album} über den lokalen Bus an leuchtfeuerd (Anzeige "Läuft gerade",
-// Home Assistant, Quellen-Regel). Befehle kommen als Ereignis "bt-control" ("pause" | "play" | "stop" | "next" | "previous").
+// Home Assistant, Quellen-Regel), dazu controls: die Player-Tasten, die gerade wirken (nur mit AVRCP-Player). Befehle kommen als Ereignis "bt-control" ("pause" | "play" | "stop" | "next" | "previous").
 
 type mediaState struct {
 	mu     sync.Mutex
@@ -159,6 +160,7 @@ func selectMedia(objs mediaObjects, previous dbus.ObjectPath) (dbus.ObjectPath, 
 	case "paused":
 		state["state"] = "paused"
 	}
+	state["controls"] = playerControls(mp, state["state"].(string))
 	if tr, ok := mp["Track"].Value().(map[string]dbus.Variant); ok {
 		for k, key := range map[string]string{"Title": "title", "Artist": "artist", "Album": "album"} {
 			if v, _ := tr[k].Value().(string); v != "" {
@@ -167,6 +169,19 @@ func selectMedia(objs mediaObjects, previous dbus.ObjectPath) (dbus.ObjectPath, 
 		}
 	}
 	return player, state
+}
+
+// playerControls: Tasten für den Zustand. Spielt das Handy laut AVRCP, aber nicht hierher (Status playing, hier
+// "paused"), gibt es keine: die Befehle träfen die Wiedergabe an einem anderen Gerät.
+func playerControls(mp map[string]dbus.Variant, state string) []string {
+	status, _ := mp["Status"].Value().(string)
+	switch {
+	case state == "playing":
+		return []string{"pause", "next", "previous"}
+	case state == "paused" && status == "paused":
+		return []string{"play", "next", "previous"}
+	}
+	return []string{}
 }
 
 // poll liest den Player des verbundenen Handys und meldet Änderungen.
@@ -193,17 +208,7 @@ func (m *mediaState) poll() {
 	}
 }
 
-func sameState(a, b map[string]any) bool {
-	if len(a) != len(b) {
-		return false
-	}
-	for k, v := range a {
-		if b[k] != v {
-			return false
-		}
-	}
-	return true
-}
+func sameState(a, b map[string]any) bool { return reflect.DeepEqual(a, b) }
 
 // control schickt einen AVRCP-Befehl an das Handy.
 func (m *mediaState) control(action string) {

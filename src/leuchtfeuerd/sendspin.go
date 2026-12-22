@@ -2,12 +2,9 @@ package main
 
 import (
 	"fmt"
-	"log"
 	"net/http"
 	"sync"
 	"time"
-
-	"github.com/grandcat/zeroconf"
 )
 
 // Sendspin (Music Assistant): Der Empfänger src/sendspin meldet sich über den lokalen Bus (POST /sendspin), sobald sich
@@ -40,14 +37,13 @@ type sendspinHub struct {
 	mu       sync.Mutex
 	last     sendspinReport
 	seen     time.Time
-	announce func(port int) (stop func()) // liefert nil, wenn es nicht geht; selbst nil bis Run: vorher kennt der Dienst seine Kennung nicht
-	stop     func()                       // laufende mDNS-Anmeldung
-	addrs    func() string                // IPv4-Adressen, unter denen die Anmeldung gilt; "" = kein Netz
-	at       string                       // Port und Adressen der laufenden Anmeldung
+	announce func(port int) (stop func()) // mDNS (peers.go); nil bis Run: vorher kennt der Dienst seine Kennung nicht
+	stop     func()                       // laufende Anmeldung
+	port     int                          // ihr Port, 0 = keine
 }
 
 func newSendspinHub(a *app) *sendspinHub {
-	return &sendspinHub{a: a, addrs: mdnsAddrs}
+	return &sendspinHub{a: a}
 }
 
 // busReport: POST /sendspin am lokalen Bus.
@@ -99,7 +95,7 @@ func (h *sendspinHub) tick() {
 // Run beginnt mit den mDNS-Anmeldungen; die nächste Meldung des Empfängers löst die erste aus.
 func (h *sendspinHub) Run(p *peerHub) {
 	h.mu.Lock()
-	h.announce = p.SendspinZeroconf
+	h.announce = p.AnnounceSendspin
 	h.mu.Unlock()
 	for range time.Tick(10 * time.Second) {
 		h.tick()
@@ -109,26 +105,17 @@ func (h *sendspinHub) Run(p *peerHub) {
 // expired und apply: nur unter mu aufrufen.
 func (h *sendspinHub) expired() bool { return h.a.clock().Sub(h.seen) > sendspinGone }
 
-// apply gleicht die mDNS-Anmeldung an Port (0 = keine) und Adressen an; jede Meldung des Empfängers prüft es.
+// apply gleicht die mDNS-Anmeldung an den Port an (0 = keine).
 func (h *sendspinHub) apply(port int) {
-	at := ""
-	if addrs := h.addrs(); port > 0 && addrs != "" {
-		at = fmt.Sprint(port, " ", addrs)
-	}
-	if at == h.at || h.announce == nil {
+	if port == h.port || h.announce == nil {
 		return
 	}
 	if h.stop != nil {
 		h.stop()
 		h.stop = nil
 	}
-	h.at = ""
-	if at == "" {
-		return
-	}
-	// gescheitert (Netz noch nicht da): Die nächste Meldung des Empfängers versucht es wieder
-	if h.stop = h.announce(port); h.stop != nil {
-		h.at = at
+	if h.port = port; port > 0 {
+		h.stop = h.announce(port)
 	}
 }
 
@@ -142,18 +129,6 @@ func (h *sendspinHub) Pair(action string) error {
 	}
 	h.a.bus.Publish("sendspin-pairing", map[string]string{"action": action})
 	return nil
-}
-
-// SendspinZeroconf lädt Sendspin-Server ein, sich mit dem Empfänger zu verbinden; nil, wenn es nicht geht.
-func (h *peerHub) SendspinZeroconf(port int) func() {
-	name := h.a.cfg.Get("DEVICE_NAME", hw.DefaultName)
-	txt := []string{"path=/sendspin", "name=" + name}
-	srv, err := zeroconf.Register("Leuchtfeuer-"+h.id, "_sendspin._tcp", "local.", port, txt, mdnsIfaces())
-	if err != nil {
-		log.Printf("mDNS (_sendspin._tcp): %v", err)
-		return nil
-	}
-	return srv.Shutdown
 }
 
 func (w *webServer) sendspinRoutes(mux *http.ServeMux) {

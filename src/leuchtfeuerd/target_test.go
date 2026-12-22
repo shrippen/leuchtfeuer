@@ -20,7 +20,7 @@ func TestTargetsAndCapabilities(t *testing.T) {
 	if c := strings.Join(inv.capabilities(), ","); c != "buttons,ring,vendorSounds,vendorVolume" {
 		t.Fatalf("Invoke kann: %s", c)
 	}
-	if c := gen.capabilities(); len(c) != 0 {
+	if c := strings.Join(gen.capabilities(), ","); c != "soundCards" {
 		t.Fatalf("generic kann: %v", c)
 	}
 	old := hw
