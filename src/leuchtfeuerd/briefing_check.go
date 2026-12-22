@@ -52,7 +52,7 @@ func (v *BriefingSettings) checkOutput() error {
 		return errText("Sprachausgabe: Adresse braucht {text}", "text-to-speech: the address needs {text}")
 	}
 	if v.Then != "" && !strings.HasPrefix(v.Then, "radio:") {
-		return errText("danach: leer oder radio:<Nummer>", "then: empty or radio:<number>")
+		return errText("danach: leer oder radio:<Sender-Kennung>", "then: empty or radio:<station id>")
 	}
 	return nil
 }

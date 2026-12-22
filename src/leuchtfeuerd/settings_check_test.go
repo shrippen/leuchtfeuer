@@ -175,7 +175,7 @@ func TestPutSourcesEqBriefing(t *testing.T) {
 		{name: "briefing Sprachausgabe", section: "briefing", body: `{"tts":"x"}`, err: "Sprachausgabe: ha, url oder leer"},
 		{name: "briefing Sprachausgabe Adresse", section: "briefing", body: `{"tts":"url","ttsUrl":"http://x"}`, err: "Sprachausgabe: Adresse braucht {text}"},
 		{name: "briefing Sprachausgabe ok", section: "briefing", body: `{"tts":"url","ttsUrl":"http://x?t={text}","then":"radio:1"}`},
-		{name: "briefing danach", section: "briefing", body: `{"then":"x"}`, err: "danach: leer oder radio:<Nummer>"},
+		{name: "briefing danach", section: "briefing", body: `{"then":"x"}`, err: "danach: leer oder radio:<Sender-Kennung>"},
 		{name: "briefing Sprachausgabe vor danach", section: "briefing", body: `{"tts":"x","then":"x"}`, err: "Sprachausgabe: ha, url oder leer"},
 	})
 }
