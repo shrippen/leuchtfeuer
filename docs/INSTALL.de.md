@@ -19,8 +19,9 @@ Für den **Harman Kardon Invoke** gibt es eine eigene Anleitung, weil er vorher 
 ## 1. Paket holen
 
 Auf dem Gerät das neueste `leuchtfeuer-<Version>-generic-<arch>.tar.gz` und die zugehörige `.sha256` von den
-[Releases](https://github.com/shrippen/leuchtfeuer/releases) laden. Welche Architektur, sagt `uname -m`: `aarch64` = `arm64`,
-`armv7l` = `armv7`, `x86_64` = `amd64`. Den Download prüfen:
+[Releases](https://github.com/shrippen/leuchtfeuer/releases) laden. Welche Architektur, sagt unter Debian und Raspberry Pi OS
+`dpkg --print-architecture`: `arm64`, `amd64` oder `armhf` = `armv7`. (`uname -m` täuscht: Auch das 32-Bit-System läuft mit
+einem 64-Bit-Kernel.) Den Download prüfen:
 
 ```sh
 sha256sum -c leuchtfeuer-*-generic-arm64.tar.gz.sha256
@@ -57,7 +58,7 @@ Debian und Raspberry Pi OS:
 
 ```sh
 sudo apt install alsa-utils gstreamer1.0-tools gstreamer1.0-plugins-good gstreamer1.0-plugins-bad gstreamer1.0-alsa
-sudo apt install shairport-sync gmediarender snapclient
+sudo apt install shairport-sync avahi-daemon gmediarender snapclient
 ```
 
 Die erste Zeile braucht Leuchtfeuer für den eigenen Ton (Webradio, Wecker, Durchsagen), die zweite holt die Empfänger.
@@ -79,7 +80,9 @@ sudo systemctl disable --now shairport-sync gmediarender snapclient
 
 #### Spotify Connect
 
-Debian und Raspberry Pi OS haben kein Paket `librespot`. Bis Leuchtfeuer es mitliefert, baust du es selbst:
+Debian und Raspberry Pi OS haben kein Paket `librespot`. Bis Leuchtfeuer es mitliefert, baust du es selbst. Das braucht
+Rust ≥ 1.85, also Debian 13 (trixie) oder neuer; auf älteren Systemen Rust mit [rustup](https://rustup.rs) statt über das
+Paket `cargo` installieren:
 
 ```sh
 sudo apt install git cargo build-essential

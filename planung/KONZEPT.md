@@ -7,7 +7,7 @@ Stand 22.12.2026, Grundlage: `main` nach 1.0.4 (77e4cdb), Code und Doku gelesen,
 Leuchtfeuer kann schon viel. Es fehlt weniger an Funktionen als an drei anderen Dingen:
 
 1. **Zwei Empfänger stehen auf wackligem Grund.** Sendspin und Spotify hängen an Projekten, denen der Boden wegbricht.
-2. **Der Einstieg auf dem Raspberry Pi ist zu schwer.** Die Anleitung lässt selbst bauen, obwohl es fertige Pakete gibt, und ihr `apt`-Befehl scheitert auf Debian.
+2. **Der Einstieg auf dem Raspberry Pi ist zu schwer.** Pakete, Empfänger und Einstellungen sind Handarbeit auf der Kommandozeile.
 3. **Mehrere Lautsprecher sind nur eine Liste.** Man kann sie verwalten, aber nicht zusammen spielen lassen.
 
 Reihenfolge: 1.1, 1.2 und 1.3. Die Sprachsteuerung folgt danach.
@@ -46,7 +46,7 @@ Reihenfolge: 1.1, 1.2 und 1.3. Die Sprachsteuerung folgt danach.
 
 ### 1.3 Updates, die ankommen
 
-- **Problem A:** Der Prüfschlüssel (`UPDATE_PUBKEY`) ist in beiden Vorlagen der Konfiguration leer, und kein Skript trägt ihn ein. Ohne ihn lehnt die Weboberfläche jedes Update ab.
+- **Problem A:** Der Prüfschlüssel (`UPDATE_PUBKEY`) ist in beiden Vorlagen der Konfiguration leer. `install.sh` trägt ihn nur ein, wenn die Zeile ganz fehlt, bei Neuinstallationen also nie. Ohne ihn lehnt die Weboberfläche jedes Update ab.
 - **Problem B:** Das Gerät sagt nie von selbst, dass es eine neue Version gibt (offener Punkt in `ROADMAP.md`).
 - **Vorschlag:** Neue Installationen bekommen den Schlüssel aus `docs/release-key.pub`. Bestehende bieten ihn einmal zur Bestätigung an, statt ihn still zu setzen. Dazu der Update-Hinweis, wie in der Roadmap beschrieben.
 - **Aufwand:** klein.
@@ -57,16 +57,16 @@ Nach dem Code läuft der aktuelle Abschnitt weiter, etwa eine ganze Podcast-Folg
 
 ## Stufe 2 (1.2): Leichter Einstieg
 
-### 2.1 Anleitung berichtigen (sofort, unabhängig vom Rest)
+### 2.1 Anleitung berichtigen (mit diesem Konzept erledigt, bis auf die Projektübersicht)
 
-- `docs/INSTALL.md` sagt, es gebe keine fertigen Pakete. Seit 1.0.2 gibt es sie für `amd64`, `arm64` und `armv7`.
-- `sudo apt install … librespot …` scheitert auf Debian und Raspberry Pi OS: Ein Paket `librespot` gibt es dort nicht [5]. `apt` bricht dann ganz ab, es wird also **keiner** der Empfänger installiert.
+- `docs/INSTALL.md` sagte, es gebe keine fertigen Pakete. Seit 1.0.2 gibt es sie für `amd64`, `arm64` und `armv7`.
+- `sudo apt install … librespot …` scheiterte auf Debian und Raspberry Pi OS: Ein Paket `librespot` gibt es dort nicht [5]. `apt` bricht dann ganz ab, es wird also **keiner** der Empfänger installiert.
 - Die Projektübersicht führt Leuchtfeuer noch als „In Entwicklung“.
 
 ### 2.2 Ein Befehl statt Bauanleitung
 
 - Ein Installationsskript erkennt die Architektur, lädt das passende Paket, prüft die Signatur und fragt nur Name und Soundkarte ab.
-- Empfänger kommen aus den Paketen des Systems. Mitgeliefert wird auf dem Pi nur librespot, weil Debian es nicht hat. Shairport Sync 4.3.7 aus Debian reicht für AirPlay 1.
+- Empfänger kommen aus den Paketen des Systems. Mitgeliefert wird auf dem Pi nur librespot, weil Debian es nicht hat. Shairport Sync 4.3.7 aus Debian reicht für AirPlay 1; der Dienst wählt dort Avahi statt des eingebauten mDNS.
 - Für librespot übernimmt Leuchtfeuer damit die Sicherheitsupdates, wie heute schon auf dem Invoke.
 - **Aufwand:** mittel.
 

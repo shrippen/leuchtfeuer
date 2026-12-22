@@ -80,7 +80,7 @@ controls, the sound plugin and the visualizer tap, which ends at the device's ou
 ```sh
 # on the device, with the package for it from https://github.com/shrippen/leuchtfeuer/releases:
 mkdir lf && tar -xzf leuchtfeuer-*-generic-arm64.tar.gz -C lf && sudo sh lf/setup.sh --name Kitchen
-sudo apt install alsa-utils shairport-sync gmediarender     # the receivers you want; Spotify: see the guide
+# then the programs for playback and the receivers you want: step 3 of the guide
 ```
 
 Then open `http://<device>:8080/`.
