@@ -54,8 +54,8 @@ while [ $# -gt 0 ]; do
   esac
 done
 run(){ if [ $DRY = 1 ]; then echo "[dry-run] $*"; else "$@"; fi; }
-# value of KEY="value" from a settings text (never executes anything)
-cfgval(){ printf '%s\n' "$2" | sed -n "s/^$1=\"\(.*\)\"\$/\1/p" | head -1; }
+# value of KEY="value" or KEY='value' from a settings text (never executes anything)
+cfgval(){ printf '%s\n' "$2" | sed -n "s/^$1=\([\"']\)\(.*\)\1\$/\2/p" | head -1; }
 
 STAGE=$(mktemp -d); trap 'rm -rf "$STAGE"' EXIT
 
@@ -227,7 +227,7 @@ if [ "$MODE" = update ] && [ -n "$CONFIG" ]; then
   for k in WEB_PASSWORD_HASH UPDATE_PUBKEY; do
     old=$(cfgval $k "$cur")
     # only a missing or really empty line is replaced, whatever the quotes
-    if [ -z "$old" ] || grep -Eq "^[[:space:]]*(export[[:space:]]+)?$k=" <(grep -Ev "^$k=(\"\"|'')?([[:space:]]+#.*)?[[:space:]]*\$" "$CONFIG"); then continue; fi
+    if [ -z "$old" ] || grep -Eq "^[[:space:]]*(export[[:space:]]+)?$k=" <(grep -Ev "^[[:space:]]*(export[[:space:]]+)?$k=(\"\"|'')?([[:space:]]+#.*)?[[:space:]]*\$" "$CONFIG"); then continue; fi
     [ "$CONFIG" = "$STAGE/config.chosen" ] || { cp "$CONFIG" "$STAGE/config.chosen"; CONFIG="$STAGE/config.chosen"; }
     sed -i "/^$k=/d" "$CONFIG"
     [ -z "$(tail -c 1 "$CONFIG")" ] || echo >> "$CONFIG"   # the file may end without a line break

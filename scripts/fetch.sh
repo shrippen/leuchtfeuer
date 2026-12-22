@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Holt die Original-Assets (nicht im Git). Idempotent.
 set -e
+mkdir -p "$(dirname "$0")/../firmware"   # nicht im Git
 cd "$(dirname "$0")/../firmware"
 # dl <Release> <Datei>: erst vollständig geladen bekommt sie ihren Namen
 dl(){

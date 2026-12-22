@@ -10,6 +10,8 @@
 # scripts/nand-backup.sh, scripts/verify-backup.py, tools/usb-flash.sh, tools/uboot-send.sh, scripts/verify-after-flash.sh.
 # Messages are English or German depending on $LANG (override with LEUCHTFEUER_LANG=en|de).
 set -euo pipefail
+exec 3>&1   # for output inside until_ok, which discards it
+CALLER=$PWD
 cd "$(dirname "$0")"
 # shellcheck source=scripts/lib.sh
 . scripts/lib.sh
@@ -17,16 +19,18 @@ umask 077   # the backup holds the keys of the speaker
 
 BOOT_WAIT=${LEUCHTFEUER_BOOT_WAIT:-900}     # seconds for the flashing mode, which may take several attempts
 ASK_WAIT=${LEUCHTFEUER_ASK_WAIT:-180}        # seconds for the boot loader to answer after the first sign of life
+SEND_WAIT=${LEUCHTFEUER_SEND_WAIT:-10}       # seconds to hand a command to the console; it blocks when nobody reads
 FLASH_WAIT=${LEUCHTFEUER_FLASH_WAIT:-2400}  # seconds for writing
 export ANDROID_SERIAL=invokebackup          # only the speaker in the backup ramdisk, never a phone that is plugged in too
 TOOL_GONE=60                                # seconds to wait on when the USB tool has ended
 USB_WORK=${TMPDIR:-/tmp}/invoke-flash.current   # folder of the running tools/usb-flash.sh
 SESSION=""                                  # process group of the running USB tool
 BACKUP=""
+SKIP_COPY=0                                 # 1 = the backup is an earlier one, a second copy may exist
 
 while [ $# -gt 0 ]; do
   case $1 in
-    --backup) BACKUP=${2:?}; shift 2 ;;
+    --backup) case ${2:?} in /*) BACKUP=$2 ;; *) BACKUP=$CALLER/$2 ;; esac; shift 2 ;;
     -h|--help) sed -n '2,13p' "$0"; exit 0 ;;
     *) echo "unknown option: $1 (see --help)" >&2; exit 2 ;;
   esac
@@ -104,11 +108,11 @@ make_backup(){
   BACKUP=backup/$(comm -13 <(printf '%s\n' "$before" | sort) <(printf '%s\n' "$after" | sort) | tail -n 1)
 }
 
-# same_speaker: factory_setting (certificates, MAC) exists once per speaker. Only checksums, never contents.
-same_speaker(){
+# unchanged <partition>: the speaker holds what the backup holds. Only checksums, never contents.
+unchanged(){
   local n want got
-  n=$(sed -n 's/^mtd\([0-9]*\): .*"factory_setting"$/\1/p' "$BACKUP/proc_mtd.txt")
-  want=$(sha256sum "$(printf '%s/%02d_factory_setting.bin' "$BACKUP" "$n")" | cut -d' ' -f1)
+  n=$(sed -n "s/^mtd\([0-9]*\): .*\"$1\"\$/\1/p" "$BACKUP/proc_mtd.txt")
+  want=$(sha256sum "$(printf '%s/%02d_%s.bin' "$BACKUP" "$n" "$1")" | cut -d' ' -f1)
   got=$(adb shell "nandread -d /dev/mtd/mtd$n -f /tmp/id.bin -s 0 >/dev/null 2>&1; /bin/busybox sha256sum /tmp/id.bin; rm /tmp/id.bin" < /dev/null |
     tr -d '\r' | grep -oE '^[0-9a-f]{64}' || true)
   [ -n "$want" ] && [ "$want" = "$got" ]
@@ -121,8 +125,15 @@ backup_step(){
   if [ -n "$BACKUP" ]; then
     check_backup || die "$BACKUP is not a complete backup; nothing is flashed" "$BACKUP ist keine vollständige Sicherung; es wird nichts geflasht"
     boot_ramdisk
-    same_speaker || die "$BACKUP belongs to another speaker; nothing is flashed" "$BACKUP gehört zu einem anderen Lautsprecher; es wird nichts geflasht"
-    ok "the backup belongs to this speaker" "die Sicherung gehört zu diesem Lautsprecher"
+    unchanged factory_setting || die "$BACKUP belongs to another speaker; nothing is flashed" "$BACKUP gehört zu einem anderen Lautsprecher; es wird nichts geflasht"
+    # these stay as they are when flashing, and step 5 expects them as in the backup
+    local p
+    for p in postbootloaderB tz_en-B fw_stat tail; do
+      unchanged $p || die "$BACKUP is out of date ($p has changed); start again without --backup" \
+        "$BACKUP ist überholt ($p hat sich geändert); ohne --backup neu starten"
+    done
+    ok "the backup belongs to this speaker and is current" "die Sicherung gehört zu diesem Lautsprecher und ist aktuell"
+    SKIP_COPY=1
   else
     note "Reads the whole flash twice. Nothing is written to the speaker." "Liest den ganzen Flash zweimal. Am Lautsprecher wird nichts geschrieben."
     boot_ramdisk
@@ -140,11 +151,11 @@ second_copy(){
 the keys of the speaker and your Wi-Fi password; do not share it." \
 "Geht diese Sicherung verloren, lässt sich ein beschädigter Lautsprecher nicht mehr reparieren: Seine Zertifikate gibt es
 sonst nirgends. Die Kopie enthält die Schlüssel des Lautsprechers und dein WLAN-Passwort; nicht weitergeben."
+  [ $SKIP_COPY = 0 ] || note "If you have a second copy already, enter: skip" "Gibt es schon eine zweite Kopie, eingeben: skip"
   local dir="" dst
   while :; do
-    ask dir "Folder on another disk or USB stick (or: skip, if you have a copy already)" \
-            "Ordner auf einer anderen Platte oder einem USB-Stick (oder: skip, wenn es schon eine Kopie gibt)"
-    [ "$dir" != skip ] || return 0
+    ask dir "Folder on another disk or USB stick" "Ordner auf einer anderen Platte oder einem USB-Stick"
+    if [ $SKIP_COPY = 1 ] && [ "$dir" = skip ]; then return 0; fi
     [ -d "$dir" ] || { warn "no such folder" "diesen Ordner gibt es nicht"; continue; }
     dst=$dir/invoke-$(basename "$BACKUP")
     if [ "$(stat -c %d "$dir")" = "$(stat -c %d "$BACKUP")" ]; then
@@ -160,13 +171,24 @@ sonst nirgends. Die Kopie enthält die Schlüssel des Lautsprechers und dein WLA
 
 # ---- step 4
 console(){ cat "$(cat "$USB_WORK/.log")"; }
+# written: done? Shows each new line of the console, so that an error is seen at once.
+SHOWN=0
+written(){
+  local n; n=$(console | wc -l)
+  if [ "$n" -gt $SHOWN ]; then console | tail -n +$((SHOWN + 1)) | head -n $((n - SHOWN)) | tr -d '\r' >&3; SHOWN=$n; fi
+  says "u2nand succeed"
+}
 console_open(){ [ -s "$(cat "$USB_WORK/.log")" ]; }
 says(){ grep -qF "$1" <<< "$(console | tr -s ' \r\n' ' ')"; }
+
+# send <seconds> <command>: fails when the console is gone (the USB tool has ended, or the speaker was unplugged)
+send(){ timeout "$1" tools/uboot-send.sh "$2"; }
 
 # asks again until the boot loader is up and answers
 keeps_blocks(){
   says "without erase all" && return
-  tools/uboot-send.sh "help l2nand"; sleep 4
+  send "$SEND_WAIT" "help l2nand" || return 1
+  sleep 4
   says "without erase all"
 }
 
@@ -190,10 +212,14 @@ flash_step(){
 
   # from here on this script never ends the USB tool by itself, and Ctrl+C does nothing
   trap '' INT; trap - EXIT
-  tools/uboot-send.sh "l2nand -m 83"
+  if ! send "$SEND_WAIT" "l2nand -m 83"; then
+    end_session
+    die "the connection is gone; nothing was written. Unplug the speaker and start again with --backup $BACKUP" \
+        "die Verbindung ist weg; es wurde nichts geschrieben. Lautsprecher abziehen und neu starten mit --backup $BACKUP"
+  fi
   info "Writing; this takes some minutes. Console: $(cat "$USB_WORK/.log")" \
        "Schreibe; das dauert einige Minuten. Konsole: $(cat "$USB_WORK/.log")"
-  until_ok "$FLASH_WAIT" says "u2nand succeed" || leave_on "The boot loader did not report success." "Der Bootloader hat keinen Erfolg gemeldet."
+  until_ok "$FLASH_WAIT" written || leave_on "The boot loader did not report success." "Der Bootloader hat keinen Erfolg gemeldet."
   ok "written" "geschrieben"
 }
 
@@ -208,7 +234,7 @@ die Sicherung in $BACKUP. Mit beidem um Hilfe bitten (die Sicherung nie weiterge
 # ---- step 5
 compare_step(){
   say "Step 5: compare with the backup" "Schritt 5: mit der Sicherung vergleichen"
-  tools/uboot-send.sh ramdisk || leave_on "The speaker did not start the check." "Der Lautsprecher hat die Prüfung nicht gestartet."
+  send 300 ramdisk || leave_on "The speaker did not start the check." "Der Lautsprecher hat die Prüfung nicht gestartet."
   until_ok 300 in_ramdisk || leave_on "The speaker did not start the check." "Der Lautsprecher hat die Prüfung nicht gestartet."
   scripts/verify-after-flash.sh "$BACKUP" || leave_on "The flash differs from what it should hold." "Im Flash steht nicht, was dort stehen soll."
   end_session; trap - INT
