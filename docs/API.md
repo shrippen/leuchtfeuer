@@ -160,7 +160,7 @@ waits 450 ms for more presses.
 | Bluetooth | pause or play, next, previous (only with an AVRCP player on the phone) | no |
 | Web radio | pause (stops the stream), play (the last station), next and previous (the saved stations, if there are two or more) | no |
 | Cast | pause or play; skipping is up to the sender | no (the sender names arbitrary addresses) |
-| AirPlay | none (shairport-sync has no remote control here) | yes, from the sender, at most 2 MB, kept in memory |
+| AirPlay | none (shairport-sync has no remote control here) | yes, from the sender, at most 2 MB, kept in memory (the start script points shairport-sync's own cover cache to a path it cannot create, so it writes no files) |
 | Spotify | none (librespot has no local control) | yes: the speaker fetches it over https from `i.scdn.co` |
 | UPnP/DLNA, Sendspin, Tidal, Snapcast | none: use the controlling app | no |
 

@@ -41,9 +41,10 @@ func (h *sourceHub) SetControls(name string, list []string) {
 	s := h.entry(name)
 	changed := !slices.Equal(s.Controls, ok)
 	s.Controls = ok
+	state := s.State
 	h.mu.Unlock()
 	if changed {
-		h.a.emit("source", map[string]any{"name": name, "state": s.State})
+		h.a.emit("source", map[string]any{"name": name, "state": state})
 	}
 }
 
@@ -134,49 +135,4 @@ func (a *app) lastStation() Preset {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	return a.lastStream
-}
-
-// ---- MQTT ----
-
-// Beschriftung und Symbol der Player-Tasten in Home Assistant.
-var controlButtons = map[string][2]string{
-	ctlPlay:     {"Weiter", "mdi:play"},
-	ctlPause:    {"Pause", "mdi:pause"},
-	ctlNext:     {"Nächster", "mdi:skip-next"},
-	ctlPrevious: {"Zurück", "mdi:skip-previous"},
-}
-
-// discoverControls legt die Tasten an; verfügbar sind sie nur, wenn die Quelle im Vordergrund sie kann.
-func (m *mqttBridge) discoverControls(put func(comp, obj string, cfg map[string]any)) {
-	for _, c := range controlNames {
-		put("button", "source_"+c, map[string]any{
-			"name": controlButtons[c][0], "icon": controlButtons[c][1],
-			"command_topic": m.base + "/control/set", "payload_press": c,
-			"availability_mode": "all",
-			"availability": []map[string]string{
-				{"topic": m.base + "/status"}, {"topic": m.base + "/control/" + c + "/available"},
-			},
-		})
-	}
-}
-
-func (m *mqttBridge) publishControls() {
-	s, _ := m.app.src.target("")
-	for _, c := range controlNames {
-		state := "offline"
-		if slices.Contains(s.Controls, c) {
-			state = "online"
-		}
-		m.publish("control/"+c+"/available", state, true)
-	}
-}
-
-// controlCommand: Thema <base>/control/set mit play, pause, next oder previous.
-func (m *mqttBridge) controlCommand(name, payload string) {
-	if name != "control" {
-		return
-	}
-	if err := m.app.Control("", payload); err != nil {
-		logf("MQTT-Player-Taste %s: %v", payload, err)
-	}
 }

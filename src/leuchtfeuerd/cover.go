@@ -46,15 +46,22 @@ func newCover(data []byte) (coverImage, bool) {
 }
 
 // SetCover übernimmt das Bild einer Quelle; leer oder unbrauchbar entfernt es.
-func (h *sourceHub) SetCover(name string, data []byte) {
+func (h *sourceHub) SetCover(name string, data []byte) { h.putCover(name, "", data) }
+
+// putCover setzt das Bild; mit want nur, solange diese Adresse noch gefragt ist. Prüfen und Setzen unter einem
+// Schloss, sonst bekäme der nächste Titel das alte Bild.
+func (h *sourceHub) putCover(name, want string, data []byte) {
 	img, _ := newCover(data)
 	h.mu.Lock()
 	s := h.entry(name)
-	changed := s.Cover != img.key
-	s.art, s.Cover = img, img.key
+	changed := (want == "" || s.want == want) && s.Cover != img.key
+	if changed {
+		s.art, s.Cover = img, img.key
+	}
+	state := s.State
 	h.mu.Unlock()
 	if changed {
-		h.a.emit("source", map[string]any{"name": name, "state": s.State})
+		h.a.emit("source", map[string]any{"name": name, "state": state})
 	}
 }
 
@@ -97,12 +104,7 @@ func (h *sourceHub) loadCover(name, addr string) {
 		logf("Titelbild %s: %v", name, err)
 		return
 	}
-	h.mu.Lock()
-	current := h.entry(name).want == addr // inzwischen läuft vielleicht schon der nächste Titel
-	h.mu.Unlock()
-	if current {
-		h.SetCover(name, data)
-	}
+	h.putCover(name, addr, data) // inzwischen läuft vielleicht schon der nächste Titel
 }
 
 func (h *sourceHub) fetchCover(addr string) ([]byte, error) {
