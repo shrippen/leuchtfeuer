@@ -20,8 +20,28 @@ type wyEvent struct {
 	Payload []byte
 }
 
+const maxWyHeader = 64 << 10
+
+// readHeader liest die Kopfzeile, höchstens maxWyHeader Bytes: Der Port hat keine Anmeldung.
+func readHeader(r *bufio.Reader) ([]byte, error) {
+	var line []byte
+	for {
+		part, err := r.ReadSlice('\n')
+		line = append(line, part...)
+		if err == nil {
+			return line, nil
+		}
+		if err != bufio.ErrBufferFull {
+			return nil, err
+		}
+		if len(line) > maxWyHeader {
+			return nil, fmt.Errorf("Wyoming: Kopfzeile zu lang")
+		}
+	}
+}
+
 func readWyoming(r *bufio.Reader) (wyEvent, error) {
-	line, err := r.ReadBytes('\n')
+	line, err := readHeader(r)
 	if err != nil {
 		return wyEvent{}, err
 	}

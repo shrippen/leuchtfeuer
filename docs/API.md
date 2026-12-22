@@ -119,7 +119,7 @@ The metrics, all prefixed `leuchtfeuer_`:
 | `POST /api/sleep` | `{"minutes": 30}` (0 = off) | |
 | `POST /api/alarm/stop`, `/api/alarm/snooze` | `{}` | |
 | `POST /api/alarms/skip` | `{"id": "...", "skip": true}` | skip an alarm's next date once (or undo the skip) |
-| `POST /api/timers` | `{"name": "Tea", "seconds": 240}` | |
+| `POST /api/timers` | `{"name": "Tea", "seconds": 240}` | 1 s to 24 h, at most 50 timers; names are cut at 100 characters |
 | `POST /api/timers/cancel` | `{"id": "..."}` (`"*"` = all) | |
 | `POST /api/bluetooth/pairing` | `{"action": "open\|close\|toggle"}` | |
 | `POST /api/bluetooth/control` | `{"action": "play\|pause\|stop\|next\|previous"}` | the connected phone (AVRCP) |

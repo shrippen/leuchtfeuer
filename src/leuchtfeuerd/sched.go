@@ -521,7 +521,8 @@ func (s *scheduler) SunriseProgress() (float64, bool) {
 const (
 	maxSleepMins = 600
 	maxTimerSecs = 24 * 3600
-	maxTimers    = 50 // der Port des Sprachassistenten hat keine Anmeldung
+	maxTimers    = 50  // der Port des Sprachassistenten hat keine Anmeldung
+	maxTimerText = 100 // Zeichen je Name und Kennung, aus demselben Grund
 )
 
 // SetSleep startet den Schlummertimer (Minuten, höchstens maxSleepMins; 0 = aus).
@@ -585,6 +586,9 @@ func (s *scheduler) addTimer(t Timer) error {
 	}
 	if len(s.app.st.Snapshot().Timers) >= maxTimers {
 		return fmt.Errorf("höchstens %d Timer", maxTimers)
+	}
+	if n := []rune(t.Name); len(n) > maxTimerText {
+		t.Name = string(n[:maxTimerText])
 	}
 	if t.Name == "" {
 		t.Name = fmt.Sprintf("%d:%02d", t.Total/60, t.Total%60)

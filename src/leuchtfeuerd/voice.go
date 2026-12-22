@@ -318,9 +318,9 @@ func (v *voiceSat) serve(w *wyConn) {
 // timerEvent übersetzt die Timer-Ereignisse (Felder: rhasspy/wyoming, wyoming/timer.py); total_seconds ist beim
 // Start die Dauer, bei einer Änderung die Restzeit.
 func (v *voiceSat) timerEvent(ev wyEvent) {
-	logf("Sprachassistent: %s %v", ev.Type, ev.Data)
 	id := wyStr(ev.Data, "id")
-	if id == "" {
+	logf("Sprachassistent: %s %.100q", ev.Type, id)
+	if id == "" || len(id) > maxTimerText {
 		return
 	}
 	secs := wyInt(ev.Data, "total_seconds", -1)

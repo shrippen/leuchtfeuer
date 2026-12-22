@@ -3,6 +3,7 @@ package main
 import (
 	"bufio"
 	"net"
+	"strings"
 	"testing"
 	"time"
 )
@@ -157,5 +158,24 @@ func TestTimerCount(t *testing.T) {
 	}
 	if err := ta.sch.AddTimer("", 60); err == nil {
 		t.Fatal("ein Timer zu viel angenommen")
+	}
+}
+
+// Der Port hat keine Anmeldung: Überlange Namen und Kennungen landen nicht in den Einstellungen.
+func TestVoiceTimerSize(t *testing.T) {
+	ta := newTestApp(t, "2026-10-05 07:00:00")
+	send := wyHA(t, ta)
+	long := strings.Repeat("ä", 100_000)
+	send("timer-started", map[string]any{"id": "01HA", "total_seconds": 60, "name": long})
+	send("timer-started", map[string]any{"id": long, "total_seconds": 60})
+	if l := ta.timers(); len(l) != 1 || len([]rune(l[0].Name)) != maxTimerText {
+		t.Fatalf("%d Timer, Name %d Zeichen", len(l), len([]rune(l[0].Name)))
+	}
+}
+
+func TestWyomingHeaderLimit(t *testing.T) {
+	line := `{"type":"ping","data":{"text":"` + strings.Repeat("x", 1<<20) + `"}}` + "\n"
+	if _, err := readWyoming(bufio.NewReader(strings.NewReader(line))); err == nil {
+		t.Fatal("Kopfzeile von 1 MB angenommen")
 	}
 }
