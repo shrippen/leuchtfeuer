@@ -167,6 +167,23 @@ func TestSpotifyCover(t *testing.T) {
 // Bild und Tasten kommen aus eigenen Goroutinen, während Ereignisse den Zustand ändern (zeigt sich mit -race).
 // Die Pause ordnet beide nur zeitlich, ohne sie zu synchronisieren: so meldet der Detektor jeden Zugriff ohne Schloss
 // zuverlässig.
+// Ein spät geladenes Bild gehört nicht zum nächsten Titel.
+func TestLateCoverDropped(t *testing.T) {
+	ta := newTestApp(t, "2026-10-05 07:00:00")
+	ta.src.Update("spotify", "playing", nil)
+	ta.src.mu.Lock()
+	ta.src.entry("spotify").want = "https://i.scdn.co/image/neu"
+	ta.src.mu.Unlock()
+	ta.src.putCover("spotify", "https://i.scdn.co/image/alt", []byte("\xff\xd8\xffalt"))
+	if _, ok := ta.src.Cover("spotify"); ok {
+		t.Fatal("Bild des vorigen Titels gesetzt")
+	}
+	ta.src.putCover("spotify", "https://i.scdn.co/image/neu", []byte("\xff\xd8\xffneu"))
+	if _, ok := ta.src.Cover("spotify"); !ok {
+		t.Fatal("Bild des Titels fehlt")
+	}
+}
+
 func TestCoverAndControlRace(t *testing.T) {
 	for name, report := range map[string]func(*testApp){
 		"spotify": func(ta *testApp) { ta.src.SetCover("spotify", []byte(testJPEG)) },
