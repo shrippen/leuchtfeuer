@@ -1,7 +1,6 @@
 package main
 
 import (
-	"fmt"
 	"strings"
 	"time"
 )
@@ -51,7 +50,7 @@ func (m *AlarmMove) valid() bool {
 // MoveNext verschiebt den nächsten Termin um mins Minuten (auch mehrmals nacheinander); 0 nimmt es zurück.
 func (s *scheduler) MoveNext(id string, mins int) error {
 	now := s.Now()
-	bad := fmt.Errorf("kein nächster Termin / no next alarm")
+	bad := errText("kein nächster Termin", "no next alarm")
 	err := s.app.st.Update(func(st *Settings) {
 		for i := range st.Alarms {
 			if a := &st.Alarms[i]; a.ID == id {
@@ -75,16 +74,16 @@ func (s *scheduler) moveAlarm(a *Alarm, now time.Time, mins int) error {
 	}
 	day, at := s.nextRing(*a, now)
 	if at.IsZero() {
-		return fmt.Errorf("kein nächster Termin / no next alarm")
+		return errText("kein nächster Termin", "no next alarm")
 	}
 
 	to := at.Add(time.Duration(mins) * time.Minute)
 	usual, _ := clockOn(day, a.Time)
 	switch {
 	case !to.After(now):
-		return fmt.Errorf("die neue Zeit ist schon vorbei / the new time has already passed")
+		return errText("die neue Zeit ist schon vorbei", "the new time has already passed")
 	case to.Sub(usual).Abs() > maxMove:
-		return fmt.Errorf("höchstens %d Stunden verschieben / move by at most %[1]d hours", int(maxMove.Hours()))
+		return errText("höchstens %d Stunden verschieben", "move by at most %d hours", int(maxMove.Hours()))
 	case to.Equal(usual):
 		a.Move = nil
 	default:

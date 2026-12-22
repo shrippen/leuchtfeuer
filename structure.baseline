@@ -24,7 +24,6 @@ src/leuchtfeuerd/output.go	Set	ccn=18
 src/leuchtfeuerd/output_test.go	TestOutputBluetooth	ccn=22
 src/leuchtfeuerd/output_test.go	TestOutputCardsAndConf	ccn=18
 src/leuchtfeuerd/peers_test.go	TestPeers	ccn=36
-src/leuchtfeuerd/sched.go	tick	ccn=18
 src/leuchtfeuerd/secrets_test.go	TestSecretsSealOpen	ccn=17
 src/leuchtfeuerd/sounds.go	parseWAV	ccn=29
 src/leuchtfeuerd/sounds_test.go	TestReplaceVendorAndTones	ccn=35 length=101
@@ -37,7 +36,7 @@ src/leuchtfeuerd/voice_test.go	TestVoiceSatellite	ccn=25 length=117
 src/leuchtfeuerd/web/pages/alarms.js	alarmCard	ccn=17
 src/leuchtfeuerd/web/pages/briefing.js	briefItemHTML	ccn=26
 src/leuchtfeuerd/web/pages/ha.js	viewHA	ccn=18
-src/leuchtfeuerd/web/pages/overview.js	fillOverview	ccn=40
+src/leuchtfeuerd/web/pages/overview.js	fillOverview	ccn=34
 src/leuchtfeuerd/web/pages/settings.js	outputBody	ccn=22
 src/leuchtfeuerd/web/pages/system.js	viewSystem	ccn=27
 src/relsign/main.go	run	ccn=21

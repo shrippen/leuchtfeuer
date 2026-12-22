@@ -18,7 +18,7 @@ func TestSetupWithoutBriefing(t *testing.T) {
 
 	// der Testserver antwortet auf jede Vorlage mit einer Zahl, also keine Liste
 	ta.st.Update(func(s *Settings) { s.HA = HASettings{URL: srv.URL, Token: "tok"} })
-	if _, err := ta.haOptions(); err == nil || err.Error() != "Home Assistant: unerwartete Antwort" {
+	if _, err := ta.haOptions(); err == nil || err.Error() != "Home Assistant: unerwartete Antwort / Home Assistant: unexpected response" {
 		t.Errorf("Auswahllisten: %v", err)
 	}
 

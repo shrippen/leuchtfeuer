@@ -1,5 +1,41 @@
 # Changelog
 
+## [Unreleased]
+
+### English
+
+Alarms keep their station, ring on the night the clocks change, and can be moved once from the overview.
+
+#### New
+- Alarms: move the next alarm just this once, for example an hour later tomorrow. The buttons are on the overview; the weekly plan stays as it is.
+
+#### Improved
+- Messages from the speaker appear in the language chosen in the web interface. Many were German only.
+- Web interface: on devices other than the Invoke, the names of the Invoke's software no longer appear.
+- Home Assistant: the light ring command over MQTT checks its values like the web interface does.
+
+#### Fixed
+- Alarms and the briefing's "Afterwards" keep their station when you reorder or delete stations. Before, the alarm could play another station. If its station is gone or does not start, the alarm rings with the beeps and the web interface says why. Existing settings are converted. After going back to 1.0.4, alarms with a station play the first station in the list until you choose again.
+- Alarms between 2:00 and 3:00 did not ring on the night summer time begins. They now ring at 3:00. In the doubled hour in October they ring once.
+- An alarm whose time passed while the speaker restarted or its clock was set was lost. It now rings up to 30 minutes late.
+
+### Deutsch
+
+Wecker behalten ihren Sender, klingeln auch in der Nacht der Zeitumstellung und lassen sich auf der Übersicht einmalig verschieben.
+
+#### Neu
+- Wecker: den nächsten Wecker nur dieses eine Mal verschieben, etwa morgen eine Stunde später. Die Knöpfe stehen auf der Übersicht; der Wochenplan bleibt, wie er ist.
+
+#### Verbessert
+- Meldungen des Lautsprechers erscheinen in der Sprache, die in der Weboberfläche gewählt ist. Viele gab es nur auf Deutsch.
+- Weboberfläche: Auf anderen Geräten als dem Invoke tauchen die Namen der Invoke-Software nicht mehr auf.
+- Home Assistant: Der Leuchtring-Befehl über MQTT prüft seine Werte wie die Weboberfläche.
+
+#### Behoben
+- Wecker und „Danach“ im Briefing behalten ihren Sender, wenn man Sender umsortiert oder löscht. Bisher konnte der Wecker einen anderen Sender spielen. Fehlt der Sender oder startet er nicht, klingelt der Wecker mit dem Weckton, und die Weboberfläche sagt, warum. Vorhandene Einstellungen werden umgestellt. Nach einer Rückkehr auf 1.0.4 spielen Wecker mit Sender den ersten der Liste, bis man neu wählt.
+- Wecker zwischen 2:00 und 3:00 Uhr klingelten in der Nacht der Umstellung auf Sommerzeit nicht. Sie klingeln jetzt um 3:00. In der doppelten Stunde im Oktober klingeln sie einmal.
+- Ein Wecker, dessen Zeit während eines Neustarts oder beim Stellen der Uhr verging, fiel aus. Er klingelt jetzt bis zu 30 Minuten verspätet.
+
 ## [1.0.4] — 2026-12-06
 
 ### English
