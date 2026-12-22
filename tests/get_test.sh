@@ -30,7 +30,7 @@ stub id 'echo 0'
 stub uname 'echo ${UNAME:-aarch64}'
 stub dpkg "[ \"\$1\" = --print-architecture ] && { echo \${DPKG:-arm64}; exit; }; echo dpkg \"\$@\" >> $T/apt.log"
 # snapclient ist da und festgehalten (apt-mark hold), shairport-sync war es (nur seine Einstellungen liegen noch)
-stub dpkg-query 'case "${ALL:-0}$*" in 1*|*snapclient*) case $3 in *db:*) echo installed ;; *) echo hold ok installed ;; esac ;; *shairport-sync*) echo config-files ;; *) exit 1 ;; esac'
+stub dpkg-query '[ -z "$HALF" ] || { echo half-configured; exit; }; case "${ALL:-0}$*" in 1*|*snapclient*) case $3 in *db:*) echo installed ;; *) echo hold ok installed ;; esac ;; *shairport-sync*) echo config-files ;; *) exit 1 ;; esac'
 stub apt-get "echo \"\$@\" >> $T/apt.log; [ -z \"\$KILL\" ] || [ \"\$1\" != install ] || kill -9 \$PPID; [ \"\$1\" != install ] || exit \${APT:-0}"
 stub openssl "[ -z \"\$OLDSSL\" ] || [ \"\$2\" != -help ] || exit 0; exec $(command -v openssl) \"\$@\""
 stub systemctl "echo \"\$@\" >> $T/systemctl.log; [ \"\$1\" != is-active ] || [ \"\$3\" = snapclient ]"
@@ -48,6 +48,9 @@ check "fehlende Abhängigkeiten nach einem Abbruch werden nachgeholt" 'grep -q "
 KILL=1 run --name Bad --card Headphones
 ALL=1 run --name Bad --card Headphones
 check "nach Stromausfall: neue Dienste im zweiten Lauf aus" 'grep -q "disable --now shairport-sync" "$T/systemctl.log" && ! grep -q "^disable --now snapclient" "$T/systemctl.log" && [ ! -e "$T/var/fresh" ]'
+KILL=1 run --name Bad --card Headphones
+HALF=1 run --name Bad --card Headphones
+check "nach Stromausfall: halb eingerichteter eigener Dienst bleibt" 'grep -q "disable --now gmediarender" "$T/systemctl.log" && ! grep -q "^disable --now snapclient" "$T/systemctl.log"'
 APT=100 run --name Bad --card Headphones
 check "apt scheitert: neue Dienste trotzdem aus, kein setup.sh" '[ ! -f "$T/setup.args" ] && grep -q "disable --now gmediarender" "$T/systemctl.log"'
 DPKG=armhf UNAME=aarch64 run --name Bad --card 1

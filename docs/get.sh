@@ -85,10 +85,13 @@ installed(){ [ "$(dpkg-query -W -f '${db:Status-Status}' "$1" 2>/dev/null)" = in
 
 # playback and receivers
 install_programs(){
-  # after a power cut the packages are there already: the first run's list says which are new
-  fresh=$(cat "$FRESH" 2>/dev/null || true)
-  for s in $OWN_SERVICES; do installed "${s%:*}" || fresh="$fresh ${s#*:}"; done
-  mkdir -p "${FRESH%/*}"; echo "$fresh" > "$FRESH"; sync
+  # after a power cut the packages are there already: then only the first run's list says which are new
+  if [ ! -f "$FRESH" ]; then
+    fresh=
+    for s in $OWN_SERVICES; do installed "${s%:*}" || fresh="$fresh ${s#*:}"; done
+    mkdir -p "${FRESH%/*}"; echo "$fresh" > "$FRESH.new"; sync; mv "$FRESH.new" "$FRESH"; sync
+  fi
+  fresh=$(cat "$FRESH")
   export DEBIAN_FRONTEND=noninteractive
   apt-get update -qq
   apt_repair
