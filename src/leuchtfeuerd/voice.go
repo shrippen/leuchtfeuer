@@ -310,8 +310,41 @@ func (v *voiceSat) serve(w *wyConn) {
 			v.setErr("Home Assistant: " + wyStr(ev.Data, "text"))
 			v.endInteraction(true)
 		case "timer-started", "timer-updated", "timer-cancelled", "timer-finished":
-			logf("Sprachassistent: %s %v", ev.Type, ev.Data)
+			v.timerEvent(ev)
 		}
+	}
+}
+
+// timerEvent übersetzt die Timer-Ereignisse (Felder: rhasspy/wyoming, wyoming/timer.py); total_seconds ist beim
+// Start die Dauer, bei einer Änderung die Restzeit.
+func (v *voiceSat) timerEvent(ev wyEvent) {
+	logf("Sprachassistent: %s %v", ev.Type, ev.Data)
+	id := wyStr(ev.Data, "id")
+	if id == "" {
+		return
+	}
+	secs := wyInt(ev.Data, "total_seconds", -1)
+	var err error
+	switch ev.Type {
+	case "timer-started":
+		err = v.a.sch.StartVoiceTimer(id, wyStr(ev.Data, "name"), secs)
+	case "timer-updated":
+		active, ok := ev.Data["is_active"].(bool)
+		if !ok {
+			return
+		}
+		run := TimerPaused
+		if active {
+			run = TimerRunning
+		}
+		err = v.a.sch.UpdateVoiceTimer(id, secs, run)
+	case "timer-cancelled":
+		v.a.sch.CancelVoiceTimer(id)
+	case "timer-finished":
+		v.a.sch.FinishVoiceTimer(id)
+	}
+	if err != nil {
+		log.Printf("Sprachassistent: %s: %v", ev.Type, err)
 	}
 }
 

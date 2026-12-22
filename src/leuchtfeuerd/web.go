@@ -93,6 +93,7 @@ type timerView struct {
 	Name      string `json:"name"`
 	Remaining int    `json:"remaining"`
 	Total     int    `json:"total"`
+	Paused    bool   `json:"paused,omitempty"`
 }
 
 func (w *webServer) status() statusResp {
@@ -132,7 +133,10 @@ func (w *webServer) status() statusResp {
 		if rem < 0 {
 			rem = 0
 		}
-		s.Timers = append(s.Timers, timerView{t.ID, t.Name, rem, t.Total})
+		if t.Paused > 0 {
+			rem = t.Paused
+		}
+		s.Timers = append(s.Timers, timerView{t.ID, t.Name, rem, t.Total, t.Paused > 0})
 	}
 	return s
 }

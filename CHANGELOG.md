@@ -1,5 +1,17 @@
 # Changelog
 
+## [Unreleased]
+
+### English
+
+#### New
+- Voice timers: a timer set by voice through Home Assistant ("set a timer for 10 minutes") is now a Leuchtfeuer timer. It shows in the timer list and rings on the speaker, also when Home Assistant is gone by then. Pausing, adding time and cancelling by voice carry over. Deleting it in Leuchtfeuer silences it, but Home Assistant is not told.
+
+### Deutsch
+
+#### Neu
+- Sprach-Timer: Ein per Sprache über Home Assistant gestellter Timer („Timer auf 10 Minuten“) ist jetzt ein Leuchtfeuer-Timer. Er steht in der Timer-Liste und klingelt am Lautsprecher, auch wenn Home Assistant dann weg ist. Anhalten, Verlängern und Abbrechen per Sprache werden übernommen. In Leuchtfeuer gelöscht bleibt er still, Home Assistant erfährt davon aber nichts.
+
 ## [1.0.4] — 2026-12-06
 
 ### English

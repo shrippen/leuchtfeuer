@@ -355,12 +355,12 @@ func (a *app) sunriseScene(now time.Time, fr *ringFrame) bool {
 // timerScene: Restzeit des nächsten Timers als Füllstand (im Uhrzeigersinn ab der Start-LED), sanft gedimmt.
 func (a *app) timerScene(now time.Time, fr *ringFrame) bool {
 	set := a.st.Snapshot()
-	if !set.Viz.TimerRing || len(set.Timers) == 0 {
+	if !set.Viz.TimerRing {
 		return false
 	}
-	t := set.Timers[0]
+	var t Timer
 	for _, x := range set.Timers {
-		if x.End.Before(t.End) {
+		if x.Paused == 0 && (t.ID == "" || x.End.Before(t.End)) {
 			t = x
 		}
 	}

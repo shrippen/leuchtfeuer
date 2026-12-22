@@ -108,16 +108,7 @@ func main() {
 		a.led = holdLED{ledAPI: a.led, v: a.viz}
 		go a.viz.Run()
 	}
-	// abgelaufene Timer nach Neustart nicht erneut klingeln lassen
-	logSave("Timer", st.Update(func(s *Settings) {
-		var keep []Timer
-		for _, t := range s.Timers {
-			if t.End.After(time.Now()) {
-				keep = append(keep, t)
-			}
-		}
-		s.Timers = keep
-	}))
+	a.sch.dropExpired() // nach einem Neustart nicht erneut klingeln
 	a.logs = newLogHub(a)
 	go a.logs.Run()
 	a.brief = newBriefing(a)

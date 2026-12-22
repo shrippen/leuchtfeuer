@@ -70,3 +70,8 @@ Zeroconf als `_wyoming._tcp` (Port 10700). In Home Assistant die gefundene Integ
 (oder von Hand: Adresse des Lautsprechers, Port 10700) und dem Satelliten unter *Einstellungen > Sprachassistenten* eine
 Assist-Pipeline zuweisen. Die Sensoren „Sprachassistent“ und „Zuletzt gehört“ sowie der Mikrofon-Schalter dieser
 Integration zeigen bzw. steuern seinen Zustand.
+
+Per Sprache gestellte Timer („Timer auf 10 Minuten“) sind gewöhnliche Leuchtfeuer-Timer: Sie stehen in der Timer-Liste
+und klingeln nach der Uhr des Lautsprechers, auch wenn die Verbindung zu Home Assistant dann fehlt. Anhalten, Fortsetzen,
+Verlängern, Kürzen und Abbrechen per Sprache werden übernommen; was Home Assistant während einer getrennten Verbindung
+ändert, kommt nicht an. In Leuchtfeuer gelöschte Timer klingeln nicht, laufen in Home Assistant aber weiter.
