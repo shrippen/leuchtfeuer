@@ -3,6 +3,15 @@
 
 let lastSig = '';  // letzter gezeichneter Stand: nur bei Änderung neu zeichnen
 
+// Beschriftung der Durchsage-Töne; die Liste selbst liefert der Dienst (GET /api/settings: announceTones).
+const ANN_TONES = { chime: ['Chime', 'Gong'], bell: ['Door bell', 'Türklingel'], beep: ['Beep', 'Piep'] };
+
+// Knopf eines Tons; ohne Beschriftung zeigt er den Namen.
+function annChip(tone) {
+  const name = esc(tone);
+  return `<button class="chip is-filter" data-ann="${name}">${T(...(ANN_TONES[tone] || [name, name]))}</button>`;
+}
+
 // ---------------------------------------------------------------- Ansichten
 function viewOverview() {
   const s = S;
@@ -73,7 +82,7 @@ function fillOverview() {
   $('#c-now').innerHTML = nowHTML();
   $('#c-ann').innerHTML = `<h3>${T('Announcement', 'Durchsage')}</h3>
     <p>${T('Plays over the music, which is lowered meanwhile. Home Assistant can send text-to-speech or any audio address.', 'Spielt über die Musik, die solange leiser wird. Home Assistant kann Sprachausgabe oder jede Audio-Adresse schicken.')}</p>
-    <div class="chips"><button class="chip is-filter" data-ann="chime">${T('Chime', 'Gong')}</button><button class="chip is-filter" data-ann="bell">${T('Door bell', 'Türklingel')}</button><button class="chip is-filter" data-ann="beep">${T('Beep', 'Piep')}</button></div>`;
+    <div class="chips">${CFG.announceTones.map(annChip).join('')}</div>`;
   const timers = s.timers.map(t => `<div class="item"><div><div class="t">${esc(t.name)}</div><div class="s">${fmtDur(t.remaining)} / ${fmtDur(t.total)}</div>
       <div class="bar"><i style="width:${t.total ? (100 - 100 * t.remaining / t.total) : 0}%"></i></div></div>
       <button class="btn btn-outline btn-sm" data-tcancel="${t.id}">${ico('trash')}</button></div>`).join('');

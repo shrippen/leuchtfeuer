@@ -181,7 +181,7 @@ func (m *mqttBridge) command(name, payload string) {
 		if strings.HasPrefix(payload, "{") {
 			r = announceReq{}
 			json.Unmarshal([]byte(payload), &r)
-		} else if _, ok := announceTones[payload]; ok {
+		} else if toneNotes(payload) != nil {
 			r = announceReq{Tone: payload}
 		}
 		if err := a.ann.Play(r); err != nil {
