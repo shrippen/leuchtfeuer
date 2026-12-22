@@ -122,7 +122,7 @@ func main() {
 	go a.logs.Run()
 	a.brief = newBriefing(a)
 	go a.brief.Run()
-	a.peers = newPeerHub(a)
+	a.peers, a.notice = newPeerHub(a), startNotice(a) // andere Leuchtfeuer, Update-Hinweis
 	webPort, _ := strconv.Atoi(strings.TrimPrefix(*listen, ":"))
 	https, err := newHTTPS(cfg, dataDir)
 	if err != nil {

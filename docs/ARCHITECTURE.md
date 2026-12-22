@@ -207,7 +207,7 @@ change (knob, web) updates the sender's volume slider at once (`RECEIVER_STATUS`
 | Briefing | `briefing.go` (assembly, speech, playback), `briefing_fetch.go` (sources), `ical.go`. Sources: Open-Meteo (weather, place search), Bright Sky (DWD warnings), DWD pollen JSON, ICS calendars (own parser: RRULE, EXDATE, RECURRENCE-ID, TZID incl. Windows names), podcast RSS (newest enclosure), Home Assistant `/api/template`. All are fetched in parallel, at most 8 s each. Consecutive texts are merged and spoken through HA `/api/tts_get_url` or an own TTS address, then played one after the other as player kind `briefing`. As an alarm sound: chime, briefing, then a station (with the alarm fallback). It is prepared 4 min ahead. |
 | Voice assistant | `voice.go`, `wyoming.go`: Wyoming satellite on TCP 10700, announced as `_wyoming._tcp`. Microphone `arecord` 16 kHz/16 bit/mono, 1024 samples per chunk. Mode `wake`: streams continuously, wake word on HA. Mode `button`: pipeline from `asr`. The answer goes to `leuchtfeuer_announce` while the music is lowered; the microphone sends silence meanwhile (no echo cancellation). Ring scene in Cortana blue. The port goes to `/data/leuchtfeuer/ports.leuchtfeuerd` for the hook's firewall. |
 | Other speakers | `peers.go`: mDNS `_leuchtfeuer._tcp` (announce and browse, grandcat/zeroconf as in castrecv). Peers are added with their API key; https peers get their certificate fingerprint pinned (TOFU). leuchtfeuerd itself fetches status, copies settings sections (`PUT /api/settings/<section>` on the peer), starts updates, runs actions and forwards announcements. |
-| Access, logs, metrics | `tokens.go` (API keys `lf_…`, SHA-256 stored, scopes `read`/`full`, access management session-only), `sshkeys.go` (`authorized_keys` list/add/delete, never the last key), `auth.go` (origin check for cookie requests, CSP and other headers), `logs.go` (tails all service logs every second, copytruncate-aware; SSE live log; syslog RFC 5424 over UDP/TCP; counts `underrun` lines), `metrics.go` (Prometheus text format). See [API.md](API.md). |
+| Access, logs, metrics | `tokens.go` (API keys `lf_…`, SHA-256 stored, scopes `read`/`full`, access management session-only), `sshkeys.go` (`authorized_keys` list/add/delete, never the last key), `auth.go` (origin check for cookie requests, CSP and other headers), `logs.go` (tails all service logs every second, copytruncate-aware; SSE live log; syslog RFC 5424 over UDP/TCP; counts `underrun` lines; hands the librespot lines to `spotify.go`, which recognises a refused account or a disrupted service), `metrics.go` (Prometheus text format). See [API.md](API.md). |
 | Sounds | `sounds.go`: finds the WAV sounds of the vendor software (start, error, pairing …) below `hw.SoundDirs`. An uploaded file (WAV parsed in Go, other formats decoded by GStreamer) is converted to the original's rate, channels and bits and bind-mounted over it. `sounds/vendor.map` lists the replacements; the hook mounts them at boot before it restarts the vendor services. Leuchtfeuer's own tones (alarm, timer, chime, bell, beep) play `sounds/tone-<id>.wav` instead of the generated sequence when one exists. Part of the backup. |
 | Target | `target.go` (interface, capabilities), `target_invoke.go`, `target_generic.go`. `LEUCHTFEUER_TARGET` (set by the hook) or `TARGET` in config selects it; see *Targets* and [TARGETS.md](TARGETS.md). |
 | Local bus | `bus.go`: HTTP + SSE on `$LEUCHTFEUER_RUN/leuchtfeuer-bus.sock` for btagent and castrecv (see *Targets*) |
@@ -282,6 +282,13 @@ The web interface can update itself from the release page (GitHub API, `Settings
 and only files below `bin/`, `lib/`, `services/`, `bluez/{bin,lib}/` and the system scripts, never settings or keys.
 `.github/workflows/release.yml` (on GitHub only) builds, signs and publishes on a tag `v*`; `install.sh --prebuilt` installs such a package
 without building.
+
+The key comes from `docs/release-key.pub`: `scripts/assemble.sh` puts it into the package as `lib/release-key.pub` (and into
+`config.example`), `install.sh` and `setup.sh` set it on a first installation. An installation without `UPDATE_PUBKEY`
+offers the package's key in the web interface (`updatekey.go`, session only); an update never writes `config`.
+
+The update hint (`notice.go`) is separate: at most once a day leuchtfeuerd fetches `versions.json` from
+shrippen.github.io, keeps the answer in `update-check.json` and shows a newer release with a link.
 
 ## Shared Go modules
 

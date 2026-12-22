@@ -44,6 +44,9 @@ function warnHTML() {
   if (c.checked && !c.error && !c.synced) w.push(T(`The speaker clock is off by ${Math.round(c.offsetMs / 1000)} s; alarms may ring at the wrong time.`, `Die Uhr des Lautsprechers geht ${Math.round(c.offsetMs / 1000)} s falsch; Wecker klingeln dann zur falschen Zeit.`));
   if (u.rolledBack) w.push(T('The last update was rolled back because a service kept failing. See Settings > Update.', 'Das letzte Update wurde zurückgenommen, weil ein Dienst wiederholt ausfiel. Siehe Einstellungen > Update.'));
   const bad = (S.sys.services || []).filter(v => v.failing);
+  const spotifyOn = (S.sys.services || []).some(v => v.group === 'spotify' && v.enabled);
+  if (spotifyOn && S.spotify === 'account') w.push(T('Spotify probably does not allow this account on this speaker: it refused three tracks in a row. Leuchtfeuer cannot change that. Use AirPlay or Bluetooth instead.', 'Spotify lässt dieses Konto hier vermutlich nicht zu: Drei Titel nacheinander wurden abgelehnt. Daran kann Leuchtfeuer nichts ändern. Auswege: AirPlay oder Bluetooth.'));
+  if (spotifyOn && S.spotify === 'service') w.push(T('The Spotify service was disrupted at sign-in. Try again later.', 'Der Spotify-Dienst war beim Anmelden gestört. Später noch einmal versuchen.'));
   if (bad.length) w.push(T('Keeps failing: ', 'Fällt wiederholt aus: ') + bad.map(v => esc(v.title)).join(', '));
   return w.map(x => `<div class="callout callout-warn" style="margin-bottom:1rem">${x}</div>`).join('');
 }
