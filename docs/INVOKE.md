@@ -66,7 +66,7 @@ your Wi-Fi:
 | BusyBox / dhcpcd | 1.24.1 / 5.5.6 | EOL |
 
 Leuchtfeuer uses these parts as little as it can and brings current libraries for everything of its own
-(its own curl with mbedTLS, its own mbedTLS for AirPlay, its own OpenSSL 3.5 for Snapcast, a current CA
+(its own curl with mbedTLS, its own mbedTLS for AirPlay, a current CA
 bundle). What remains is contained by the setup: the firewall ends in `DROP` and lets in only the ports
 that are needed, adbd is off, IPv6 is off, SSH takes keys only, and the vendor's update servers are
 blocked through `/etc/hosts`.
@@ -221,6 +221,8 @@ keeps its own software volume on top). Logs are in `/data/leuchtfeuer/log/` on t
 
 ### Web interface, alarms, Home Assistant
 
+- **Groups:** several Leuchtfeuer speakers play the same music at the same time (**Speakers** > **Group**). How it works:
+  [INSTALL.md](INSTALL.md#groups-the-same-music-in-several-rooms); on the Invoke nothing has to be installed for it.
 - **Alarms/timers:** set the time zone first (Alarms & timers tab). An alarm can fade in over N seconds to a target volume, play
   beeps or a web radio station, snooze and stop itself after a limit. The timer beeps use the light ring's timer animation.
   The mic button is mapped to *smart* (snooze an alarm / end a timer / mute) by default; see the Buttons tab, which also logs
@@ -239,7 +241,10 @@ keeps its own software volume on top). Logs are in `/data/leuchtfeuer/log/` on t
   and any stream or file address as sound (e.g. a file on your music server).
 - **Sleep timer:** Overview, 15-90 minutes: the music fades out over 30 s and every source stops.
 - **Now playing:** title and artist of Spotify, AirPlay, Bluetooth, Cast and web radio; UPnP, Sendspin, Tidal and
-  Snapcast show as playing while they use the speaker. Bluetooth can be paused and skipped from the web interface.
+  Snapcast show as playing while they use the speaker. AirPlay and Spotify show cover art. Buttons appear only where
+  they work: Bluetooth (pause/play, previous, next), web radio (pause stops, play resumes the last station,
+  previous/next go through the saved ones) and Cast (pause/play). Spotify, AirPlay, UPnP, Sendspin, Tidal and Snapcast
+  are controlled from the playing device.
 - **Sources and volume** (Settings): when a second source starts, the newest plays and the others pause (Bluetooth and
   Cast really pause, web radio stops, the rest are muted until they start again, and come back 5 s after the newest one
   ends). *All play together* restores the old behaviour. A highest volume overall and per source, and a start volume per
@@ -283,8 +288,9 @@ the speaker via mDNS although phones on the Wi-Fi do. Workarounds: use the IP (C
   speaker goes back to the previous version by itself (Settings > Update shows it, and has a button to roll back by hand). Once the 10 minutes pass, the backup is discarded when less than 60 MB are
   free (the normal case on the Invoke, where it takes about 40 MB); the button has nothing to restore then.
 - **Update from the web interface:** Settings > Update checks the release page and installs a newer release. It needs the
-  release signing key in `/data/leuchtfeuer/config` (`UPDATE_PUBKEY`, set by `install.sh` from `docs/release-key.pub`): only
-  packages signed with that key are accepted. Without internet on the speaker, upload the package and its `.sig` there.
+  release signing key in `/data/leuchtfeuer/config` (`UPDATE_PUBKEY`, set by `install.sh` from `docs/release-key.pub` on a
+  first installation; an existing one offers the key there for you to confirm): only packages signed with that key are
+  accepted. Without internet on the speaker, upload the package and its `.sig` there.
 - **Releases (maintainer):** create a key once with `(cd src/relsign && go run . keygen ~/.config/leuchtfeuer/release.key)`,
   put the printed public key into `docs/release-key.pub`, store the private key as secret `LEUCHTFEUER_SIGNING_KEY` in the
   GitHub repository for `.github/workflows/release.yml`. A tag `v*` then builds, signs and publishes the
@@ -323,6 +329,7 @@ the speaker via mDNS although phones on the Wi-Fi do. Workarounds: use the IP (C
 | Bluetooth not visible | `scripts/verify-install.sh`; `/data/leuchtfeuer/log/bluetooth-*.log`; `hciconfig hci0` must say `UP RUNNING PSCAN ISCAN` |
 | Music Assistant says "legacy mode" for Sendspin | Expected: sendspin-go 1.8.x speaks the unencrypted dialect; accepted while "Allow legacy clients" is on |
 | No sound, "audio-ui not reachable" | `scripts/verify-install.sh` (plugins, `audio-ui`, source controls); a reboot of the speaker usually fixes it. If `/data/leuchtfeuer/lib/ladspa/leuchtfeuer-viz-tap.so` or `leuchtfeuer-eq.so` is missing, run `install.sh` again (the audio chain needs both) |
+| Spotify stays silent, the web interface says the account is not allowed | Spotify refuses some accounts, especially new ones ([librespot #1649](https://github.com/librespot-org/librespot/issues/1649)). Leuchtfeuer cannot change that; use AirPlay or Bluetooth |
 | One source is silent | Settings > Sources: is it marked *paused (other source)*? It comes back 5 s after the other source stops, or switch to *All play together*. `amixer -c 0 sget "Quelle spotify"` should be 255 |
 | A service keeps failing | Overview shows it; Settings > Services > Log. After an update the speaker rolls back by itself; otherwise switch the service off |
 | Alarm at the wrong time | Overview warns if the clock is off; check `NTP_SERVER` and that the speaker reaches it (`/data/leuchtfeuer/hook.log`) |

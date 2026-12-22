@@ -143,7 +143,7 @@ func (v *voiceSat) Apply() {
 		log.Printf("Sprachassistent: wartet auf Home Assistant (Port %d, Mikrofon %s, Modus %s)", set.Port, set.Mic, set.Mode)
 		go v.accept(ln)
 	}
-	v.writePorts()
+	v.a.writePorts()
 	v.wake()
 }
 
@@ -596,29 +596,6 @@ func (a *app) voiceScene(now time.Time, fr *ringFrame) bool {
 		return false
 	}
 	return true
-}
-
-// ---- Ports für den Hook ----
-
-// writePorts: zusätzliche Ports, die leuchtfeuerd braucht (Sprachassistent), für die Firewall des Hooks
-// (/data/leuchtfeuer/ports.leuchtfeuerd, gleiches Format wie ports.local).
-
-func (v *voiceSat) writePorts() {
-	var lines []string
-	if set := v.settings(); set.Enabled && set.Mic != "" {
-		lines = append(lines, fmt.Sprintf("tcp %d sprachassistent", set.Port))
-	}
-	body := "# von leuchtfeuerd geschrieben (Sprachassistent), nicht von Hand ändern\n" + strings.Join(lines, "\n")
-	if len(lines) > 0 {
-		body += "\n"
-	}
-	if b, err := os.ReadFile(portsFile); err == nil && string(b) == body {
-		return
-	}
-	tmp := portsFile + ".new"
-	if os.WriteFile(tmp, []byte(body), 0o644) == nil {
-		os.Rename(tmp, portsFile)
-	}
 }
 
 // check setzt Standardwerte, hält Zahlen in Grenzen und verlangt einen schlichten ALSA-Namen.

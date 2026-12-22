@@ -148,14 +148,34 @@ class LeuchtfeuerClient:
         """Player (und Briefing) anhalten."""
         await self.post("/api/radio/stop")
 
+    async def control(self, source: str, action: str) -> None:
+        """Player-Taste: play, pause, next oder previous (nur, was die Quelle meldet)."""
+        await self.post("/api/source/control", {"source": source, "action": action})
+
+    async def get_cover(self, source: str) -> tuple[bytes | None, str | None]:
+        """Titelbild der Quelle als (Daten, Typ); (None, None), wenn es keins (mehr) gibt."""
+        try:
+            async with self._session.get(
+                f"{self.base_url}/api/source/cover",
+                params={"source": source},
+                headers=self._headers,
+                timeout=aiohttp.ClientTimeout(total=REQUEST_TIMEOUT),
+            ) as resp:
+                if resp.status != 200:
+                    return None, None
+                return await resp.read(), resp.content_type
+        except (aiohttp.ClientError, TimeoutError):
+            return None, None
+
     async def announce(
         self,
         url: str | None = None,
         tone: str | None = None,
         volume: int | None = None,
         name: str | None = None,
+        everywhere: bool = False,
     ) -> None:
-        """Durchsage über der Musik."""
+        """Durchsage über der Musik, mit everywhere auf allen Lautsprechern."""
         body: dict[str, Any] = {}
         if url:
             body["url"] = url
@@ -165,6 +185,8 @@ class LeuchtfeuerClient:
             body["volume"] = int(volume)
         if name:
             body["name"] = name
+        if everywhere:
+            body["targets"] = ["*"]
         await self.post("/api/announce", body)
 
     async def briefing_start(self) -> None:

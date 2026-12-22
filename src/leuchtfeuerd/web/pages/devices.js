@@ -1,7 +1,8 @@
 'use strict';
 // Seite „devices“ der Weboberfläche: Aufbau, Bedienung und laufende Aktualisierung; trägt sich unten in PAGES ein.
 
-let peersData = null, peersAt = 0;
+let peersData = null, peersAt = 0, group = null;
+const groupPick = new Set(); // Adressen der gewählten Lautsprecher; bleibt, wenn die Seite neu zeichnet
 const SECTIONS = { radio: ['Stations', 'Sender'], alarms: ['Alarms', 'Wecker'], buttons: ['Buttons', 'Tasten'], viz: ['Light ring', 'Leuchtring'], sources: ['Sources', 'Quellen'], eq: ['Sound', 'Klang'], holidays: ['Holidays', 'Feiertage'], timezone: ['Time zone', 'Zeitzone'], briefing: ['Briefing', 'Briefing'], homeAssistant: ['Home Assistant (API)', 'Home Assistant (API)'], mqtt: ['MQTT', 'MQTT'], syslog: ['Syslog', 'Syslog'], wifi: ['Wi-Fi guard', 'WLAN-Wächter'] };
 function peersHTML() {
   if (!peersData) return `<p>${T('Loading …', 'Lädt …')}</p>`;
@@ -11,6 +12,39 @@ function peersHTML() {
       <button class="btn btn-outline btn-sm" data-pupd="${i}" ${p.online ? '' : 'disabled'}>${ico('down')}${T('Update', 'Update')}</button>
       <button class="btn btn-outline btn-sm" data-pdel="${i}" aria-label="${tt('Remove', 'Entfernen')}">${ico('trash')}</button></div></div>`).join('') || `<p>${T('No other speaker added yet.', 'Noch kein anderer Lautsprecher eingetragen.')}</p>`;
 }
+// Gruppe: dieser Lautsprecher spielt mit den gewählten gleichzeitig dasselbe
+function groupHTML() {
+  if (!group || !peersData) return `<p>${T('Loading …', 'Lädt …')}</p>`;
+  const end = label => `<div class="row"><button class="btn btn-outline btn-sm" id="gr-leave">${ico('stop')}${label}</button></div>`;
+  if (group.role === 'lead') {
+    return `<p>${T('This speaker leads: what plays here plays on all of them. Volume, alarms and announcements stay per room.', 'Dieser Lautsprecher leitet: Was hier spielt, spielt auf allen. Lautstärke, Wecker und Durchsagen bleiben je Raum.')}</p>
+      <div class="list">${group.members.map(m => `<div class="item"><div class="t">${esc(m.name)} <span class="pill" data-state="${m.online ? 'applied' : 'pending'}">${m.online ? T('connected', 'verbunden') : T('connecting …', 'verbindet …')}</span></div></div>`).join('')}</div>
+      ${end(T('Dissolve group', 'Gruppe auflösen'))}`;
+  }
+  if (group.role === 'member') {
+    return `<p>${T(`Plays what <b>${esc(group.leader)}</b> plays. Choose the music there.`, `Spielt, was <b>${esc(group.leader)}</b> spielt. Die Musik dort wählen.`)}</p>${end(T('Leave group', 'Gruppe verlassen'))}`;
+  }
+  if (!group.canJoin) return `<p>${T('Groups need the program <code>snapclient</code>, which is not installed here.', 'Gruppen brauchen das Programm <code>snapclient</code>; es ist hier nicht installiert.')}</p>`;
+  if (!peersData.peers.length) return `<p>${T('Add another speaker first.', 'Zuerst einen anderen Lautsprecher eintragen.')}</p>`;
+  return `<p>${T('Play the same music on several speakers at the same time. Music that is playing stops; start it again on the leading speaker.', 'Auf mehreren Lautsprechern gleichzeitig dieselbe Musik. Laufende Musik endet dabei; danach auf dem leitenden Lautsprecher neu starten.')}</p>
+    <div class="chips">${peersData.peers.map((p, i) => `<button type="button" class="chip is-filter gr-peer" data-i="${i}" aria-pressed="${groupPick.has(p.url)}" ${p.online ? '' : 'disabled'}>${esc(p.name)}</button>`).join('')}</div>
+    <div class="row"><button class="btn btn-accent btn-sm" id="gr-create">${ico('play')}${T('Play together', 'Gemeinsam spielen')}</button></div>`;
+}
+function bindGroup() {
+  const again = () => loadPeers(true);
+  if ($('#gr-leave')) $('#gr-leave').onclick = () => act(async () => { await api('/api/group/leave', 'POST', {}); await again(); }, tt('Group left', 'Gruppe beendet'));
+  $$('.gr-peer').forEach(b => b.onclick = () => {
+    const url = peersData.peers[+b.dataset.i].url;
+    if (!groupPick.delete(url)) groupPick.add(url);
+    b.setAttribute('aria-pressed', groupPick.has(url));
+  });
+  if (!$('#gr-create')) return;
+  $('#gr-create').onclick = () => {
+    const members = peersData.peers.filter(p => p.online && groupPick.has(p.url)).map(p => p.url);
+    if (!members.length) { toast(tt('Choose at least one speaker', 'Mindestens einen Lautsprecher wählen'), 'error'); return; }
+    act(async () => { try { await api('/api/group/create', 'POST', { members }); } finally { await again(); } }, tt('Playing together', 'Spielen jetzt gemeinsam'));
+  };
+}
 function viewDevices() {
   const found = peersData ? peersData.found.filter(f => !f.known) : [];
   return `<div class="grid">
@@ -18,6 +52,7 @@ function viewDevices() {
     <p>${T('Other Leuchtfeuer speakers in the network: state at a glance, copy settings, start updates. Each one is added with one of its API keys (there: System > Access, scope "full").', 'Andere Leuchtfeuer im Netz: Zustand auf einen Blick, Einstellungen kopieren, Updates anstoßen. Eingetragen wird jedes mit einem seiner API-Schlüssel (dort: System > Zugang, Umfang „voll“).')}</p>
     <div class="list" id="pe-list">${peersHTML()}</div>
     <div class="row"><button class="btn btn-outline btn-sm" id="pe-upd-all" ${peersData && peersData.peers.some(p => p.online) ? '' : 'disabled'}>${ico('down')}${T('Update all', 'Alle aktualisieren')}</button></div></div>
+  <div class="card" data-tier="yellow"><h3>${T('Group', 'Gruppe')}</h3>${groupHTML()}</div>
   <div class="card" data-tier="cyan"><h3>${T('Copy settings', 'Einstellungen kopieren')}</h3>
     <p>${T('Copies the chosen sections of this speaker to the others (device name, password and voice assistant stay).', 'Kopiert die gewählten Bereiche dieses Lautsprechers auf die anderen (Gerätename, Passwort und Sprachassistent bleiben).')}</p>
     <div class="chips">${(CFG.copySections || []).map(k => `<button type="button" class="chip is-filter pe-sec" data-s="${k}" aria-pressed="${['radio', 'alarms', 'eq'].includes(k)}">${T(...(SECTIONS[k] || [k, k]))}</button>`).join('')}</div>
@@ -31,11 +66,12 @@ function viewDevices() {
 }
 async function loadPeers(force) {
   if (!force && peersData && Date.now() - peersAt < 15000) return;
-  try { peersData = await api('/api/peers'); peersAt = Date.now(); } catch (e) { toast(e.message, 'error'); peersData = { peers: [], found: [] }; }
+  try { [peersData, group] = await Promise.all([api('/api/peers'), api('/api/group')]); peersAt = Date.now(); } catch (e) { toast(e.message, 'error'); peersData = { peers: [], found: [] }; }
   if (route === 'devices' && !inFormFocus()) render();
 }
 function bindDevices() {
   if (!peersData) loadPeers(true);
+  bindGroup();
   $$('.pe-sec').forEach(b => b.onclick = () => b.setAttribute('aria-pressed', b.getAttribute('aria-pressed') !== 'true'));
   const P = () => (peersData ? peersData.peers : []);
   $$('[data-pstop]').forEach(b => b.onclick = () => act(() => api('/api/peers/action', 'POST', { url: P()[+b.dataset.pstop].url, action: 'stop_all' })));

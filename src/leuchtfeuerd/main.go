@@ -113,7 +113,7 @@ func main() {
 	go a.logs.Run()
 	a.brief = newBriefing(a)
 	go a.brief.Run()
-	a.peers = newPeerHub(a)
+	a.peers, a.notice = newPeerHub(a), startNotice(a) // andere Leuchtfeuer, Update-Hinweis
 	webPort, _ := strconv.Atoi(strings.TrimPrefix(*listen, ":"))
 	https, err := newHTTPS(cfg, dataDir)
 	if err != nil {
@@ -123,10 +123,7 @@ func main() {
 	if tlsOn {
 		webPort, _ = strconv.Atoi(cfg.Get("WEB_TLS_PORT", "443"))
 	}
-	if webPort > 0 {
-		go a.peers.Announce(webPort, tlsOn)
-	}
-	go a.peers.Browse()
+	a.startPeers(webAddr{port: webPort, tls: tlsOn, fingerprint: https.selfFingerprint()})
 	a.voice = newVoice(a)
 	a.voice.zc = a.peers.WyomingZeroconf
 	a.voice.Apply()

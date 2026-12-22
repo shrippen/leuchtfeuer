@@ -4,13 +4,43 @@
 
 ### English
 
+Announcements can go to all your speakers at once.
+
 #### New
+- Spotify: the overview and `/api/status` now say why the speaker stays silent when Spotify refuses the account or its service is disrupted. Spotify refuses some accounts, especially new ones; Leuchtfeuer cannot change that.
+- Update hint: the web interface tells you when a newer release exists, with a link. The speaker asks shrippen.github.io at most once a day; switch it off in Settings > Backup & update or with `LEUCHTFEUER_UPDATE_CHECK=0`.
+- Release signing key: installations without one now offer the key that came with their package in Settings > Backup & update; after you confirm it, updates from the web interface work.
+- Announcements everywhere: the web interface offers "Here / Everywhere" once other speakers are added, the Home Assistant action `leuchtfeuer.announce` has `everywhere`, the API and MQTT take `targets`. No synchronous playback; speakers that are off are named, the others still play.
+- Raspberry Pi and other Linux computers: the setup assistant and Settings show the sound cards by what they are (headphone jack, HDMI, USB, HAT) and play a short test tone on each before you choose one. A card in use by PipeWire or PulseAudio and a missing card are explained.
+- Groups: several Leuchtfeuer speakers play the same music at the same time. Choose them under Speakers > Group; volume, alarms and announcements stay per room. A Raspberry Pi needs `snapclient` and `snapserver` for it (see the installation guide).
+- Player buttons: pause, resume, previous and next for Bluetooth and web radio, pause and resume for Cast, shown only where they work. Web interface, Home Assistant media player, MQTT and `POST /api/source/control`. Spotify, AirPlay, UPnP, Sendspin, Tidal and Snapcast have none: control them from the playing device.
+- Cover art for AirPlay and Spotify, in the web interface and in Home Assistant. For Spotify the speaker fetches the image over https from `i.scdn.co`.
+- The web interface can be added to the home screen.
 - Voice timers: a timer set by voice through Home Assistant ("set a timer for 10 minutes") is now a Leuchtfeuer timer. It shows in the timer list and rings on the speaker, also when Home Assistant is gone by then. Pausing, adding time and cancelling by voice carry over. Deleting it in Leuchtfeuer silences it, but Home Assistant is not told. At most 50 timers of up to 24 hours.
+
+#### Fixed
+- New installations had no release signing key, so the web interface refused every update. A first installation now sets it.
+- Output to another sound card: the choice was stored as the card number, which can change at a restart. It is now stored by the card's name; an existing choice is converted at start.
 
 ### Deutsch
 
+Durchsagen gehen auf Wunsch an alle Lautsprecher zugleich.
+
 #### Neu
+- Spotify: Übersicht und `/api/status` nennen jetzt den Grund, wenn der Lautsprecher stumm bleibt, weil Spotify das Konto ablehnt oder der Dienst gestört ist. Manche Konten, vor allem neue, werden abgelehnt; daran kann Leuchtfeuer nichts ändern.
+- Update-Hinweis: Die Weboberfläche weist mit Link auf ein neueres Release hin. Der Lautsprecher fragt höchstens einmal am Tag bei shrippen.github.io nach; abschalten unter Einstellungen > Sichern & Update oder mit `LEUCHTFEUER_UPDATE_CHECK=0`.
+- Signaturschlüssel: Installationen ohne Schlüssel bieten jetzt unter Einstellungen > Sichern & Update den aus ihrem Paket an; nach der Bestätigung gehen Updates aus der Weboberfläche.
+- Durchsagen überall: Die Weboberfläche bietet „Hier / Überall“, sobald andere Lautsprecher eingetragen sind, die Home-Assistant-Aktion `leuchtfeuer.announce` hat `everywhere`, API und MQTT nehmen `targets`. Ohne Gleichlauf; ausgeschaltete Lautsprecher werden genannt, die anderen spielen trotzdem.
+- Raspberry Pi und andere Linux-Rechner: Einrichtungsassistent und Einstellungen zeigen die Soundkarten verständlich (Kopfhörerbuchse, HDMI, USB, HAT) und spielen vor der Wahl auf jeder einen kurzen Testton. Eine von PipeWire oder PulseAudio belegte und eine fehlende Karte werden erklärt.
+- Gruppen: Mehrere Leuchtfeuer spielen gleichzeitig dieselbe Musik. Auswahl unter Lautsprecher > Gruppe; Lautstärke, Wecker und Durchsagen bleiben je Raum. Ein Raspberry Pi braucht dafür `snapclient` und `snapserver` (siehe Installationsanleitung).
+- Player-Tasten: Pause, Weiter, Zurück und Nächster bei Bluetooth und Webradio, Pause und Weiter bei Cast, nur wo sie wirken. In Weboberfläche, Home-Assistant-Mediaplayer, MQTT und `POST /api/source/control`. Spotify, AirPlay, UPnP, Sendspin, Tidal und Snapcast haben keine: Sie werden am abspielenden Gerät bedient.
+- Titelbilder bei AirPlay und Spotify, in der Weboberfläche und in Home Assistant. Bei Spotify holt der Lautsprecher das Bild per https von `i.scdn.co`.
+- Die Weboberfläche lässt sich auf den Startbildschirm legen.
 - Sprach-Timer: Ein per Sprache über Home Assistant gestellter Timer („Timer auf 10 Minuten“) ist jetzt ein Leuchtfeuer-Timer. Er steht in der Timer-Liste und klingelt am Lautsprecher, auch wenn Home Assistant dann weg ist. Anhalten, Verlängern und Abbrechen per Sprache werden übernommen. In Leuchtfeuer gelöscht bleibt er still, Home Assistant erfährt davon aber nichts. Höchstens 50 Timer bis 24 Stunden.
+
+#### Behoben
+- Neue Installationen hatten keinen Signaturschlüssel, deshalb lehnte die Weboberfläche jedes Update ab. Die Erstinstallation trägt ihn jetzt ein.
+- Ausgabe auf eine andere Soundkarte: Gespeichert wurde die Kartennummer, die beim Neustart wechseln kann. Jetzt wird der Name der Karte gespeichert; eine bestehende Wahl wird beim Start umgestellt.
 
 ## [1.0.4] — 2026-12-06
 

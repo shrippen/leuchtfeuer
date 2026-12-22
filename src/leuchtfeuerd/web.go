@@ -86,6 +86,7 @@ type statusResp struct {
 	Voice      voiceStatus     `json:"voice"`
 	Briefing   bool            `json:"briefing"` // Briefing läuft
 	HTTPS      httpsStatus     `json:"https"`
+	Spotify    string          `json:"spotify"`
 }
 
 type timerView struct {
@@ -120,6 +121,9 @@ func (w *webServer) status() statusResp {
 	}
 	if a.brief != nil {
 		s.Briefing = a.brief.Running()
+	}
+	if a.logs != nil {
+		s.Spotify = a.logs.Spotify()
 	}
 	if a.viz != nil {
 		s.Viz = a.viz.Status()
@@ -204,8 +208,9 @@ func (w *webServer) newMux() *http.ServeMux {
 	})
 	mux.HandleFunc("/metrics", w.metrics)
 	for _, add := range []func(*http.ServeMux){
-		w.playRoutes, w.actionRoutes, w.soundRoutes, w.measureRoutes, w.briefingRoutes, w.optionRoutes,
+		w.playRoutes, w.playerRoutes, w.actionRoutes, w.soundRoutes, w.measureRoutes, w.briefingRoutes, w.optionRoutes,
 		w.peerRoutes, w.accessRoutes, w.deviceRoutes, w.outputRoutes, w.cmdRoutes, w.backupRoutes, w.updateRoutes,
+		w.groupRoutes,
 	} {
 		add(mux)
 	}
@@ -213,7 +218,7 @@ func (w *webServer) newMux() *http.ServeMux {
 }
 
 func (w *webServer) routes() http.Handler {
-	return wrapAuth(w, w.newMux())
+	return w.withGroupState(wrapAuth(w, w.newMux()))
 }
 
 // postRoute registers POST-only handlers that answer {"ok":true} or 400 with the error.
@@ -445,13 +450,7 @@ func (w *webServer) deviceRoutes(mux *http.ServeMux) {
 func (w *webServer) cmdRoutes(mux *http.ServeMux) {
 	a := w.app
 	post := postRoute(mux)
-	post("/api/announce", func(r *http.Request) error {
-		var v announceReq
-		if err := decode(r, &v); err != nil {
-			return err
-		}
-		return a.ann.Play(v)
-	})
+	mux.HandleFunc("/api/announce", w.announce)
 	post("/api/sleep", func(r *http.Request) error {
 		var v struct {
 			Minutes int `json:"minutes"`
@@ -487,6 +486,25 @@ func (w *webServer) cmdRoutes(mux *http.ServeMux) {
 		}
 		return fmt.Errorf("play, pause, stop, next oder previous")
 	})
+}
+
+// announce antwortet {"ok":true,"failed":[…]}: failed nennt Lautsprecher, die die Durchsage nicht erreicht hat.
+func (w *webServer) announce(rw http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		http.Error(rw, "POST nötig", http.StatusMethodNotAllowed)
+		return
+	}
+	var v announceReq
+	if err := decode(r, &v); err != nil {
+		fail(rw, 400, err)
+		return
+	}
+	failed, err := w.app.ann.Send(v)
+	if err != nil {
+		fail(rw, 400, err)
+		return
+	}
+	writeJSON(rw, map[string]any{"ok": true, "failed": failed})
 }
 
 // events: Server-Sent Events statt Abfrage alle 2 s. Bei jeder Änderung (Lautstärke, Quelle, Wecker, Einstellungen ...)

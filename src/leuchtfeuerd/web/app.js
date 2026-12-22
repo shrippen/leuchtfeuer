@@ -29,6 +29,7 @@ function tick() {
   if (route === 'buttons' && !can('buttons')) location.hash = '#/';
   $('#brand').textContent = S.name;
   document.title = S.name;
+  renderUpdateHint();
   if (PAGES[route].tick) PAGES[route].tick();
 }
 const cfgSigOf = c => JSON.stringify({ ...c, settings: { ...c.settings, timers: 0 } });

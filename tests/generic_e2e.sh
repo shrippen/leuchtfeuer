@@ -1,8 +1,8 @@
 #!/bin/sh
 # Ende-zu-Ende-Test des Zielgeräts "generic" auf diesem Rechner (ohne root, ohne Soundkarte): Paket bauen
 # (tools/build-generic.sh, scripts/assemble.sh --target generic), Hook starten wie die systemd-Unit, dann prüfen:
-# leuchtfeuerd läuft als generic ohne Erweiterungen, Dienste ohne Programm sind "missing", der lokale Bus
-# (Lautstärke, die leuchtfeuerd hier selbst führt) und die Weboberfläche antworten.
+# leuchtfeuerd läuft als generic mit der Soundkarten-Hilfe als einziger Erweiterung, Dienste ohne Programm sind
+# "missing", der lokale Bus (Lautstärke, die leuchtfeuerd hier selbst führt) und die Weboberfläche antworten.
 #   sh tests/generic_e2e.sh
 set -u
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
@@ -33,7 +33,7 @@ check "Hook startet leuchtfeuerd (Weboberfläche)" 'curl -fs -o /dev/null "$web/
 curl -fs -c "$T/jar" -H 'Content-Type: application/json' -d '{"password":"geheim123"}' "$web/api/login" >/dev/null
 st=$(curl -fs -b "$T/jar" "$web/api/status")
 j(){ printf '%s' "$st" | python3 -c "import json,sys; d=json.load(sys.stdin); print($1)"; }
-check "Zielgerät generic, keine Erweiterungen" '[ "$(j "d[\"device\"][\"id\"], d[\"device\"][\"capabilities\"]")" = "generic []" ]'
+check "Zielgerät generic, nur Soundkarten-Hilfe" '[ "$(j "d[\"device\"][\"id\"], d[\"device\"][\"capabilities\"]")" = "generic ['\''soundCards'\'']" ]'
 check "Name aus der Konfiguration" '[ "$(j "d[\"name\"]")" = Testraum ]'
 check "Hook gibt Umgebung weiter (Prozess unter $D)" 'grep -q "Bus auf $R/leuchtfeuer-bus.sock" "$D/log/leuchtfeuerd.log"'
 check "Dienst ohne Programm: missing" '[ "$(cat "$R/leuchtfeuer-svc-librespot.mode" 2>/dev/null)" = missing ] && grep -q "librespot: Programm fehlt" "$D/hook.log"'

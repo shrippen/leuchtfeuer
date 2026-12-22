@@ -35,8 +35,8 @@ step "BlueZ + bluez-alsa"     build/bluez/bluetoothd          tools/build-bluez.
 step "avahi-Shim"             build/shim/avahi-user-shim.so   tools/build-shim.sh
 step "leuchtfeuerd (Web, Wecker, ...)" build/leuchtfeuerd/leuchtfeuerd        tools/build-leuchtfeuerd.sh
 step "shairport-sync (AirPlay)" build/shairport/shairport-sync tools/build-shairport.sh
-step "snapclient (Snapcast)"   build/snapclient/snapclient     tools/build-snapclient.sh
-step "Tonkette (LADSPA: Abgriff, Klang)" build/viztap/leuchtfeuer-eq.so tools/build-viztap.sh
+step "Snapcast (Client, Server)" build/snapclient/snapserver     tools/build-snapclient.sh
+step "Tonkette (Abgriff, Klang, Gruppen)" build/viztap/leuchtfeuer-pipe.so tools/build-viztap.sh
 if [ $tidal = 1 ]; then
   step "Tidal-Connect-Bündel" build/tidal/bin/tidal_connect_application tools/build-tidal-bundle.sh
 fi
