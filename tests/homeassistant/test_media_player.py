@@ -209,6 +209,10 @@ async def test_custom_services(hass: HomeAssistant, setup, aioclient_mock) -> No
         "leuchtfeuer", "announce", {ATTR_ENTITY_ID: MP, "tone": "bell", "volume": 40}, blocking=True
     )
     assert _last_post(aioclient_mock) == ("/api/announce", {"tone": "bell", "volume": 40})
+    await hass.services.async_call(
+        "leuchtfeuer", "announce", {ATTR_ENTITY_ID: MP, "tone": "bell", "everywhere": True}, blocking=True
+    )
+    assert _last_post(aioclient_mock) == ("/api/announce", {"tone": "bell", "targets": ["*"]})
     await hass.services.async_call("leuchtfeuer", "action", {ATTR_ENTITY_ID: MP, "action": "radio_next"}, blocking=True)
     assert _last_post(aioclient_mock) == ("/api/action", {"action": "radio_next"})
     await hass.services.async_call("leuchtfeuer", "briefing", {ATTR_ENTITY_ID: MP}, blocking=True)

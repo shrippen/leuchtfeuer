@@ -103,3 +103,5 @@ async def test_request_errors(hass, aioclient_mock) -> None:
         await client.get_status()
     await client.announce(tone="bell", volume=40)
     assert aioclient_mock.mock_calls[-1][2] == {"tone": "bell", "volume": 40}
+    await client.announce(tone="bell", everywhere=True)
+    assert aioclient_mock.mock_calls[-1][2] == {"tone": "bell", "targets": ["*"]}
