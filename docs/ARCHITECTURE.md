@@ -12,14 +12,14 @@ Leuchtfeuer is device-independent; what one device needs on top lives in one pla
 
 | Layer | Shared | Device-specific |
 |---|---|---|
-| leuchtfeuerd | everything; volume is the only thing a target must provide | `src/leuchtfeuerd/target_<id>.go`: volume driver, extensions **buttons** and **ring** (light ring), vendor sounds, mixer card, temperature, Wi-Fi interface. The status reports `device.capabilities`; the web interface, MQTT and the API show only what the device has. |
+| leuchtfeuerd | everything; volume is the only thing a target must provide | `src/leuchtfeuerd/target_<id>.go`: volume driver, extensions **buttons** and **ring** (light ring), vendor sounds, sound card help, mixer card, temperature, Wi-Fi interface. The status reports `device.capabilities`; the web interface, MQTT and the API show only what the device has. |
 | Hook | `device/leuchtfeuer/hook.sh`: services, firewall, NTP, logs, updates, watchdog | `targets/<id>/target.sh`: `target_init`, `target_tick`, `target_fw_rules`, `target_net` and defaults (name, firewall, interface) |
 | Audio | `device/leuchtfeuer/asound-music.conf`: sources, tap, EQ, volume | `targets/<id>/asound-target.conf` + `target.env` (`@OUT@` output, `@CARD@`, `@LEUCHTFEUER_DIR@`) |
 | Services | `device/leuchtfeuer/services/*.sh` (`# requires:` names the programs) | `targets/<id>/services/*.sh` (Invoke: BlueZ build, Tidal) |
 | Package | `scripts/assemble.sh --target <id>` | `targets/<id>/assemble.sh` (programs, system files) |
 
 Targets today: **invoke** (Harman Kardon Invoke; WAMP link to the vendor software, buttons, light ring, vendor sounds)
-and **generic** (any Linux with systemd and ALSA; no extensions, leuchtfeuerd owns the volume, music services come from
+and **generic** (any Linux with systemd and ALSA; one extension, the sound card help; leuchtfeuerd owns the volume, music services come from
 the distribution's packages, installed by `setup.sh` as `leuchtfeuer.service`).
 
 Own programs (btagent, castrecv) talk to leuchtfeuerd over the **local bus** (`src/lfbus`; HTTP + Server-Sent Events on

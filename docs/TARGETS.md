@@ -1,13 +1,13 @@
 # Targets: running Leuchtfeuer on another device
 
 Leuchtfeuer is device-independent. A **target** describes one kind of device: what it must provide (volume) and which
-**extensions** it has (buttons, light ring, vendor sounds). Everything else, from receivers and web radio to alarms,
+**extensions** it has (buttons, light ring, vendor sounds, sound card help). Everything else, from receivers and web radio to alarms,
 the briefing, Home Assistant, the voice satellite and updates, is shared and works on every target.
 
 | Target | Device | Extensions |
 |---|---|---|
 | `invoke` | Harman Kardon Invoke (Marvell BG2CD, vendor software "podium"); guide: [INVOKE.md](INVOKE.md) | buttons, ring, vendorSounds, vendorVolume |
-| `generic` | any Linux with systemd and ALSA (Raspberry Pi, mini PC, old laptop) | none |
+| `generic` | any Linux with systemd and ALSA (Raspberry Pi, mini PC, old laptop) | soundCards |
 
 The web interface, MQTT discovery and the API follow `device.capabilities` from `GET /api/status`: a device without a
 ring has no ring card, no sunrise light and no ring entity in Home Assistant; a device without buttons has no
