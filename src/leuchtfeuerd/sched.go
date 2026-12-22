@@ -568,6 +568,20 @@ func (s *scheduler) AddTimer(name string, secs int) Timer {
 	return t
 }
 
+// dropExpired entfernt abgelaufene Timer, ohne zu klingeln.
+func (s *scheduler) dropExpired() {
+	now := s.app.clock()
+	logSave("Timer", s.app.st.Update(func(st *Settings) {
+		var keep []Timer
+		for _, t := range st.Timers {
+			if t.End.After(now) {
+				keep = append(keep, t)
+			}
+		}
+		st.Timers = keep
+	}))
+}
+
 func (s *scheduler) CancelTimer(id string) {
 	logSave("Timer", s.app.st.Update(func(st *Settings) {
 		var keep []Timer
