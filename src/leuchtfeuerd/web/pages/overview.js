@@ -2,6 +2,7 @@
 // Seite „overview“ der Weboberfläche: Aufbau, Bedienung und laufende Aktualisierung; trägt sich unten in PAGES ein.
 
 let lastSig = '';  // letzter gezeichneter Stand: nur bei Änderung neu zeichnen
+let annTo = 'self'; // Durchsage: „Hier“ ('self') oder „Überall“ ('*'), bleibt beim Neuzeichnen erhalten
 
 // ---------------------------------------------------------------- Ansichten
 function viewOverview() {
@@ -46,6 +47,13 @@ function warnHTML() {
   if (bad.length) w.push(T('Keeps failing: ', 'Fällt wiederholt aus: ') + bad.map(v => esc(v.title)).join(', '));
   return w.map(x => `<div class="callout callout-warn" style="margin-bottom:1rem">${x}</div>`).join('');
 }
+function annHTML() {
+  const others = (CFG.settings.peers || []).length > 0; // Wahl nur mit eingetragenen Lautsprechern
+  return `<h3>${T('Announcement', 'Durchsage')}</h3>
+    <p>${T('Plays over the music, which is lowered meanwhile. Home Assistant can send text-to-speech or any audio address.', 'Spielt über die Musik, die solange leiser wird. Home Assistant kann Sprachausgabe oder jede Audio-Adresse schicken.')}</p>
+    ${others ? `<div class="field" data-nodirty><span class="field-label">${T('Where', 'Wo')}</span><div class="row">${seg('ann-to', [['self', 'Here', 'Hier'], ['*', 'Everywhere', 'Überall']], annTo)}</div></div>` : ''}
+    <div class="chips"><button class="chip is-filter" data-ann="chime">${T('Chime', 'Gong')}</button><button class="chip is-filter" data-ann="bell">${T('Door bell', 'Türklingel')}</button><button class="chip is-filter" data-ann="beep">${T('Beep', 'Piep')}</button></div>`;
+}
 function fillOverview() {
   const s = S;
   const pl = s.player, al = s.alarm;
@@ -71,9 +79,7 @@ function fillOverview() {
   $('#c-voice').innerHTML = voiceHTML();
   $('#c-warn').innerHTML = warnHTML();
   $('#c-now').innerHTML = nowHTML();
-  $('#c-ann').innerHTML = `<h3>${T('Announcement', 'Durchsage')}</h3>
-    <p>${T('Plays over the music, which is lowered meanwhile. Home Assistant can send text-to-speech or any audio address.', 'Spielt über die Musik, die solange leiser wird. Home Assistant kann Sprachausgabe oder jede Audio-Adresse schicken.')}</p>
-    <div class="chips"><button class="chip is-filter" data-ann="chime">${T('Chime', 'Gong')}</button><button class="chip is-filter" data-ann="bell">${T('Door bell', 'Türklingel')}</button><button class="chip is-filter" data-ann="beep">${T('Beep', 'Piep')}</button></div>`;
+  $('#c-ann').innerHTML = annHTML();
   const timers = s.timers.map(t => `<div class="item"><div><div class="t">${esc(t.name)}</div><div class="s">${fmtDur(t.remaining)} / ${fmtDur(t.total)}</div>
       <div class="bar"><i style="width:${t.total ? (100 - 100 * t.remaining / t.total) : 0}%"></i></div></div>
       <button class="btn btn-outline btn-sm" data-tcancel="${t.id}">${ico('trash')}</button></div>`).join('');
@@ -123,9 +129,21 @@ function bindOverview() {
   $$('[data-tcancel]').forEach(b => b.onclick = () => act(() => api('/api/timers/cancel', 'POST', { id: b.dataset.tcancel })));
   bindNow();
   $$('[data-sleep]').forEach(b => b.onclick = () => act(() => api('/api/sleep', 'POST', { minutes: +b.dataset.sleep }), +b.dataset.sleep ? tt('Sleep timer set', 'Schlummertimer gesetzt') : tt('Sleep timer off', 'Schlummertimer aus')));
-  $$('[data-ann]').forEach(b => b.onclick = () => act(() => api('/api/announce', 'POST', { tone: b.dataset.ann })));
+  bindAnnounce();
   f('#br-go', () => act(() => api('/api/briefing/start', 'POST', {}), tt('Briefing starts', 'Briefing beginnt')));
   f('#vo-go', () => act(() => api('/api/voice/listen', 'POST', {})));
+}
+function bindAnnounce() {
+  bindSeg($('#c-ann'));
+  const to = $('#ann-to'); if (to) to.addEventListener('change', () => { annTo = segVal('ann-to'); });
+  $$('[data-ann]').forEach(b => b.onclick = () => act(() => announce(b.dataset.ann)));
+}
+// Überall: nennt die Lautsprecher, die die Durchsage nicht angenommen haben
+async function announce(tone) {
+  const everywhere = annTo === '*' && !!$('#ann-to');
+  const r = await api('/api/announce', 'POST', everywhere ? { tone, targets: ['*'] } : { tone });
+  const missed = (r.failed || []).map(x => x.name).join(', ');
+  if (missed) toast(tt('Not reached: ', 'Nicht erreicht: ') + missed, 'error');
 }
 function bindNow() {
   $$('[data-btc]').forEach(b => b.onclick = () => act(() => api('/api/bluetooth/control', 'POST', { action: b.dataset.btc })));

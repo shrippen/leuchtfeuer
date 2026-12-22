@@ -18,7 +18,7 @@ import (
 // keinen Media-Player; angeboten werden deshalb Lautstärke (number), Stumm (switch), Radio-Sender (select),
 // Bluetooth-Kopplung (switch), Wecker-/Timer-Tasten (button), Timer und Schlummertimer (number), Messwerte und
 // "Läuft gerade" (sensor), Tastendrücke (event), der Leuchtring (light: Farbe, Helligkeit, Effekte) und Durchsagen
-// (text: Adresse einer Audiodatei/TTS oder chime | bell | beep). Optional verschlüsselt (TLS).
+// (text: Adresse einer Audiodatei/TTS, chime | bell | beep oder JSON wie POST /api/announce, auch mit targets). Optional verschlüsselt (TLS).
 
 type mqttBridge struct {
 	app    *app
@@ -184,9 +184,11 @@ func (m *mqttBridge) command(name, payload string) {
 		} else if _, ok := announceTones[payload]; ok {
 			r = announceReq{Tone: payload}
 		}
-		if err := a.ann.Play(r); err != nil {
-			log.Printf("MQTT-Durchsage: %v", err)
-		}
+		go func() { // ein stummer Peer darf die nächsten MQTT-Befehle nicht aufhalten
+			if _, err := a.ann.Send(r); err != nil {
+				log.Printf("MQTT-Durchsage: %v", err)
+			}
+		}()
 	case "ring":
 		if hw.ring != nil {
 			m.ringCommand(payload)

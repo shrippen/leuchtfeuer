@@ -1,5 +1,21 @@
 # Changelog
 
+## [Unreleased]
+
+### English
+
+Announcements can go to all your speakers at once.
+
+#### New
+- Announcements everywhere: the web interface offers "Here / Everywhere" once other speakers are added, the Home Assistant action `leuchtfeuer.announce` has `everywhere`, the API and MQTT take `targets`. No synchronous playback; speakers that are off are named, the others still play.
+
+### Deutsch
+
+Durchsagen gehen auf Wunsch an alle Lautsprecher zugleich.
+
+#### Neu
+- Durchsagen überall: Die Weboberfläche bietet „Hier / Überall“, sobald andere Lautsprecher eingetragen sind, die Home-Assistant-Aktion `leuchtfeuer.announce` hat `everywhere`, API und MQTT nehmen `targets`. Ohne Gleichlauf; ausgeschaltete Lautsprecher werden genannt, die anderen spielen trotzdem.
+
 ## [1.0.4] — 2026-12-06
 
 ### English

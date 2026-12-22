@@ -22,6 +22,9 @@ announce:
           min: 1
           max: 100
           unit_of_measurement: "%"
+    everywhere:
+      selector:
+        boolean:
 action:
   target:
     entity:

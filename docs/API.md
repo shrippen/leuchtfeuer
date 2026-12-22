@@ -114,7 +114,7 @@ The metrics, all prefixed `leuchtfeuer_`:
 | `POST /api/radio/url` | `{"name": "...", "url": "https://...", "uuid": ""}` | play any stream as web radio without saving it (Home Assistant, preview in the station search) |
 | `POST /api/radio/stop` | `{}` | stops the player (and a running briefing) |
 | `GET /api/radio/search?q=jazz&country=DE` | | station directory radio-browser.info: `[{stationuuid, name, url, countrycode, codec, bitrate, tags, votes}]` |
-| `POST /api/announce` | `{"url": "https://..."}` or `{"tone": "chime\|bell\|beep"}`, optional `volume` (%), `name` | over the music, which is lowered meanwhile |
+| `POST /api/announce` | `{"url": "https://..."}` or `{"tone": "chime\|bell\|beep"}`, optional `volume` (%), `name`, `targets` | over the music, which is lowered meanwhile. `targets`: empty = this speaker; `["*"]` = this one and all added speakers; else addresses as added, `"self"` for this one. An unknown address is a 400 and nothing plays. Answer `{"ok": true, "failed": [{"url", "name", "error"}]}`: speakers that did not take it. No synchronous playback |
 | `POST /api/action` | `{"action": "..."}` | see below |
 | `POST /api/sleep` | `{"minutes": 30}` (0 = off) | |
 | `POST /api/alarm/stop`, `/api/alarm/snooze` | `{}` | |
