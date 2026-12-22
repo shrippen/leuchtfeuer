@@ -114,7 +114,7 @@ func newTestApp(t *testing.T, start string) *testApp {
 		t.Fatal(err)
 	}
 	ta := &testApp{vol: &fakeVol{vol: 30}, pl: &fakePlayer{}, led: &fakeLED{}, now: now}
-	a := &app{cfg: cfg, st: st}
+	a := &app{cfg: cfg, st: st, client: newWebClient()}
 	a.bus = newLocalBus(a)
 	a.out = newOutputMgr(a)
 	a.out.confFile = func() string { return filepath.Join(t.TempDir(), "output.conf") }

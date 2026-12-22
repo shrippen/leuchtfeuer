@@ -91,7 +91,7 @@ func (a *app) haOptions() (map[string][]haOption, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
 	defer cancel()
 	get := func(tpl string) ([]haOption, error) {
-		s, err := newHA(a.brief.client, ha).template(ctx, tpl)
+		s, err := newHA(a.client, ha).template(ctx, tpl)
 		if err != nil {
 			return nil, err
 		}
@@ -210,7 +210,7 @@ func (a *app) haTest(url, token string) haTestResult {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
 	defer cancel()
-	c := newHA(a.brief.client, ha)
+	c := newHA(a.client, ha)
 	version, err := c.version(ctx)
 	if err != nil {
 		return haTestResult{Message: relang(err).Error()}
@@ -243,7 +243,7 @@ func (a *app) checkCalendar(u string, days int) (calCheck, error) {
 	if loc == nil {
 		loc = time.UTC
 	}
-	evs, err := a.brief.loadCalendar(ctx, u, loc)
+	evs, err := a.loadCalendar(ctx, u, loc)
 	if errors.Is(err, errCalURL) {
 		return calCheck{}, errText("keine http(s)-Adresse", "not an http(s) address")
 	}

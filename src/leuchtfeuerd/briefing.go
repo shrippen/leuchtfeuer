@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"log"
-	"net/http"
 	"net/url"
 	"strings"
 	"sync"
@@ -87,7 +86,6 @@ type briefSegment struct {
 
 type briefing struct {
 	a      *app
-	client *http.Client
 	mu     sync.Mutex
 	stop   chan struct{}
 	run    bool
@@ -99,7 +97,7 @@ type briefing struct {
 }
 
 func newBriefing(a *app) *briefing {
-	return &briefing{a: a, client: &http.Client{Timeout: 10 * time.Second}, base: map[string]string{
+	return &briefing{a: a, base: map[string]string{
 		"meteo": "https://api.open-meteo.com", "geo": "https://geocoding-api.open-meteo.com",
 		"brightsky": "https://api.brightsky.dev", "dwd": "https://opendata.dwd.de",
 	}}
@@ -173,12 +171,12 @@ func (b *briefing) tts(ctx context.Context, set BriefingSettings, ha HASettings,
 		if ha.TTSEngine == "" {
 			return "", errText("Home Assistant: TTS-Entität fehlt (z. B. tts.piper)", "Home Assistant: TTS entity missing (e.g. tts.piper)")
 		}
-		out, err := newHA(b.client, ha).post(ctx, "/api/tts_get_url", map[string]any{"engine_id": ha.TTSEngine, "message": text, "language": set.Lang})
+		out, err := newHA(b.a.client, ha).post(ctx, "/api/tts_get_url", map[string]any{"engine_id": ha.TTSEngine, "message": text, "language": set.Lang})
 		if err != nil {
 			// Viele Entitäten kennen nur Sprachen mit Region ("de-DE", z. B. Pico TTS) und antworten auf "de" mit 500;
 			// dann ohne Angabe, also in der Sprache der Entität
 			var err2 error
-			if out, err2 = newHA(b.client, ha).post(ctx, "/api/tts_get_url", map[string]any{"engine_id": ha.TTSEngine, "message": text}); err2 != nil {
+			if out, err2 = newHA(b.a.client, ha).post(ctx, "/api/tts_get_url", map[string]any{"engine_id": ha.TTSEngine, "message": text}); err2 != nil {
 				return "", err
 			}
 		}
@@ -187,7 +185,7 @@ func (b *briefing) tts(ctx context.Context, set BriefingSettings, ha HASettings,
 			return "", err
 		}
 		if r.Path != "" { // die Adresse von HA ist oft die interne; der Pfad mit unserer HA-Adresse passt sicher
-			return newHA(b.client, ha).base() + r.Path, nil
+			return newHA(b.a.client, ha).base() + r.Path, nil
 		}
 		return r.URL, nil
 	case "url":
