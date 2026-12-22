@@ -20,7 +20,7 @@ type sourceEvent struct {
 	Env    map[string]string `json:"env"`
 }
 
-var eventEnv = []string{"PLAYER_EVENT", "TRACK_ID", "NAME", "ARTISTS", "ALBUM", "VOLUME", "SINK_STATUS", "POSITION_MS", "DURATION_MS"}
+var eventEnv = []string{"PLAYER_EVENT", "TRACK_ID", "NAME", "ARTISTS", "ALBUM", "VOLUME", "SINK_STATUS", "POSITION_MS", "DURATION_MS", "COVERS"}
 
 // sendSourceEvent ist der Client (Aufruf aus den Diensten).
 func sendSourceEvent(src string, args []string) {

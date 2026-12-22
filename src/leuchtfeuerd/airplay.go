@@ -15,7 +15,8 @@ import (
 
 // Titel von AirPlay: shairport-sync schreibt Metadaten in die Pipe /run/shairport-sync-metadata (shairport.sh).
 // Jedes Element: <item><type>HEX</type><code>HEX</code><length>N</length>[<data encoding="base64">B64</data>]</item>.
-// Gebraucht werden core/minm (Titel), core/asar (Interpret), core/asal (Album) und ssnc/pend (Wiedergabe beendet).
+// Gebraucht werden core/minm (Titel), core/asar (Interpret), core/asal (Album), ssnc/PICT (Titelbild, leer = keins)
+// und ssnc/pend (Wiedergabe beendet).
 // Die Pipe wird lesend und schreibend geöffnet: so blockiert das Öffnen nicht und sie bleibt bestehen,
 // auch wenn shairport-sync neu startet.
 
@@ -46,7 +47,11 @@ func parseAirplayMeta(r *bufio.Reader, f func(airplayItem)) error {
 			c, _ := hex.DecodeString(m[2])
 			n, _ := strconv.Atoi(m[3])
 			cur = &airplayItem{Type: string(t), Code: string(c)}
-			if n == 0 {
+			inData = false
+			if n > maxCover { // zu groß: die Daten ungelesen übergehen, das Element gilt als leer
+				f(*cur)
+				cur = nil
+			} else if n == 0 {
 				f(*cur)
 				cur = nil
 			}
@@ -63,6 +68,10 @@ func parseAirplayMeta(r *bufio.Reader, f func(airplayItem)) error {
 		if inData {
 			end := strings.Contains(line, "</data>")
 			b64.WriteString(strings.TrimSuffix(strings.TrimSpace(strings.Split(line, "</data>")[0]), "\n"))
+			if b64.Len() > base64.StdEncoding.EncodedLen(maxCover) { // die Längenangabe stimmte nicht
+				cur, inData = nil, false
+				continue
+			}
 			if end {
 				cur.Data, _ = base64.StdEncoding.DecodeString(b64.String())
 				f(*cur)
@@ -91,6 +100,8 @@ func (a *app) readAirplayMeta() {
 				}
 				a.src.mu.Unlock()
 				a.src.Update("airplay", st, map[string]string{key: string(it.Data)})
+			case it.Type == "ssnc" && it.Code == "PICT":
+				a.src.SetCover("airplay", it.Data)
 			case it.Type == "ssnc" && it.Code == "pend": // Wiedergabe beendet
 				a.src.Update("airplay", "idle", nil)
 			}

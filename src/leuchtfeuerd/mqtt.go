@@ -191,6 +191,8 @@ func (m *mqttBridge) command(name, payload string) {
 		if hw.ring != nil {
 			m.ringCommand(payload)
 		}
+	default:
+		m.controlCommand(name, payload)
 	}
 	m.publishState()
 }
@@ -316,6 +318,7 @@ func (m *mqttBridge) publishState() {
 	m.publish("source", src, true)
 	m.publish("title", stitle, true)
 	m.publish("artist", sartist, true)
+	m.publishControls()
 	m.publish("sleep_minutes", strconv.Itoa((a.sch.SleepRemaining()+59)/60), true)
 	m.publish("ring", m.ringState(), true)
 	ws := a.wifiFn()
@@ -347,7 +350,9 @@ func (m *mqttBridge) discover(prefix string) {
 		cfg["unique_id"] = "leuchtfeuer_" + m.id + "_" + obj
 		cfg["object_id"] = "leuchtfeuer_" + obj
 		cfg["device"] = dev
-		cfg["availability_topic"] = m.base + "/status"
+		if cfg["availability"] == nil {
+			cfg["availability_topic"] = m.base + "/status"
+		}
 		b, _ := json.Marshal(cfg)
 		m.mu.Lock()
 		c := m.c
@@ -389,6 +394,7 @@ func (m *mqttBridge) discover(prefix string) {
 	put("button", "chime", map[string]any{"name": "Gong", "command_topic": T("chime/press"), "icon": "mdi:bell-ring"})
 	put("button", "briefing", map[string]any{"name": "Briefing abspielen", "command_topic": T("briefing/press"), "icon": "mdi:weather-sunset-up"})
 	put("button", "voice", map[string]any{"name": "Sprachassistent zuhören", "command_topic": T("voice/press"), "icon": "mdi:microphone"})
+	m.discoverControls(put)
 	// Erweiterungen des Geräts; fehlt eine, wird ihre Entität entfernt (leere Konfiguration)
 	drop := func(comp, obj string) {
 		m.mu.Lock()

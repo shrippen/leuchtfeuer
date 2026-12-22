@@ -32,7 +32,8 @@ sessioncontrol = {
 };
 metadata = {
   enabled = "yes";
-  include_cover_art = "no";
+  include_cover_art = "yes";
+  cover_art_cache_directory = "";
   pipe_name = "${LEUCHTFEUER_RUN:-/run}/shairport-sync-metadata";
 };
 alsa = { output_device = "leuchtfeuer_airplay"; };

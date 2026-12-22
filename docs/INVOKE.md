@@ -239,7 +239,10 @@ keeps its own software volume on top). Logs are in `/data/leuchtfeuer/log/` on t
   and any stream or file address as sound (e.g. a file on your music server).
 - **Sleep timer:** Overview, 15-90 minutes: the music fades out over 30 s and every source stops.
 - **Now playing:** title and artist of Spotify, AirPlay, Bluetooth, Cast and web radio; UPnP, Sendspin, Tidal and
-  Snapcast show as playing while they use the speaker. Bluetooth can be paused and skipped from the web interface.
+  Snapcast show as playing while they use the speaker. AirPlay and Spotify show cover art. Buttons appear only where
+  they work: Bluetooth (pause/play, previous, next), web radio (pause stops, play resumes the last station,
+  previous/next go through the saved ones) and Cast (pause/play). Spotify, AirPlay, UPnP, Sendspin, Tidal and Snapcast
+  are controlled from the playing device.
 - **Sources and volume** (Settings): when a second source starts, the newest plays and the others pause (Bluetooth and
   Cast really pause, web radio stops, the rest are muted until they start again, and come back 5 s after the newest one
   ends). *All play together* restores the old behaviour. A highest volume overall and per source, and a start volume per

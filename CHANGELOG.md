@@ -1,5 +1,21 @@
 # Changelog
 
+## [Unreleased]
+
+### English
+
+#### New
+- Player buttons: pause, resume, previous and next for Bluetooth and web radio, pause and resume for Cast, shown only where they work. Web interface, Home Assistant media player, MQTT and `POST /api/source/control`. Spotify, AirPlay, UPnP, Sendspin, Tidal and Snapcast have none: control them from the playing device.
+- Cover art for AirPlay and Spotify, in the web interface and in Home Assistant. For Spotify the speaker fetches the image over https from `i.scdn.co`.
+- The web interface can be added to the home screen.
+
+### Deutsch
+
+#### Neu
+- Player-Tasten: Pause, Weiter, Zurück und Nächster bei Bluetooth und Webradio, Pause und Weiter bei Cast, nur wo sie wirken. In Weboberfläche, Home-Assistant-Mediaplayer, MQTT und `POST /api/source/control`. Spotify, AirPlay, UPnP, Sendspin, Tidal und Snapcast haben keine: Sie werden am abspielenden Gerät bedient.
+- Titelbilder bei AirPlay und Spotify, in der Weboberfläche und in Home Assistant. Bei Spotify holt der Lautsprecher das Bild per https von `i.scdn.co`.
+- Die Weboberfläche lässt sich auf den Startbildschirm legen.
+
 ## [1.0.4] — 2026-12-06
 
 ### English

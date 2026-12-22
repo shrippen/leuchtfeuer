@@ -248,8 +248,10 @@ Das Drehrad regelt alle Quellen; der Lautstärkeregler in Spotify, AirPlay, Cast
   jede Stream- oder Datei-Adresse als Ton (z. B. eine Datei auf dem Musikserver).
 - **Schlummertimer:** Übersicht, 15-90 Minuten: die Musik wird über 30 s leiser und alle Quellen halten an.
 - **Läuft gerade:** Titel und Interpret von Spotify, AirPlay, Bluetooth, Cast und Webradio; UPnP, Sendspin, Tidal und
-  Snapcast erscheinen als spielend, solange sie den Lautsprecher nutzen. Bluetooth lässt sich in der Weboberfläche anhalten
-  und weiterschalten.
+  Snapcast erscheinen als spielend, solange sie den Lautsprecher nutzen. AirPlay und Spotify zeigen das Titelbild.
+  Tasten gibt es nur, wo sie wirken: Bluetooth (Pause/Weiter, Zurück, Nächster), Webradio (Pause stoppt, Weiter spielt
+  den letzten Sender, Zurück/Nächster gehen durch die gespeicherten) und Cast (Pause/Weiter). Spotify, AirPlay, UPnP,
+  Sendspin, Tidal und Snapcast werden am abspielenden Gerät bedient.
 - **Quellen und Lautstärke** (Einstellungen): Beginnt eine zweite Quelle, spielt die neueste, die anderen pausieren
   (Bluetooth und Cast halten wirklich an, das Webradio stoppt, die übrigen sind stumm, bis sie wieder beginnen, und kommen
   5 s nach dem Ende der neuesten zurück). *Alle spielen zusammen* stellt das alte Verhalten her. Höchste Lautstärke gesamt und

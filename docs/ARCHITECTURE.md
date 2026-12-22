@@ -182,7 +182,7 @@ set itself count as echoes for 2 s on both sides, so late echoes of quick steps 
 `btagent` also reads the phone's AVRCP player (`org.bluez.MediaPlayer1`: status, title, artist, album) and reports it with
 `POST /source`, as playing only while an incoming A2DP stream from the same phone is active (a phone that plays over
 AirPlay counts as paused); it pauses the phone on the bus event `claim` from another source and takes `bt-control` (play, pause,
-next, previous) from the web interface.
+next, previous) from the web interface, Home Assistant and MQTT. Player buttons and cover art: `control.go`, `cover.go`.
 
 ## Cast receiver (`src/castrecv`)
 

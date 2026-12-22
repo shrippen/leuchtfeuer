@@ -39,7 +39,8 @@ Der Ton kann auch an eine andere Soundkarte (HDMI, USB) oder einen **Bluetooth-L
 Port 80 auf dem Invoke, sonst 8080; optional HTTPS, Design [Kante](https://github.com/shrippen/Kante), Englisch/Deutsch, live
 aktualisiert. Beim ersten Start fragt ein **Einrichtungsassistent** nach Name, Zeitzone, Ort, Sendern und Home Assistant.
 
-- **Läuft gerade** (Titel und Interpret von Spotify, AirPlay, Bluetooth, Cast, Webradio) und Lautstärke
+- **Läuft gerade** (Titel und Interpret von Spotify, AirPlay, Bluetooth, Cast, Webradio; Titelbild bei AirPlay und Spotify),
+  Pause, Weiter und Springen, wo die Quelle es kann (Bluetooth, Webradio; Cast: Pause und Weiter), und Lautstärke
 - **Webradio** mit **Sendersuche** (radio-browser.info) und Lieblingssendern auf Tasten
 - **Wecker** (Anstieg, Schlummern, Radio, Signalton oder jede Stream-Adresse, nicht an Feiertagen, einmal aussetzen,
   Ausblenden), **Timer** und ein **Schlummertimer**

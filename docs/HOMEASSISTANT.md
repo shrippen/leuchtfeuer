@@ -31,7 +31,7 @@ Integration verbindet sich selbst wieder (2 bis 60 s Abstand).
 
 | Entität | Inhalt |
 |---|---|
-| `media_player` | Zustand (spielt, pausiert, puffert, bereit), Lautstärke, Stumm, Titel/Interpret der aktiven Quelle, Senderliste als Quellen, Stopp, Medien durchsuchen (Audio aus den Medienquellen von Home Assistant), `play_media` als Webradio-Stream oder als Durchsage (`announce: true`, z. B. für TTS) |
+| `media_player` | Zustand (spielt, pausiert, puffert, bereit), Lautstärke, Stumm, Titel/Interpret der aktiven Quelle, Senderliste als Quellen, Stopp, Pause, Weiter, Nächster und Zurück (nur wenn die Quelle es kann, siehe [API](API.md#player-buttons-and-cover-art)), Titelbild (AirPlay, Spotify), Medien durchsuchen (Audio aus den Medienquellen von Home Assistant), `play_media` als Webradio-Stream oder als Durchsage (`announce: true`, z. B. für TTS) |
 | `button` | Briefing, Zuhören (Sprachassistent), Alles stoppen, Gong |
 | `sensor` | SoC-Temperatur, WLAN-Signal (Diagnose), nächster Wecker (Zeitpunkt), aktive Quelle, Sprachassistent (Zustand), zuletzt gehört (Diagnose) |
 | `switch` | Mikrofon des Sprachassistenten (an = nicht stumm) |
@@ -57,7 +57,8 @@ data:
 
 ## Verhältnis zur MQTT-Erkennung
 
-Die MQTT-Erkennung (Weboberfläche > Home Assistant) bleibt unverändert und kann parallel laufen. Sie liefert einzelne
+Die MQTT-Erkennung (Weboberfläche > Home Assistant) kann parallel laufen. Ihre vier Player-Tasten (Pause, Weiter,
+Nächster, Zurück; Thema `leuchtfeuer/<id>/control/set`) sind nur verfügbar, wenn die Quelle im Vordergrund sie kann. Sie liefert einzelne
 Entitäten (Lautstärke als Zahl, Leuchtring als Licht und Tasten-Ereignisse – nur bei Geräten, die sie haben –, Timer ...) und braucht einen MQTT-Broker. Diese
 Integration braucht keinen Broker und bringt einen echten `media_player`: TTS und Durchsagen aus Automationen,
 Medienbrowser, Senderauswahl und die Media-Karte im Dashboard. Wer beides nutzt, bekommt zwei Geräte für denselben

@@ -45,7 +45,7 @@ curl -H "Authorization: Bearer $KEY" -H 'Content-Type: application/json' -d '{"v
 | `wamp` | same as `device.linkOK` (kept for older clients) |
 | `output` | chosen output of the sound chain: `{id: "default"\|"card:<n>"\|"bt:<MAC>", name, ok}`; `ok` is false while a Bluetooth speaker is not connected |
 | `player` | the speaker's own player: `{kind, name, state, title}`; `kind` is `radio`, `alarm`, `timer`, `briefing` or `""`; `state` is `idle`, `buffering`, `playing` or `reconnecting` |
-| `sources` | sources that are playing or paused, playing first: `[{name, state, title, artist, album, since, muted}]`. Names: `spotify upnp cast airplay bluetooth sendspin tidal snapcast radio alarm announce briefing measure`. `muted` means paused because another source took over |
+| `sources` | sources that are playing or paused, playing first: `[{name, state, title, artist, album, since, muted, controls[], cover}]`; `controls` lists the player buttons the source can do right now (`play pause next previous`, empty = none), `cover` is the key of its cover art (absent = none). Names: `spotify upnp cast airplay bluetooth sendspin tidal snapcast radio alarm announce briefing measure`. `muted` means paused because another source took over |
 | `activeSource` | the source in front (`""` = none) |
 | `alarm` | `{active, name, state: ringing\|snoozed\|idle, snoozeUntil}` |
 | `nextAlarm`, `nextAlarmName` | next alarm (RFC 3339) |
@@ -121,6 +121,8 @@ The metrics, all prefixed `leuchtfeuer_`:
 | `POST /api/alarms/skip` | `{"id": "...", "skip": true}` | skip an alarm's next date once (or undo the skip) |
 | `POST /api/timers` | `{"name": "Tea", "seconds": 240}` | |
 | `POST /api/timers/cancel` | `{"id": "..."}` (`"*"` = all) | |
+| `POST /api/source/control` | `{"action": "play\|pause\|next\|previous", "source": "cast"}` | player button; without `source` the one in front (else the first listed). Only what the source lists in `controls`, otherwise 400 with the reason. See below |
+| `GET /api/source/cover?source=airplay&k=<cover>` | | cover art of a source (JPEG or PNG), 404 without one; `source` as above, `k` only keeps browser caches apart |
 | `POST /api/bluetooth/pairing` | `{"action": "open\|close\|toggle"}` | |
 | `POST /api/bluetooth/control` | `{"action": "play\|pause\|stop\|next\|previous"}` | the connected phone (AVRCP) |
 | `POST /api/briefing/start`, `/api/briefing/stop` | `{}` | |
@@ -150,6 +152,17 @@ The metrics, all prefixed `leuchtfeuer_`:
 
 **Buttons:** a button can also have the press types `double` and `triple`. Once one of them is mapped, a short press
 waits 450 ms for more presses.
+
+### Player buttons and cover art
+
+| Source | Buttons | Cover art |
+|---|---|---|
+| Bluetooth | pause or play, next, previous (only with an AVRCP player on the phone) | no |
+| Web radio | pause (stops the stream), play (the last station), next and previous (the saved stations, if there are two or more) | no |
+| Cast | pause or play; skipping is up to the sender | no (the sender names arbitrary addresses) |
+| AirPlay | none (shairport-sync has no remote control here) | yes, from the sender, at most 2 MB, kept in memory |
+| Spotify | none (librespot has no local control) | yes: the speaker fetches it over https from `i.scdn.co` |
+| UPnP/DLNA, Sendspin, Tidal, Snapcast | none: use the controlling app | no |
 
 ## Output (sound card, Bluetooth speaker)
 
@@ -265,10 +278,10 @@ castrecv; Go client `src/lfbus`). HTTP on the Unix socket `$LEUCHTFEUER_RUN/leuc
 
 | Request | Body / answer |
 |---|---|
-| `GET /events` | Server-Sent Events. First `volume` with the current state, then: `volume {volume, muted, known}`, `claim {source}` (a source starts; others pause), `bt-pairing {action: open\|close\|toggle}`, `bt-control {action: play\|pause\|stop\|next\|previous}`, `button {name, value}` (devices with buttons). A comment line every 25 s. |
+| `GET /events` | Server-Sent Events. First `volume` with the current state, then: `volume {volume, muted, known}`, `claim {source}` (a source starts; others pause), `bt-pairing {action: open\|close\|toggle}`, `bt-control {action: play\|pause\|stop\|next\|previous}`, `cast-control {action: play\|pause}`, `button {name, value}` (devices with buttons). A comment line every 25 s. |
 | `GET /state` | `{volume, muted, known}` |
 | `POST /volume` | `{volume}` or `{delta}` or `{muted}` |
-| `POST /source` | `{name, state, title, artist, album}`: state of a source (now playing, source rule) |
+| `POST /source` | `{name, state, title, artist, album, controls}` (`controls`: Bluetooth and Cast only): state of a source (now playing, source rule) |
 | `POST /ring` | `{animation, repeat}`: `bt_open`, `bt_closed`, `alarm`, `timer`, `success`; no effect without a ring |
 | `POST /bt` | btagent reports `{devices[{addr, name, paired, connected, rssi}], scanning, busy, error}` (speakers it sees) and gets `{ok, want}` back: the speaker that should be connected (output `bt:…`), `""` = none |
 

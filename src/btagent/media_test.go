@@ -3,6 +3,7 @@ package main
 import (
 	"errors"
 	"github.com/godbus/dbus/v5"
+	"reflect"
 	"testing"
 )
 
@@ -162,5 +163,25 @@ func TestMediaPauseRechecksRouteInsteadOfCachedPlaying(t *testing.T) {
 	m.control("pause")
 	if len(calls) != 2 {
 		t.Fatalf("used stale player after read failure: %v", calls)
+	}
+}
+
+// Tasten nur mit AVRCP-Player, und nicht, solange das Handy woanders spielt.
+func TestMediaControls(t *testing.T) {
+	for _, c := range []struct {
+		player            dbus.ObjectPath
+		status, transport string
+		want              []string
+	}{
+		{playerA, "playing", "active", []string{"pause", "next", "previous"}},
+		{playerA, "paused", "idle", []string{"play", "next", "previous"}},
+		{playerA, "playing", "idle", []string{}},
+		{"", "", "active", nil},
+	} {
+		_, s := selectMedia(mediaFixture(phoneA, c.player, c.status, c.transport), "")
+		got, _ := s["controls"].([]string)
+		if !reflect.DeepEqual(got, c.want) {
+			t.Errorf("%s/%s: %v statt %v", c.status, c.transport, got, c.want)
+		}
 	}
 }

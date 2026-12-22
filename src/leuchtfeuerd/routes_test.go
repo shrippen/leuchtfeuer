@@ -80,6 +80,8 @@ var allRoutes = []routeCase{
 	{"/api/sleep", http.MethodGet, 405, "", false},
 	{"/api/alarms/skip", http.MethodGet, 405, "", false},
 	{"/api/bluetooth/control", http.MethodGet, 405, "", false},
+	{"/api/source/control", http.MethodGet, 405, "", false},
+	{"/api/source/cover", "", 0, "", false},
 	{"/api/backup", "", 0, "", true},
 	{"/api/diag", "", 0, "", false},
 	{"/api/restore", "", 0, "", true},

@@ -25,6 +25,7 @@ from homeassistant.components.media_player import (
     ATTR_MEDIA_VOLUME_LEVEL,
     ATTR_MEDIA_VOLUME_MUTED,
     DOMAIN as MP_DOMAIN,
+    MediaPlayerEntityFeature,
     SERVICE_PLAY_MEDIA,
     SERVICE_SELECT_SOURCE,
     MediaPlayerState,
@@ -32,6 +33,8 @@ from homeassistant.components.media_player import (
 from homeassistant.config_entries import SOURCE_REAUTH, ConfigEntryState
 from homeassistant.const import (
     ATTR_ENTITY_ID,
+    SERVICE_MEDIA_NEXT_TRACK,
+    SERVICE_MEDIA_PAUSE,
     SERVICE_MEDIA_STOP,
     SERVICE_TURN_OFF,
     SERVICE_VOLUME_MUTE,
@@ -282,3 +285,29 @@ async def test_setup_auth_failed(hass: HomeAssistant, aioclient_mock, mock_entry
     mock_entry.add_to_hass(hass)
     assert not await hass.config_entries.async_setup(mock_entry.entry_id)
     assert mock_entry.state is ConfigEntryState.SETUP_ERROR
+
+
+async def test_player_controls(hass: HomeAssistant, setup, aioclient_mock) -> None:
+    """Tasten und Titelbild erscheinen nur, wenn die Quelle sie meldet."""
+    aioclient_mock.post(f"{HOST}/api/source/control", json={"ok": True})
+    extra = (
+        MediaPlayerEntityFeature.PAUSE
+        | MediaPlayerEntityFeature.PLAY
+        | MediaPlayerEntityFeature.NEXT_TRACK
+        | MediaPlayerEntityFeature.PREVIOUS_TRACK
+    )
+    assert not hass.states.get(MP).attributes["supported_features"] & extra
+    assert "entity_picture" not in hass.states.get(MP).attributes
+
+    status = copy.deepcopy(STATUS)
+    status["sources"] = [{"name": "bluetooth", "state": "playing", "controls": ["pause", "next"], "cover": "abc"}]
+    status["activeSource"] = "bluetooth"
+    _push(hass, setup, status)
+    await hass.async_block_till_done()
+    attrs = hass.states.get(MP).attributes
+    assert attrs["supported_features"] & extra == MediaPlayerEntityFeature.PAUSE | MediaPlayerEntityFeature.NEXT_TRACK
+    assert "entity_picture" in attrs
+
+    for service, action in ((SERVICE_MEDIA_PAUSE, "pause"), (SERVICE_MEDIA_NEXT_TRACK, "next")):
+        await hass.services.async_call(MP_DOMAIN, service, {ATTR_ENTITY_ID: MP}, blocking=True)
+        assert _last_post(aioclient_mock) == ("/api/source/control", {"source": "bluetooth", "action": action})
