@@ -101,7 +101,7 @@ drücken. Ein Raspberry Pi leitet vor einem Invoke; unter Gleichen leitet der, d
 - Was auf dem leitenden Lautsprecher spielt, spielt auf allen, rund eine Sekunde später. Webradio, Spotify, AirPlay und
   die anderen Quellen gehen an den leitenden Lautsprecher.
 - Lautstärke, Wecker, Timer, Durchsagen und Briefing bleiben je Raum. Wecker, Timer und Briefing auf dem leitenden
-  Lautsprecher beenden dessen Webradio und damit das der Gruppe; ein Sender nach dem Briefing spielt in allen Räumen.
+  Lautsprecher beenden dessen Webradio und damit das der Gruppe; ein Sender nach einem von Hand gestarteten Briefing spielt in allen Räumen.
 - Die anderen müssen den leitenden über TCP-Port 1714 und seine Weboberfläche erreichen. Der Ton ist nicht verschlüsselt.
 - Die Gruppe gilt, bis du sie auflöst oder der leitende Lautsprecher neu startet. Ist er eine Minute lang nicht
   erreichbar, spielen die anderen wieder für sich.
