@@ -177,12 +177,10 @@ func (m *mqttBridge) command(name, payload string) {
 			a.sch.SetSleep(clamp(int(v), 0, 600))
 		}
 	case "announce":
-		r := announceReq{URL: payload}
-		if strings.HasPrefix(payload, "{") {
-			r = announceReq{}
-			json.Unmarshal([]byte(payload), &r)
-		} else if _, ok := announceTones[payload]; ok {
-			r = announceReq{Tone: payload}
+		r, err := mqttAnnounce(payload)
+		if err != nil {
+			log.Printf("MQTT-Durchsage: %v", err)
+			return
 		}
 		go func() { // ein stummer Peer darf die nächsten MQTT-Befehle nicht aufhalten
 			if _, err := a.ann.Send(r); err != nil {
@@ -412,4 +410,17 @@ func (m *mqttBridge) discover(prefix string) {
 	} else {
 		drop("event", "button")
 	}
+}
+
+// mqttAnnounce liest eine Durchsage: JSON wie POST /api/announce, Name eines Signaltons oder Adresse.
+func mqttAnnounce(payload string) (announceReq, error) {
+	if strings.HasPrefix(payload, "{") {
+		var r announceReq
+		err := json.Unmarshal([]byte(payload), &r)
+		return r, err
+	}
+	if _, ok := announceTones[payload]; ok {
+		return announceReq{Tone: payload}, nil
+	}
+	return announceReq{URL: payload}, nil
 }

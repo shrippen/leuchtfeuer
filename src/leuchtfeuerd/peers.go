@@ -120,6 +120,7 @@ func peerClient(fp string, seen *string) *http.Client {
 			}},
 		DialContext:         (&net.Dialer{Timeout: 4 * time.Second}).DialContext,
 		TLSHandshakeTimeout: 4 * time.Second,
+		DisableKeepAlives:   true, // jeder Aufruf baut einen eigenen Transport: die Verbindung bliebe sonst auf beiden Geräten offen
 	}
 	return &http.Client{Transport: tr, Timeout: 8 * time.Second}
 }

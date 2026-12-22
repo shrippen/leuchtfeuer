@@ -2,11 +2,13 @@ package main
 
 import (
 	"io"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -156,6 +158,42 @@ func TestAnnounceFile(t *testing.T) {
 	if len(one.requests()) != 0 {
 		t.Fatal("Datei weitergeleitet")
 	}
+}
+
+// Unlesbares JSON spielt nicht einfach nur hier.
+func TestAnnounceMQTTBadJSON(t *testing.T) {
+	if r, err := mqttAnnounce(`{"tone":"bell","targets":"*"}`); err == nil {
+		t.Fatalf("angenommen: %+v", r)
+	}
+}
+
+// Jede Durchsage schließt ihre Verbindung zum anderen Lautsprecher wieder.
+func TestPeerClosesConnection(t *testing.T) {
+	var open atomic.Int32
+	srv := httptest.NewUnstartedServer(http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) { writeJSON(rw, map[string]bool{"ok": true}) }))
+	srv.Config.ConnState = func(_ net.Conn, s http.ConnState) {
+		switch s {
+		case http.StateNew:
+			open.Add(1)
+		case http.StateClosed:
+			open.Add(-1)
+		}
+	}
+	srv.Start()
+	defer srv.Close()
+	a := announceApp(t, map[string]string{"Bad": srv.URL})
+	for range 5 {
+		if _, err := a.ann.Send(announceReq{Tone: "bell", Targets: []string{targetAll}}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for range 100 {
+		if open.Load() == 0 {
+			return
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	t.Fatalf("%d Verbindungen bleiben offen", open.Load())
 }
 
 func TestAnnounceMQTT(t *testing.T) {
