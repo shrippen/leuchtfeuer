@@ -16,10 +16,12 @@ import http.server
 import json
 import os
 import re
+import ssl
 import subprocess
 import sys
 import threading
 import time
+import urllib.error
 import urllib.parse
 import urllib.request
 
@@ -31,11 +33,14 @@ SETTINGS = "/boot/firmware/leuchtfeuer.txt"
 COUNTRIES = "/usr/share/zoneinfo/iso3166.tab"
 PORT = 80
 HOTSPOT = "leuchtfeuer-setup"      # Name der Verbindung in NetworkManager
+NEW_WIFI = "leuchtfeuer-new"        # so heißt ein WLAN, bis die Verbindung steht
 HOTSPOT_IP = "10.42.0.1"           # vergibt NetworkManager für geteilte Verbindungen
 DEFAULT_PASSWORD = "leuchtfeuer"
 WAIT_NETWORK = 90                  # so lange darf ein bekanntes Netz brauchen
 WINDOW = 600
 RETRY = 60
+TRIES = 3                          # Versuche beim Verbinden; bei der Installation, bis wieder ein WLAN zur Wahl steht
+STEP = 2                           # Abstand beim Warten auf die WLAN-Schnittstelle
 SHOW_RESULT = 900                  # so lange bleibt die Seite nach dem Ende stehen
 MIN_PASSWORD = 6                   # wie leuchtfeuerd (minPassLen)
 MIME = {".css": "text/css", ".js": "text/javascript", ".svg": "image/svg+xml", ".ttf": "font/ttf", ".woff2": "font/woff2"}
@@ -46,7 +51,8 @@ def log(msg):
 
 
 def run(*cmd, stdin=None):
-    r = subprocess.run(cmd, input=stdin, capture_output=True, text=True, check=False)
+    env = {**os.environ, "LC_ALL": "C.UTF-8"}   # englische Meldungen, Umlaute in WLAN-Namen
+    r = subprocess.run(cmd, input=stdin, capture_output=True, text=True, check=False, env=env)
     return r.returncode == 0, r.stdout, r.stderr.strip()
 
 
@@ -72,15 +78,28 @@ class Network:
                 return dev
         return ""
 
-    def scan(self):
-        """Namen der WLANs ringsum, stärkstes zuerst. Geht nicht, während das eigene WLAN läuft."""
-        out = run("nmcli", "-t", "-f", "SSID", "device", "wifi", "list", "--rescan", "yes")[1]
-        names = [re.sub(r"\\(.)", r"\1", n) for n in out.splitlines()]
-        return list(dict.fromkeys(n for n in names if n))
-
-    def open_hotspot(self, dev, password):
+    def switch_on(self, dev):
+        """Raspberry Pi OS liefert das WLAN ausgeschaltet aus; wartet, bis die Schnittstelle bereit ist."""
         run("rfkill", "unblock", "wifi")
         run("nmcli", "radio", "wifi", "on")
+        for _ in range(10):
+            states = dict(line.partition(":")[::2] for line in run("nmcli", "-t", "-f", "DEVICE,STATE", "device")[1].splitlines())
+            if states.get(dev) not in (None, "unavailable", "unmanaged"):
+                return
+            time.sleep(STEP)
+
+    def scan(self, dev):
+        """Namen der WLANs ringsum, stärkstes zuerst. Geht nicht, während das eigene WLAN läuft."""
+        self.switch_on(dev)
+        for _ in range(3):   # kurz nach dem Einschalten ist die erste Liste oft leer
+            out = run("nmcli", "-t", "-f", "SSID", "device", "wifi", "list", "--rescan", "yes")[1]
+            names = [re.sub(r"\\(.)", r"\1", n) for n in out.splitlines() if n]
+            if names:
+                return list(dict.fromkeys(names))
+            time.sleep(STEP)
+        return []
+
+    def open_hotspot(self, dev, password):
         mac = open(f"/sys/class/net/{dev}/address", encoding="ascii").read().strip().replace(":", "").upper()
         name = f"Leuchtfeuer-{mac[-4:]}"
         ok, _, err = run("nmcli", "device", "wifi", "hotspot", "ifname", dev, "con-name", HOTSPOT, "ssid", name, "password", password)
@@ -90,19 +109,29 @@ class Network:
     def close_hotspot(self):
         run("nmcli", "connection", "delete", HOTSPOT)
 
-    def join(self, dev, ssid, password, country):
+    def join(self, dev, ssid, password, country, hidden):
+        """Verbindet unter eigenem Namen: Scheitert es, bleibt ein schon bekanntes WLAN gleichen Namens, wie es war."""
         if country:
             run("raspi-config", "nonint", "do_wifi_country", country)
-        cmd = ["nmcli", "--wait", "45", "device", "wifi", "connect", ssid, "ifname", dev]
-        if password:
-            cmd += ["password", password]
-        run("nmcli", "device", "wifi", "rescan")
-        time.sleep(4)
-        ok, _, err = run(*cmd)
-        if not ok:   # gibt das falsche Passwort nicht weiter an den nächsten Start
-            run("nmcli", "connection", "delete", ssid)
+        cmd = ["nmcli", "--wait", "45", "device", "wifi", "connect", ssid, "ifname", dev, "name", NEW_WIFI]
+        cmd += (["password", password] if password else []) + (["hidden", "yes"] if hidden else [])
+        run("nmcli", "connection", "delete", NEW_WIFI)   # Rest eines Stromausfalls
+        ok, err = self.connect(cmd, dev, ssid)
+        if ok:
+            run("nmcli", "connection", "modify", NEW_WIFI, "connection.id", ssid)
+        else:
+            run("nmcli", "connection", "delete", NEW_WIFI)
         log(f"WLAN {ssid}: {'verbunden' if ok else err}")
         return ok
+
+    def connect(self, cmd, dev, ssid):
+        for _ in range(TRIES):   # gleich nach dem eigenen WLAN fehlt das Netz oft noch in der Liste
+            run("nmcli", "device", "wifi", "rescan", "ifname", dev, "ssid", ssid)   # gezielt: Ein verstecktes meldet sich nur so
+            time.sleep(3 * STEP)
+            ok, _, err = run(*cmd)
+            if ok or "No network" not in err:
+                break
+        return ok, err
 
 
 class Speaker:
@@ -126,18 +155,31 @@ class Speaker:
         open(DONE, "w", encoding="ascii").close()
         return True
 
+    def setting(self, key, default):
+        try:
+            m = re.search(rf'^{key}="?([^"\n]+)', open(f"{DIR}/config", encoding="utf-8").read(), re.M)
+        except OSError:
+            m = None
+        return m.group(1) if m else default
+
     def web_port(self):
-        m = re.search(r'^WEB_PORT="?(\d+)', open(f"{DIR}/config", encoding="utf-8").read(), re.M) if os.path.exists(f"{DIR}/config") else None
-        return int(m.group(1)) if m else 8080
+        return int(self.setting("WEB_PORT", "8080"))
 
     def check_password(self, password):
         """Fragt die Weboberfläche; die sperrt nach fünf falschen Versuchen."""
-        req = urllib.request.Request(f"http://127.0.0.1:{self.web_port()}/api/login", json.dumps({"password": password}).encode(),
-                                     {"Content-Type": "application/json"})
-        try:
-            return urllib.request.urlopen(req, timeout=10).status == 200
-        except OSError:
-            return False
+        urls = [f"http://127.0.0.1:{self.web_port()}"]
+        if self.setting("WEB_TLS", "") in ("on", "acme"):   # der HTTP-Port leitet dann nur um, außer das Zertifikat fehlt
+            urls.insert(0, f"https://127.0.0.1:{self.setting('WEB_TLS_PORT', '443')}")
+        own = ssl._create_unverified_context()   # das Zertifikat gilt nicht für 127.0.0.1; die Anfrage verlässt das Gerät nicht
+        for url in urls:
+            req = urllib.request.Request(f"{url}/api/login", json.dumps({"password": password}).encode(), {"Content-Type": "application/json"})
+            try:
+                return urllib.request.urlopen(req, timeout=10, context=own if url.startswith("https") else None).status == 200
+            except urllib.error.HTTPError:
+                return False
+            except OSError as e:
+                log(f"Weboberfläche {url}: {e}")
+        return False
 
 
 def bad_speaker(name, password):
@@ -149,7 +191,7 @@ def bad_speaker(name, password):
     return None
 
 
-def bad_wifi(ssid, key, country):
+def bad_wifi(ssid, key, country, **_):
     if not ssid or ssid.startswith("-") or (key and not 8 <= len(key) <= 64):
         return "Choose a Wi-Fi; its password has 8 to 64 characters.", "Wähle ein WLAN; sein Passwort hat 8 bis 64 Zeichen."
     if not re.fullmatch(r"[A-Z]{2}", country):
@@ -166,7 +208,7 @@ class Setup:
         self.wifi_dev = ""          # gesetzt, solange die Seite nach einem WLAN fragt
         self.networks = []
         self.error = ("", "")
-        self.answer = {}            # name, password: bis zur Installation; ssid, key, country: bis zum Verbinden
+        self.answer = {}            # name, password: bis zur Installation; ssid, key, country, hidden: bis zum Verbinden
         self.arrived = threading.Event()
         self.touched = time.monotonic()
 
@@ -174,7 +216,8 @@ class Setup:
         """Prüft die Eingaben. Gibt den Fehler als (englisch, deutsch) zurück oder None."""
         new = not self.speaker.installed()
         password, name = form.get("password", ""), form.get("name", "").strip()
-        wifi = {"ssid": form.get("other", "").strip() or form.get("ssid", ""), "key": form.get("key", ""), "country": form.get("country", "")}
+        wifi = {"ssid": form.get("other", "").strip() or form.get("ssid", ""), "key": form.get("key", ""), "country": form.get("country", ""),
+                "hidden": bool(form.get("other", "").strip())}
         bad = (new and bad_speaker(name, password)) or (self.wifi_dev and bad_wifi(**wifi))
         if bad:
             return bad
@@ -186,11 +229,11 @@ class Setup:
         return None
 
     def ask(self, window=None):
-        """Wartet auf Antworten, höchstens window Sekunden nach dem letzten Aufruf der Seite."""
+        """Wartet auf Antworten; mit window höchstens so viele Sekunden nach dem letzten Aufruf der Seite und nur ohne Netz."""
         self.phase, self.touched = "ask", time.monotonic()
         self.arrived.clear()
-        while not self.arrived.wait(5):
-            if window and time.monotonic() - self.touched > window:
+        while not self.arrived.wait(min(5, RETRY)):
+            if window and (self.net.online() or time.monotonic() - self.touched > window):
                 return False
         return True
 
@@ -199,7 +242,7 @@ class Setup:
         if not dev:
             time.sleep(RETRY)
             return
-        self.networks = self.net.scan()
+        self.networks = self.net.scan(dev)
         if not self.net.open_hotspot(dev, setup_password()):
             time.sleep(RETRY)
             return
@@ -211,19 +254,23 @@ class Setup:
         if not got:
             return
         a = self.answer
-        ok = self.net.join(dev, a.pop("ssid"), a.pop("key"), a.pop("country"))
+        ok = self.net.join(dev, a.pop("ssid"), a.pop("key"), a.pop("country"), a.pop("hidden"))
         self.error = ("", "") if ok else ("That Wi-Fi did not work. Is the password right?", "Mit diesem WLAN ging es nicht. Stimmt das Passwort?")
 
     def install(self):
+        """Wahr, wenn alles steht. Nach TRIES Fehlschlägen falsch: Vielleicht hat das WLAN kein Internet."""
         if "password" not in self.answer:
             self.ask()
         self.phase = "install"
-        while not self.speaker.install(self.answer["name"], self.answer["password"]):
+        for _ in range(TRIES):
+            if self.speaker.install(self.answer["name"], self.answer["password"]):
+                self.answer, self.error, self.phase = {}, ("", ""), "done"
+                return True
             log(f"Installation gescheitert, neuer Versuch in {RETRY} s")
             self.error = ("The installation failed, trying again. Does the speaker have internet access?",
                           "Die Installation ist gescheitert, neuer Versuch. Hat der Lautsprecher Zugang zum Internet?")
             time.sleep(RETRY)
-        self.answer, self.error, self.phase = {}, ("", ""), "done"
+        return False
 
     def run(self):
         while True:
@@ -232,17 +279,24 @@ class Setup:
                 continue
             if self.speaker.installed():
                 return
-            self.install()
+            if not self.install():
+                self.ask_wifi()
+                continue
             time.sleep(SHOW_RESULT)
 
 
 def setup_password():
     """Passwort des Einrichtungs-WLANs aus der Datei auf der Startpartition (am PC lesbar und änderbar)."""
     try:
-        m = re.search(r"^SETUP_WIFI_PASSWORD=(.{8,63})$", open(SETTINGS, encoding="utf-8").read().replace("\r", ""), re.M)
+        with open(SETTINGS, encoding="utf-8", errors="replace") as f:
+            m = re.search(r"^SETUP_WIFI_PASSWORD=(.*)$", f.read(), re.M)
     except OSError:
         m = None
-    return m.group(1).strip() if m else DEFAULT_PASSWORD
+    password = m.group(1).strip() if m else ""
+    if re.fullmatch(r"[ -~]{8,63}", password):   # so verlangt es WPA
+        return password
+    log(f"{SETTINGS}: kein Passwort mit 8 bis 63 Zeichen ohne Umlaute, es gilt das bekannte")
+    return DEFAULT_PASSWORD
 
 
 # ---- Seite ----
@@ -331,12 +385,12 @@ class Handler(http.server.BaseHTTPRequestHandler):
         self.wfile.write(body)
 
     def do_GET(self):
-        self.state.touched = time.monotonic()
         # Handys fragen nach einer bekannten Adresse, ob es Internet gibt; die Umleitung lässt sie die Seite von selbst öffnen
-        if self.state.wifi_dev and self.host() != HOTSPOT_IP:
+        if self.connection.getsockname()[0] == HOTSPOT_IP and self.host() != HOTSPOT_IP:
             return self.send(302, b"", Location=f"http://{HOTSPOT_IP}/")
         path = os.path.normpath(urllib.parse.urlsplit(self.path).path)
         if path == "/":
+            self.state.touched = time.monotonic()
             return self.send(200, page(self.state, self.host(), self.headers.get("Accept-Language")).encode())
         kind, file = MIME.get(os.path.splitext(path)[1]), WEB + path
         if not kind or not os.path.isfile(file):
