@@ -2,9 +2,11 @@ package main
 
 import (
 	"io/fs"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"regexp"
+	"strings"
 	"testing"
 )
 
@@ -35,8 +37,25 @@ func TestWebNamesNoVendor(t *testing.T) {
 	}
 }
 
-// "wamp" bleibt für ältere Clients und gleicht device.linkOK.
-func TestStatusLinkFields(t *testing.T) {
+// Der Messwert mit dem alten Namen bleibt bis 2.0 und gleicht dem neutralen.
+func TestLinkMetric(t *testing.T) {
+	ta := linkApp(t)
+	w := &webServer{app: ta.app}
+
+	for ok, want := range map[bool]string{true: "1", false: "0"} {
+		hw.linkOK = func(*app) bool { return ok }
+		rec := httptest.NewRecorder()
+		w.metrics(rec, httptest.NewRequest("GET", "/metrics", nil))
+		for _, name := range []string{"leuchtfeuer_link_connected", "leuchtfeuer_wamp_connected"} {
+			if !strings.Contains(rec.Body.String(), "\n"+name+" "+want+"\n") {
+				t.Errorf("%s %s fehlt", name, want)
+			}
+		}
+	}
+}
+
+// linkApp: Status ohne Gerät; die Verbindung stellt der Test in hw.linkOK ein.
+func linkApp(t *testing.T) *testApp {
 	ta := newTestApp(t, "2026-10-05 07:00:00")
 	ta.sysFn = func() sysStatus { return sysStatus{} }
 	ta.clkFn = func() clockStatus { return clockStatus{} }
@@ -44,9 +63,15 @@ func TestStatusLinkFields(t *testing.T) {
 	ta.btFn = func() btState { return btState{} }
 	ta.mqttOK = func() bool { return false }
 	ta.svcFn = func() []serviceInfo { return nil }
-	w := &webServer{app: ta.app}
 	old := hw
 	t.Cleanup(func() { hw = old })
+	return ta
+}
+
+// "wamp" bleibt für ältere Clients und gleicht device.linkOK.
+func TestStatusLinkFields(t *testing.T) {
+	ta := linkApp(t)
+	w := &webServer{app: ta.app}
 
 	for _, ok := range []bool{true, false} {
 		hw.linkOK = func(*app) bool { return ok }

@@ -14,6 +14,8 @@ Alarms keep their station, ring on the night the clocks change, and can be moved
 - Messages from the speaker appear in the language chosen in the web interface. Many were German only.
 - Web interface: on devices other than the Invoke, the names of the Invoke's software no longer appear.
 - Home Assistant: the light ring command over MQTT checks its values like the web interface does.
+- Home Assistant: the timer field over MQTT goes up to 24 hours, like the web interface (was 10).
+- Metrics: new `leuchtfeuer_link_connected`. `leuchtfeuer_wamp_connected` and the field `wamp` in `/api/status` still work but are deprecated and go away with 2.0.
 
 #### Fixed
 - Alarms and the briefing's "Afterwards" keep their station when you reorder or delete stations. Before, the alarm could play another station. If its station is gone or does not start, the alarm rings with the beeps and the web interface says why. Existing settings are converted. After going back to 1.0.4, or when you copy alarms to a speaker that still runs 1.0.4, alarms with a station play the first station in the list there until you choose again.
@@ -32,6 +34,8 @@ Wecker behalten ihren Sender, klingeln auch in der Nacht der Zeitumstellung und 
 - Meldungen des Lautsprechers erscheinen in der Sprache, die in der Weboberfläche gewählt ist. Viele gab es nur auf Deutsch.
 - Weboberfläche: Auf anderen Geräten als dem Invoke tauchen die Namen der Invoke-Software nicht mehr auf.
 - Home Assistant: Der Leuchtring-Befehl über MQTT prüft seine Werte wie die Weboberfläche.
+- Home Assistant: Das Timer-Feld über MQTT reicht bis 24 Stunden, wie die Weboberfläche (bisher 10).
+- Messwerte: neu `leuchtfeuer_link_connected`. `leuchtfeuer_wamp_connected` und das Feld `wamp` in `/api/status` gehen weiter, sind aber veraltet und entfallen mit 2.0.
 
 #### Behoben
 - Wecker und „Danach“ im Briefing behalten ihren Sender, wenn man Sender umsortiert oder löscht. Bisher konnte der Wecker einen anderen Sender spielen. Fehlt der Sender oder startet er nicht, klingelt der Wecker mit dem Weckton, und die Weboberfläche sagt, warum. Vorhandene Einstellungen werden umgestellt. Nach einer Rückkehr auf 1.0.4, oder wenn man Wecker auf einen Lautsprecher mit 1.0.4 kopiert, spielen Wecker mit Sender dort den ersten der Liste, bis man neu wählt.

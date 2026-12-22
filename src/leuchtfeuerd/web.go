@@ -58,7 +58,7 @@ type statusResp struct {
 	Volume     int             `json:"volume"`
 	Muted      bool            `json:"muted"`
 	VolKnown   bool            `json:"volumeKnown"`
-	WampOK     bool            `json:"wamp"` // Verbindung zur Hersteller-Software (wie device.linkOK)
+	WampOK     bool            `json:"wamp"` // veraltet, entfällt mit 2.0: wie device.linkOK
 	Device     deviceStatus    `json:"device"`
 	Output     outputStatus    `json:"output"` // gewählte Ausgabe der Tonkette
 	Player     map[string]any  `json:"player"`

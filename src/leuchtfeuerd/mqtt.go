@@ -395,7 +395,7 @@ func (m *mqttBridge) discover(prefix string) {
 	put("sensor", "player", map[string]any{"name": "Wiedergabe", "state_topic": T("player"), "icon": "mdi:play-circle"})
 	put("sensor", "title", map[string]any{"name": "Titel", "state_topic": T("title"), "icon": "mdi:music-note"})
 	put("switch", "pairing", map[string]any{"name": "Bluetooth-Kopplung offen", "state_topic": T("pairing"), "command_topic": T("pairing/set"), "icon": "mdi:bluetooth-connect"})
-	put("number", "timer_minutes", map[string]any{"name": "Timer starten", "command_topic": T("timer_minutes/set"), "min": 1, "max": 600, "step": 1, "unit_of_measurement": "min", "icon": "mdi:timer-outline", "mode": "box"})
+	put("number", "timer_minutes", map[string]any{"name": "Timer starten", "command_topic": T("timer_minutes/set"), "min": 1, "max": maxTimerSecs / 60, "step": 1, "unit_of_measurement": "min", "icon": "mdi:timer-outline", "mode": "box"})
 	put("sensor", "timers", map[string]any{"name": "Laufende Timer", "state_topic": T("timers"), "icon": "mdi:timer-sand"})
 	put("button", "alarm_stop", map[string]any{"name": "Wecker stoppen", "command_topic": T("alarm_stop/press"), "icon": "mdi:alarm-off"})
 	put("button", "alarm_snooze", map[string]any{"name": "Wecker schlummern", "command_topic": T("alarm_snooze/press"), "icon": "mdi:alarm-snooze"})

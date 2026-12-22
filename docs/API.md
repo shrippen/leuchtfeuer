@@ -43,7 +43,7 @@ curl -H "Authorization: Bearer $KEY" -H 'Content-Type: application/json' -d '{"v
 | `name`, `version` | device name, installed version |
 | `volume`, `muted`, `volumeKnown` | volume 0-100, mute; on the Invoke from the vendor `audio-ui` (`volumeKnown` is false until it has answered) |
 | `device` | the target: `{id, model, capabilities[], link, linkOK}`. `capabilities` lists the extensions this device has: `buttons`, `ring` (light ring), `vendorSounds`, `vendorVolume`; `link` names the vendor software leuchtfeuerd talks to (`""` = none). Clients should hide what is missing. |
-| `wamp` | same as `device.linkOK` (kept for older clients) |
+| `wamp` | same as `device.linkOK` (deprecated, goes away with 2.0) |
 | `output` | chosen output of the sound chain: `{id: "default"\|"card:<n>"\|"bt:<MAC>", name, ok}`; `ok` is false while a Bluetooth speaker is not connected |
 | `player` | the speaker's own player: `{kind, name, state, title}`; `kind` is `radio`, `alarm`, `timer`, `briefing` or `""`; `state` is `idle`, `buffering`, `playing` or `reconnecting` |
 | `sources` | sources that are playing or paused, playing first: `[{name, state, title, artist, album, since, muted}]`. Names: `spotify upnp cast airplay bluetooth sendspin tidal snapcast radio alarm announce briefing measure`. `muted` means paused because another source took over |
@@ -96,7 +96,8 @@ The metrics, all prefixed `leuchtfeuer_`:
 - `cpu_seconds_total{mode}`
 - `wifi_rssi_dbm`, `wifi_loss_percent`, `wifi_rtt_seconds`, `wifi_good`
 - `volume_percent`, `muted`
-- `wamp_connected`, `mqtt_connected`
+- `link_connected` (vendor software, 1 without one), `mqtt_connected`
+- `wamp_connected`: deprecated, same as `link_connected`; goes away with 2.0
 - `clock_offset_seconds`
 - `service_enabled|up|failures{service}`
 - `service_restarts_total{service}`

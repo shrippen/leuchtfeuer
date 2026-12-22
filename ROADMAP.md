@@ -19,5 +19,9 @@ Offen ist nur der Umgang mit den Tags `v1.0.0` (Build brach an den Bind-Mounts a
 - [x] Signaturschlüssel erzeugen: `(cd src/relsign && go run . keygen ~/.config/leuchtfeuer/release.key)`; den ausgegebenen öffentlichen Schlüssel per PR in `docs/release-key.pub` eintragen
 - [x] Privaten Schlüssel als Secret auf GitHub hinterlegen: `gh secret set LEUCHTFEUER_SIGNING_KEY -R shrippen/leuchtfeuer < ~/.config/leuchtfeuer/release.key`, zusätzlich sichern (z. B. Passwortmanager); ohne ihn nehmen installierte Lautsprecher keine Updates mehr an. Ohne Schlüssel entstehen keine `.sig`-Dateien, und Updates aus der Weboberfläche und `install.sh --prebuilt` prüfen nichts
 - [x] Neuen Tag `v1.0.2` auf `main` setzen und auf Gitea pushen (der Spiegel bringt ihn zu GitHub), danach prüfen: Release „Leuchtfeuer v1.0.2“ auf GitHub mit Paketen für `invoke` und `generic-amd64/-arm64/-armv7`, jeweils `.sha256` und `.sig`; auf Gitea nur Tag und Release-Notes
-- [ ] Eigentümer entscheidet: Tags `v1.0.0` und `v1.0.1` auf Gitea entfernen (der Spiegel übernimmt das) oder ohne Release stehen lassen
+- [ ] Tags `v1.0.0` und `v1.0.1` auf Gitea entfernen, der Spiegel übernimmt das (Eigentümer, 22.12.2026)
 - [x] Danach den Punkt „Nach jedem Release `build-versions.py`“ aus dem Abschnitt Update-Hinweis erledigen
+
+## Version 2.0
+
+- [ ] Alte Namen entfernen (Eigentümer, 22.12.2026): Feld `wamp` in `/api/status` (Ersatz: `device.linkOK`) und Messwert `leuchtfeuer_wamp_connected` (Ersatz: `leuchtfeuer_link_connected`)
