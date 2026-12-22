@@ -15,6 +15,7 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -431,4 +432,27 @@ func (h *peerHub) Found() []foundPeer {
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].Name < out[j].Name })
 	return out
+}
+
+// mdnsAddrs: die IPv4-Adressen dieser Schnittstellen. zeroconf legt sie beim Anmelden fest; ändern sie sich, muss man
+// neu anmelden.
+func mdnsAddrs() string {
+	ifs := mdnsIfaces()
+	if ifs == nil {
+		ifs, _ = net.Interfaces()
+	}
+	var out []string
+	for _, ni := range ifs {
+		if ni.Flags&net.FlagUp == 0 || ni.Flags&net.FlagLoopback != 0 {
+			continue
+		}
+		addrs, _ := ni.Addrs()
+		for _, a := range addrs {
+			if n, ok := a.(*net.IPNet); ok && n.IP.To4() != nil {
+				out = append(out, n.IP.String())
+			}
+		}
+	}
+	slices.Sort(out)
+	return strings.Join(out, " ")
 }

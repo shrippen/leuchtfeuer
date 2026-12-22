@@ -42,11 +42,12 @@ type sendspinHub struct {
 	seen     time.Time
 	announce func(port int) (stop func()) // liefert nil, wenn es nicht geht; selbst nil bis Run: vorher kennt der Dienst seine Kennung nicht
 	stop     func()                       // laufende mDNS-Anmeldung
-	port     int                          // deren Port
+	addrs    func() string                // IPv4-Adressen, unter denen die Anmeldung gilt; "" = kein Netz
+	at       string                       // Port und Adressen der laufenden Anmeldung
 }
 
 func newSendspinHub(a *app) *sendspinHub {
-	return &sendspinHub{a: a}
+	return &sendspinHub{a: a, addrs: mdnsAddrs}
 }
 
 // busReport: POST /sendspin am lokalen Bus.
@@ -108,22 +109,26 @@ func (h *sendspinHub) Run(p *peerHub) {
 // expired und apply: nur unter mu aufrufen.
 func (h *sendspinHub) expired() bool { return h.a.clock().Sub(h.seen) > sendspinGone }
 
-// apply gleicht die mDNS-Anmeldung an den Port an (0 = keine).
+// apply gleicht die mDNS-Anmeldung an Port (0 = keine) und Adressen an; jede Meldung des Empfängers prüft es.
 func (h *sendspinHub) apply(port int) {
-	if port == h.port || h.announce == nil {
+	at := ""
+	if addrs := h.addrs(); port > 0 && addrs != "" {
+		at = fmt.Sprint(port, " ", addrs)
+	}
+	if at == h.at || h.announce == nil {
 		return
 	}
 	if h.stop != nil {
 		h.stop()
 		h.stop = nil
 	}
-	h.port = 0
-	if port == 0 {
+	h.at = ""
+	if at == "" {
 		return
 	}
 	// gescheitert (Netz noch nicht da): Die nächste Meldung des Empfängers versucht es wieder
 	if h.stop = h.announce(port); h.stop != nil {
-		h.port = port
+		h.at = at
 	}
 }
 

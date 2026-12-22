@@ -93,6 +93,23 @@ func TestSendspinAnnounceRetry(t *testing.T) {
 	}
 }
 
+// Die Anmeldung nennt die Adressen von ihrem Beginn: Kommt das WLAN später, gilt sie neu; ohne Adresse gibt es keine.
+func TestSendspinAnnounceFollowsAddress(t *testing.T) {
+	ta := newTestApp(t, "2026-10-05 07:00:00")
+	var log []string
+	ta.spin.announce = func(int) func() {
+		log = append(log, "an")
+		return func() { log = append(log, "ab") }
+	}
+	for _, addr := range []string{"", "172.17.0.1", "172.17.0.1", "192.168.7.2", ""} {
+		ta.spin.addrs = func() string { return addr }
+		ta.spin.Report(sendspinReport{Port: 8928})
+	}
+	if got := strings.Join(log, " "); got != "an ab an ab" {
+		t.Fatalf("mDNS: %q, erwartet je Adresse eine Anmeldung", got)
+	}
+}
+
 // Am Kabel hat das WLAN keine Adresse: Dann gilt die Anmeldung für alle Schnittstellen.
 func TestMdnsIfaceNeedsAddress(t *testing.T) {
 	v4 := &net.IPNet{IP: net.IPv4(192, 168, 7, 2), Mask: net.CIDRMask(24, 32)}
