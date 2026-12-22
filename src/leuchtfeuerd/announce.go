@@ -1,6 +1,7 @@
 package main
 
 import (
+	"strings"
 	"sync"
 	"time"
 )
@@ -13,7 +14,7 @@ import (
 type announceReq struct {
 	file   string // eigene WAV-Datei (nur intern: Klang anhören)
 	URL    string `json:"url"`
-	Tone   string `json:"tone"`   // chime | bell | beep (statt URL)
+	Tone   string `json:"tone"`   // Ton aus announceTones (statt URL)
 	Volume int    `json:"volume"` // % des Reglerbereichs für diese Durchsage, 0 = wie das Gerät
 	Name   string `json:"name"`
 }
@@ -28,12 +29,36 @@ func newAnnouncer(a *app, sink string) *announcer {
 	return &announcer{a: a, pl: newPlayer(map[string]string{"": sink})}
 }
 
-var announceTones = map[string][]note{"chime": toneChime, "bell": toneBell, "beep": toneBeep}
+// announceTones: die Töne einer Durchsage, in der Reihenfolge der Anzeige. Die Oberfläche bekommt die Namen über
+// GET /api/settings, ein Test hält Home Assistant gleich.
+var announceTones = []struct {
+	name  string
+	notes []note
+}{{"chime", toneChime}, {"bell", toneBell}, {"beep", toneBeep}}
+
+func toneNames() []string {
+	var out []string
+	for _, t := range announceTones {
+		out = append(out, t.name)
+	}
+	return out
+}
+
+// toneNotes liefert nil für einen unbekannten Ton.
+func toneNotes(name string) []note {
+	for _, t := range announceTones {
+		if t.name == name {
+			return t.notes
+		}
+	}
+	return nil
+}
 
 func (an *announcer) check(r announceReq) error {
 	if r.URL == "" {
-		if _, ok := announceTones[r.Tone]; !ok {
-			return errText("Adresse (http/https) oder Ton (chime, bell, beep) nötig", "address (http/https) or tone (chime, bell, beep) needed")
+		if toneNotes(r.Tone) == nil {
+			names := strings.Join(toneNames(), ", ")
+			return errText("Adresse (http/https) oder Ton (%s) nötig", "address (http/https) or tone (%s) needed", names)
 		}
 		return nil
 	}
@@ -77,7 +102,7 @@ func (an *announcer) run(r announceReq) {
 	} else if r.URL != "" {
 		an.pl.PlayURL("announce", name, r.URL)
 	} else {
-		an.pl.PlayTone("announce", name, announceTones[r.Tone], false)
+		an.pl.PlayTone("announce", name, toneNotes(r.Tone), false)
 	}
 	deadline := time.Now().Add(5 * time.Minute)
 	time.Sleep(300 * time.Millisecond)

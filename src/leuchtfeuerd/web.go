@@ -174,7 +174,7 @@ func (w *webServer) settings() map[string]any {
 	}
 	return map[string]any{
 		"settings": set, "device": w.device(), "actions": actionNames, "holidayRegions": holidayRegions,
-		"sourceNames": sourceNames, "version": currentVersion(), "podcasts": podcastPresets, "copySections": copySections,
+		"sourceNames": sourceNames, "announceTones": toneNames(), "version": currentVersion(), "podcasts": podcastPresets, "copySections": copySections,
 		"services": serviceDefs(), "groups": serviceGroups(w.app.cfg), "buttonNames": hw.ButtonNames,
 		"https": readHTTPSSettings(w.app.cfg), "dnsProviders": dnsProviders,
 	}

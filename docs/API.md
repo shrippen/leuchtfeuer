@@ -168,7 +168,7 @@ part of the copyable settings sections.
 ## Settings
 
 `GET /api/settings` returns `{settings, device, actions, holidayRegions, sourceNames, services, groups, podcasts,
-copySections, buttonNames, version}`. `settings.setupDone` is false only on a fresh installation (the web interface then opens its setup assistant); `services[].uses` lists the config keys a service reads only at start (`DEVICE_NAME`, `SENDSPIN_SERVER`). Secrets come back empty: the MQTT password, the Home Assistant token and the keys of other
+copySections, buttonNames, announceTones, version}`. `announceTones` names the built-in tones of `POST /api/announce`. `settings.setupDone` is false only on a fresh installation (the web interface then opens its setup assistant); `services[].uses` lists the config keys a service reads only at start (`DEVICE_NAME`, `SENDSPIN_SERVER`). Secrets come back empty: the MQTT password, the Home Assistant token and the keys of other
 speakers.
 
 `PUT /api/settings/<section>` replaces one section. Sending a secret empty keeps the stored one.
