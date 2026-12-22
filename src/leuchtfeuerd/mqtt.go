@@ -255,8 +255,8 @@ func (m *mqttBridge) ringCommand(payload string) {
 	if json.Unmarshal([]byte(payload), &c) != nil {
 		return
 	}
-	logSave("Leuchtring", m.app.st.Update(func(s *Settings) {
-		v := &s.Viz
+	// apply überträgt den Befehl; Grenzen setzt allein die Prüfung des Bereichs
+	apply := func(v *VizSettings) {
 		if c.State == "OFF" {
 			v.Mode = "off"
 			return
@@ -271,12 +271,26 @@ func (m *mqttBridge) ringCommand(payload string) {
 			v.Mode = "static"
 		}
 		if c.Brightness != nil {
-			v.Brightness = clamp(*c.Brightness, vizMinBright, vizMaxBright)
+			v.Brightness = *c.Brightness
 		}
 		if c.Color != nil {
-			v.Color, v.RGB = "custom", [3]int{clamp(c.Color.R, 0, 255), clamp(c.Color.G, 0, 255), clamp(c.Color.B, 0, 255)}
+			v.Color, v.RGB = "custom", [3]int{c.Color.R, c.Color.G, c.Color.B}
+		}
+	}
+
+	// an einer Kopie ändern: was die Prüfung ablehnt, wird nicht übernommen
+	var invalid error
+	logSave("Leuchtring", m.app.st.Update(func(s *Settings) {
+		v := s.Viz
+		apply(&v)
+		if invalid = v.check(); invalid == nil {
+			s.Viz = v
 		}
 	}))
+	if invalid != nil {
+		log.Printf("MQTT-Leuchtring: %v", invalid)
+		return
+	}
 	m.app.emit("settings", nil)
 }
 
