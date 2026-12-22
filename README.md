@@ -22,10 +22,10 @@ After the install the device shows up under its name in:
 
 | What | How | Notes |
 |---|---|---|
-| **Spotify Connect** | [librespot](https://github.com/librespot-org/librespot) | needs a Spotify Premium account |
 | **UPnP / DLNA renderer** | [gmrender-resurrect](https://github.com/hzeller/gmrender-resurrect) | works with e.g. Symfonium, BubbleUPnP, foobar2000 |
 | **Sendspin** (Music Assistant) | [sendspin-go](https://github.com/Sendspin/sendspin-go) | "legacy" (unencrypted) protocol dialect |
 | **AirPlay** (AirPlay 1) | [shairport-sync](https://github.com/mikebrady/shairport-sync) | iPhone, iPad, Mac; AirPlay 2 is not supported (multiroom: Snapcast or Sendspin) |
+| **Spotify Connect** | [librespot](https://github.com/librespot-org/librespot) | needs a Spotify Premium account. Spotify refuses some accounts, especially new ones ([librespot #1649](https://github.com/librespot-org/librespot/issues/1649)); Leuchtfeuer cannot change that |
 | **Google Cast** (audio) | own receiver emulation (`src/castrecv`) | only for senders that do not verify the device with Google: Music Assistant, Home Assistant, VLC, pychromecast. **Not** YouTube / Spotify-Cast / Chrome tab |
 | **Snapcast** (optional) | [snapclient](https://github.com/badaix/snapcast) | multiroom in sync with other Snapcast speakers; off by default, needs your snapserver |
 | **Bluetooth A2DP sink** | BlueZ + bluez-alsa + own agent (`src/btagent`) | pairing window from the web interface, Home Assistant or a button; remembers pairings, phone volume stays in sync |

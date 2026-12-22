@@ -1,5 +1,17 @@
 # Changelog
 
+## [Unreleased]
+
+### English
+
+#### New
+- Spotify: the overview and `/api/status` now say why the speaker stays silent when Spotify refuses the account or its service is disrupted. Spotify refuses some accounts, especially new ones; Leuchtfeuer cannot change that.
+
+### Deutsch
+
+#### Neu
+- Spotify: Übersicht und `/api/status` nennen jetzt den Grund, wenn der Lautsprecher stumm bleibt, weil Spotify das Konto ablehnt oder der Dienst gestört ist. Manche Konten, vor allem neue, werden abgelehnt; daran kann Leuchtfeuer nichts ändern.
+
 ## [1.0.4] — 2026-12-06
 
 ### English
