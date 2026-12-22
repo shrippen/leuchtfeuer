@@ -101,7 +101,7 @@ Du baust es selbst, auf einem PC mit Docker:
 ```sh
 tools/make-airplay2-module.sh arm64      # oder armv7 (32-Bit-System), amd64 -> dist/leuchtfeuer-airplay2-<version>-arm64.tar.gz
 # auf dem Gerät:
-sudo sh /opt/leuchtfeuer/setup.sh --module leuchtfeuer-airplay2-*.tar.gz
+sudo sh /opt/leuchtfeuer/setup.sh --module leuchtfeuer-airplay2-<version>-arm64.tar.gz
 sudo sh /opt/leuchtfeuer/setup.sh --remove-module airplay2                # zurück zu AirPlay 1
 ```
 
