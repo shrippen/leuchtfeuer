@@ -76,6 +76,7 @@ type Settings struct {
 	Timezone  string                       `json:"timezone"`
 	Radio     []Preset                     `json:"radio"`
 	Alarms    []Alarm                      `json:"alarms"`
+	Rung      map[string]time.Time         `json:"rung"` // Wecker-Id -> zuletzt beendeter Weckzeitpunkt (alarm_due.go)
 	Timers    []Timer                      `json:"timers"`
 	Buttons   map[string]map[string]string `json:"buttons"` // Taste -> Druckart -> Aktion
 	MQTT      MQTTSettings                 `json:"mqtt"`

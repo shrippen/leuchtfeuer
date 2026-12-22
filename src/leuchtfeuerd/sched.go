@@ -3,7 +3,6 @@ package main
 import (
 	"fmt"
 	"log"
-	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -14,6 +13,7 @@ import (
 type alarmRun struct {
 	Alarm
 	Started   time.Time
+	due       time.Time // Weckzeitpunkt, zu dem dieses Klingeln gehört (alarm_due.go)
 	Ringing   bool
 	SnoozedTo time.Time
 	prevVol   int
@@ -29,12 +29,13 @@ type alarmRun struct {
 const alarmStreamWait = 15 * time.Second
 
 type scheduler struct {
-	app    *app
-	mu     sync.Mutex
-	fired  map[string]string // Wecker-ID -> "Datum Uhrzeit" der letzten Auslösung
-	run    *alarmRun
-	tdone  map[string]bool
-	tlocal *time.Location
+	app      *app
+	mu       sync.Mutex
+	fired    map[string]time.Time // Wecker-ID -> Weckzeitpunkt der letzten Auslösung
+	lastTick time.Time            // vorige Prüfung (alarm_due.go)
+	run      *alarmRun
+	tdone    map[string]bool
+	tlocal   *time.Location
 
 	// Schlummertimer: zu diesem Zeitpunkt leiser werden und alles anhalten
 	sleepEnd  time.Time
@@ -42,7 +43,7 @@ type scheduler struct {
 }
 
 func newScheduler(a *app) *scheduler {
-	return &scheduler{app: a, fired: map[string]string{}, tdone: map[string]bool{}}
+	return &scheduler{app: a, fired: map[string]time.Time{}, tdone: map[string]bool{}}
 }
 
 func (s *scheduler) location() *time.Location {
@@ -83,8 +84,6 @@ func (s *scheduler) Run() {
 func (s *scheduler) tick() {
 	now := s.Now()
 	set := s.app.st.Snapshot()
-	key := now.Format("2006-01-02 15:04")
-	hm := now.Format("15:04")
 	s.mu.Lock()
 	run := s.run
 	s.mu.Unlock()
@@ -95,7 +94,7 @@ func (s *scheduler) tick() {
 			log.Printf("Wecker %q: automatisch gestoppt", run.Name)
 			s.StopAlarm()
 		} else if !run.Ringing && !run.SnoozedTo.IsZero() && now.After(run.SnoozedTo) {
-			s.ring(run.Alarm, true)
+			s.ring(run.Alarm, run.due, true)
 		}
 	}
 	today := now.Format("2006-01-02")
@@ -110,17 +109,8 @@ func (s *scheduler) tick() {
 				}
 			}))
 		}
-		if !a.Enabled || a.Time != hm || !s.ringsOn(a, now) {
-			continue
-		}
-		s.mu.Lock()
-		already := s.fired[a.ID] == key
-		s.fired[a.ID] = key
-		s.mu.Unlock()
-		if !already {
-			s.ring(a, false)
-		}
 	}
+	s.ringDue(set, now)
 	// Schlummertimer
 	s.mu.Lock()
 	sleepDue := !s.sleepEnd.IsZero() && !s.app.clock().Before(s.sleepEnd) && !s.sleepBusy
@@ -145,16 +135,20 @@ func (s *scheduler) tick() {
 	}
 }
 
-func (s *scheduler) ring(a Alarm, resume bool) {
+func (s *scheduler) ring(a Alarm, due time.Time, resume bool) {
 	log.Printf("Wecker %q klingelt", a.Name)
 	vol, _, _ := s.app.vol.Get()
-	r := &alarmRun{Alarm: a, Started: s.app.clock(), Ringing: true, prevVol: vol, rampStop: make(chan struct{})}
+	r := &alarmRun{Alarm: a, Started: s.app.clock(), due: due, Ringing: true, prevVol: vol, rampStop: make(chan struct{})}
 	s.mu.Lock()
-	if s.run != nil && s.run.rampStop != nil {
-		close(s.run.rampStop)
+	old := s.run
+	if old != nil && old.rampStop != nil {
+		close(old.rampStop)
 	}
 	s.run = r
 	s.mu.Unlock()
+	if old != nil && old.ID != a.ID { // abgelöst
+		s.markRung(old)
+	}
 	if a.Volume > 0 {
 		if a.RampSecs > 0 && !resume {
 			go s.ramp(r, a.Volume, a.RampSecs)
@@ -288,6 +282,7 @@ func (s *scheduler) endRun(restore bool) *alarmRun {
 	if r == nil {
 		return nil
 	}
+	s.markRung(r)
 	defer s.app.src.Update("alarm", "idle", nil)
 	if s.app.brief != nil {
 		s.app.brief.Stop()
@@ -428,19 +423,8 @@ func (s *scheduler) ringsOn(a Alarm, t time.Time) bool {
 
 // nextOccurrence liefert den nächsten Weckzeitpunkt eines Weckers nach now (Nullwert: keiner in 2 Wochen).
 func (s *scheduler) nextOccurrence(a Alarm, now time.Time) time.Time {
-	hm := strings.Split(a.Time, ":")
-	if len(hm) != 2 {
-		return time.Time{}
-	}
-	h, _ := strconv.Atoi(hm[0])
-	m, _ := strconv.Atoi(hm[1])
-	for d := 0; d < 15; d++ {
-		t := time.Date(now.Year(), now.Month(), now.Day()+d, h, m, 0, 0, now.Location())
-		if t.After(now) && s.ringsOn(a, t) {
-			return t
-		}
-	}
-	return time.Time{}
+	_, at := s.nextRing(a, now)
+	return at
 }
 
 // NextAlarm liefert den nächsten Weckzeitpunkt (Nullwert, wenn keiner aktiv ist).
@@ -474,7 +458,7 @@ func (s *scheduler) SkipNext(id string, skip bool) (string, error) {
 			}
 			a := st.Alarms[i]
 			a.SkipDate = ""
-			if t := s.nextOccurrence(a, now); !t.IsZero() {
+			if t, _ := s.nextRing(a, now); !t.IsZero() {
 				day = t.Format("2006-01-02")
 				st.Alarms[i].SkipDate = day
 			}
