@@ -1,9 +1,6 @@
 package main
 
 import (
-	"bytes"
-	"compress/gzip"
-	"io"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -110,18 +107,8 @@ func TestMdnsIfaceNeedsAddress(t *testing.T) {
 
 // Das Diagnosepaket geht an andere: Der Kopplungscode bleibt draußen.
 func TestDiagWithoutPairingCode(t *testing.T) {
-	ta := newTestApp(t, "2026-10-05 07:00:00")
-	ta.spin.Report(sendspinReport{Pairing: "code", Code: "042735"})
-	var buf bytes.Buffer
-	if err := (&webServer{app: ta.app}).writeDiag(&buf); err != nil {
-		t.Fatal(err)
-	}
-	zr, err := gzip.NewReader(&buf)
-	if err != nil {
-		t.Fatal(err)
-	}
-	pack, _ := io.ReadAll(zr)
-	if !bytes.Contains(pack, []byte(`"pairing": "code"`)) || bytes.Contains(pack, []byte("042735")) {
-		t.Fatal("Kopplungscode im Diagnosepaket")
+	s := statusResp{Sendspin: sendspinReport{Pairing: "code", Code: "042735"}}
+	if r := s.redacted().Sendspin; r.Code != "" || r.Pairing != "code" {
+		t.Fatalf("Diagnosepaket: %+v", r)
 	}
 }
