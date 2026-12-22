@@ -228,3 +228,23 @@ func TestAlarmClockAheadThenRestart(t *testing.T) {
 	ta.tickAt(t, "2026-10-02T07:00:00+02:00")
 	ta.rings(t, 2, "am richtigen Tag")
 }
+
+// Die Uhr geht beim Start 60 Minuten vor, der Wecker klingelt verfrüht und wird erst nach dem Stellen gestoppt.
+func TestAlarmStoppedAfterClockSetBack(t *testing.T) {
+	ta := dueApp(t, "2026-09-30 06:59:59", "07:00")
+	ta.sch.tick()
+	ta.tickAt(t, "2026-09-30T07:00:00+02:00")
+	ta.sch.StopAlarm()
+
+	ta.now = time.Date(2026, 10, 1, 5, 5, 0, 0, time.UTC) // 07:05, richtig wäre 06:05
+	ta = ta.restart(t)
+	ta.sch.tick()
+	ta.rings(t, 2, "verfrüht")
+	ta.tickAt(t, "2026-10-01T06:05:05+02:00")
+	ta.sch.StopAlarm()
+
+	ta.tickAt(t, "2026-10-01T06:05:06+02:00")
+	ta.tickAt(t, "2026-10-01T06:59:59+02:00")
+	ta.tickAt(t, "2026-10-01T07:00:00+02:00")
+	ta.rings(t, 3, "07:00 richtige Zeit")
+}

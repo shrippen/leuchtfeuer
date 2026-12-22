@@ -34,7 +34,7 @@ type scheduler struct {
 	fired     map[string]time.Time // Wecker-ID -> Weckzeitpunkt der letzten Auslösung
 	lastTick  time.Time            // vorige Prüfung (alarm_due.go)
 	firstTick time.Time            // erste Prüfung seit dem Start
-	clockSure bool                 // Uhr läuft lange genug oder wurde zurückgestellt (forgetFuture)
+	clockSure bool                 // Uhr lief lange genug oder wurde schon zurückgestellt (forgetFuture)
 	run       *alarmRun
 	tdone     map[string]bool
 	tlocal    *time.Location

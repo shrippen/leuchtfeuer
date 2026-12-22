@@ -87,7 +87,7 @@ func (s *scheduler) checkedUntil(now time.Time, set Settings) time.Time {
 	if s.firstTick.IsZero() {
 		s.firstTick = now
 	}
-	s.clockSure = last.After(now) || now.Sub(s.firstTick) >= alarmLate
+	s.clockSure = s.clockSure || last.After(now) || now.Sub(s.firstTick) >= alarmLate
 	s.mu.Unlock()
 
 	if set.Rung == nil {
