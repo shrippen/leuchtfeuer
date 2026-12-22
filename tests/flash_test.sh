@@ -61,7 +61,7 @@ run(){
 written(){ grep -q '^l2nand' "$T/sent"; }
 
 run "y|$T/stick|y|flash|"
-check "vollständiger Ablauf" '[ $rc = 0 ] && [ "$(cat "$T/sent" | tr "\n" ",")" = "help l2nand,l2nand -m 83,ramdisk," ] && [ "$(cat "$T/compared")" = backup/neu ]'
+check "vollständiger Ablauf" '[ $rc = 0 ] && [ "$(cat "$T/sent" | tr "\n" ",")" = "help l2nand,l2nand -m 83,ramdisk," ] && [ "$(cat "$T/compared")" = "$R/backup/neu" ]'
 check "zweite Kopie geprüft abgelegt" '(cd "$T/stick/invoke-neu" && sha256sum --quiet -c SHA256SUMS)'
 run "y|$T/stick|y|yes|"
 check "ohne das Wort: nichts geschrieben" '[ $rc != 0 ] && ! written'
@@ -82,7 +82,7 @@ run "y|skip|$T/stick|y|flash|"
 check "neue Sicherung: ohne zweite Kopie geht es nicht weiter" '[ $rc = 0 ] && [ -f "$T/stick/invoke-neu/SHA256SUMS" ]'
 HANGS=1; export HANGS; run "y|$T/stick|y|flash|"; unset HANGS
 check "USB-Werkzeug beendet: Abbruch statt Warten, nichts geschrieben" '[ $rc != 0 ] && [ $rc != 124 ] && ! written && grep -q "nothing was written" "$T/out"'
-check "Abbruch nennt den ganzen Pfad der Sicherung" 'grep -q -- "--backup $R/backup/invoke-neu" "$T/out"'
+check "Abbruch nennt den ganzen Pfad der Sicherung" 'grep -q -- "--backup $R/backup/neu" "$T/out"'
 rm -rf "$R/firmware"; run "y|y|$T/stick|y|flash|"
 check "frischer Klon ohne firmware/: lädt und läuft durch" '[ $rc = 0 ] && [ -f "$R/firmware/83_IMAGE" ]'
 OLD_BOOT=1; export OLD_BOOT; run "y|$T/stick|y|flash|"; unset OLD_BOOT
