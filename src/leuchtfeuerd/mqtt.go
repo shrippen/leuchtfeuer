@@ -19,7 +19,7 @@ import (
 // keinen Media-Player; angeboten werden deshalb Lautstärke (number), Stumm (switch), Radio-Sender (select),
 // Bluetooth-Kopplung (switch), Wecker-/Timer-Tasten (button), Timer und Schlummertimer (number), Messwerte und
 // "Läuft gerade" (sensor), Tastendrücke (event), der Leuchtring (light: Farbe, Helligkeit, Effekte) und Durchsagen
-// (text: Adresse einer Audiodatei/TTS oder chime | bell | beep). Optional verschlüsselt (TLS).
+// (text: Adresse einer Audiodatei/TTS, chime | bell | beep oder JSON wie POST /api/announce, auch mit targets). Optional verschlüsselt (TLS).
 
 type mqttBridge struct {
 	app    *app
@@ -138,6 +138,19 @@ func (m *mqttBridge) subscribe(c mqtt.Client) {
 	})
 }
 
+// startTimer: Minuten aus Home Assistant; die Grenzen prüft der Wecker-Teil.
+func (m *mqttBridge) startTimer(payload string) {
+	v, err := strconv.ParseFloat(payload, 64)
+	if err != nil {
+		return
+	}
+	// erst begrenzen, dann umrechnen: sehr große Zahlen passen nicht in int
+	secs := int(min(v*60, maxTimerSecs+1))
+	if err := m.app.sch.AddTimer("", secs); err != nil {
+		log.Printf("MQTT-Timer: %v", err)
+	}
+}
+
 func (m *mqttBridge) command(name, payload string) {
 	a := m.app
 	switch name {
@@ -166,28 +179,26 @@ func (m *mqttBridge) command(name, payload string) {
 			log.Printf("MQTT-Kopplung: %v", err)
 		}
 	case "timer_minutes":
-		if v, err := strconv.ParseFloat(payload, 64); err == nil && v > 0 {
-			a.sch.AddTimer("", int(v*60))
-		}
+		m.startTimer(payload)
 	case "alarm_stop", "alarm_snooze", "timer_dismiss", "chime", "briefing", "voice":
 		if err := a.Do(name); err != nil {
 			log.Printf("MQTT-Befehl %s: %v", name, err)
 		}
 	case "sleep_minutes":
 		if v, err := strconv.ParseFloat(payload, 64); err == nil {
-			a.sch.SetSleep(clamp(int(v), 0, 600))
+			a.sch.SetSleep(int(min(v, maxSleepMins)))
 		}
 	case "announce":
-		r := announceReq{URL: payload}
-		if strings.HasPrefix(payload, "{") {
-			r = announceReq{}
-			json.Unmarshal([]byte(payload), &r)
-		} else if _, ok := announceTones[payload]; ok {
-			r = announceReq{Tone: payload}
-		}
-		if err := a.ann.Play(r); err != nil {
+		r, err := mqttAnnounce(payload)
+		if err != nil {
 			log.Printf("MQTT-Durchsage: %v", err)
+			return
 		}
+		go func() { // ein stummer Peer darf die nächsten MQTT-Befehle nicht aufhalten
+			if _, err := a.ann.Send(r); err != nil {
+				log.Printf("MQTT-Durchsage: %v", err)
+			}
+		}()
 	case "ring":
 		if hw.ring != nil {
 			m.ringCommand(payload)
@@ -435,7 +446,7 @@ func (m *mqttBridge) discover(prefix string) {
 	put("sensor", "source", map[string]any{"name": "Quelle", "state_topic": T("source"), "icon": "mdi:speaker-wireless"})
 	put("sensor", "artist", map[string]any{"name": "Interpret", "state_topic": T("artist"), "icon": "mdi:account-music"})
 	put("number", "sleep_minutes", map[string]any{"name": "Schlummertimer", "state_topic": T("sleep_minutes"), "command_topic": T("sleep_minutes/set"),
-		"min": 0, "max": 180, "step": 5, "unit_of_measurement": "min", "icon": "mdi:sleep", "mode": "box"})
+		"min": 0, "max": maxSleepMins, "step": 5, "unit_of_measurement": "min", "icon": "mdi:sleep", "mode": "box"})
 	put("text", "announce", map[string]any{"name": "Durchsage", "command_topic": T("announce/set"), "mode": "text", "max": 255, "icon": "mdi:bullhorn"})
 	put("button", "chime", map[string]any{"name": "Gong", "command_topic": T("chime/press"), "icon": "mdi:bell-ring"})
 	put("button", "briefing", map[string]any{"name": "Briefing abspielen", "command_topic": T("briefing/press"), "icon": "mdi:weather-sunset-up"})
@@ -462,4 +473,17 @@ func (m *mqttBridge) discover(prefix string) {
 	} else {
 		drop("event", "button")
 	}
+}
+
+// mqttAnnounce liest eine Durchsage: JSON wie POST /api/announce, Name eines Signaltons oder Adresse.
+func mqttAnnounce(payload string) (announceReq, error) {
+	if strings.HasPrefix(payload, "{") {
+		var r announceReq
+		err := json.Unmarshal([]byte(payload), &r)
+		return r, err
+	}
+	if _, ok := announceTones[payload]; ok {
+		return announceReq{Tone: payload}, nil
+	}
+	return announceReq{URL: payload}, nil
 }

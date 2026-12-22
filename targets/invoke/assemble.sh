@@ -4,7 +4,7 @@ mkdir -p "$S"/bluez/bin "$S"/bluez/lib
 cp "$t/boot.sh" "$t/podium.conf" "$t/ca-certificates.crt" "$t/dbus-system.conf" "$S/"
 cp build/dropbear/dropbearmulti "$S/"
 cp build/librespot/librespot build/gmrender/gmediarender build/sendspin/sendspin-player build/castrecv/castrecv \
-   build/btagent/btagent build/leuchtfeuerd/leuchtfeuerd build/shairport/shairport-sync build/snapclient/snapclient "$S/bin/"
+   build/btagent/btagent build/leuchtfeuerd/leuchtfeuerd build/shairport/shairport-sync build/snapclient/snapclient build/snapclient/snapserver "$S/bin/"
 cp build/bluez/{bluetoothd,bluealsa,bluealsa-aplay,hciconfig,hcitool} "$S/bluez/bin/"
 cp build/bluez/lib/libsbc.so.1 "$S/bluez/lib/"
 # ALSA-Plugin für die Ausgabe an Bluetooth-Lautsprecher (fehlt bei älteren Bauten: dann geht nur der Empfang)
@@ -12,6 +12,7 @@ if [ -f build/bluez/libasound_module_pcm_bluealsa.so ]; then cp build/bluez/liba
 else echo "Hinweis: build/bluez/libasound_module_pcm_bluealsa.so fehlt (tools/build-bluez.sh neu laufen lassen): keine Ausgabe an Bluetooth-Lautsprecher" >&2; fi
 # Pflicht für asound-music.conf: ohne die beiden Plugins gibt es keinen Ton
 cp build/viztap/leuchtfeuer-viz-tap.so build/viztap/leuchtfeuer-eq.so "$S/lib/ladspa/"
+cp build/viztap/leuchtfeuer-pipe.so "$S/lib/alsa/"
 chmod 755 "$S"/dropbearmulti "$S"/bluez/bin/*
 # Tidal-Bibliotheken früherer Bündel (curl 7.38 aus Jessie mit Abhängigkeiten, OpenSSL 1.0.1, FFmpeg unter Vollnamen):
 # entfallen, seit curl aktuell mit mbedTLS und OpenSSL 1.0.2u gebaut wird (tools/build-tidal-bundle.sh)

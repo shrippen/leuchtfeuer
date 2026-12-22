@@ -14,6 +14,7 @@ import (
 //     Drehrad) und leuchtfeuerd spiegelt ihren Regler auf "Leuchtfeuer Music" (MirrorCtl), oder leuchtfeuerd führt
 //     sie selbst und schreibt "Leuchtfeuer Music" direkt (generic).
 //   - Erweiterung Tasten: Das Gerät meldet Tastendrücke (a.onButton); Tastenbelegung und Mehrfachdruck sind allgemein.
+//   - Erweiterung Soundkarten-Hilfe: erklärte Kartennamen und Testton, wo die Karten vom Nutzer kommen (generic).
 //   - Erweiterung Leuchtring: Bilder schreiben (Visualizer, Lichtwecker, Timer, Sprachassistent) und
 //     Animationen mit eigenen Namen (alarm, timer, success, bt_open, bt_closed) abspielen.
 //
@@ -36,6 +37,7 @@ type target struct {
 	UpdateFiles  []string // Dateien der Hersteller-Software, die ein Update zusätzlich ersetzen darf
 	Link         string   // Verbindung zur Hersteller-Software für die Statusanzeige ("" = keine)
 	ButtonNames  []string // Namen der Tasten (Home Assistant: Ereignis-Typen)
+	GroupRank    int      // höher = leitet Gruppen lieber (Rechenzeit und WLAN für alle)
 	Package      string   // Endung des Release-Pakets (Updates): leuchtfeuer-<Version>-<Package>.tar.gz
 
 	newVolume func(a *app) audioCtl // Lautstärke (Pflicht)
@@ -43,6 +45,8 @@ type target struct {
 	linkOK    func(a *app) bool     // Verbindung zur Hersteller-Software steht
 	buttons   bool                  // meldet Tasten
 	ring      *ringSpec             // Leuchtring; nil = keiner
+
+	soundCards bool // Soundkarten-Hilfe (soundcard.go)
 }
 
 type ringSpec struct {
@@ -100,6 +104,9 @@ func (t target) capabilities() []string {
 	}
 	if t.MirrorCtl != "" {
 		c = append(c, "vendorVolume")
+	}
+	if t.soundCards {
+		c = append(c, "soundCards")
 	}
 	return c
 }

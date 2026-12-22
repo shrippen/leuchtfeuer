@@ -41,7 +41,9 @@ Integration verbindet sich selbst wieder (2 bis 60 s Abstand).
 Alle mit einem Leuchtfeuer-`media_player` als Ziel:
 
 - `leuchtfeuer.announce`: Durchsage über der Musik, `url` (auch `media-source://...`) oder `tone` (`chime`, `bell`,
-  `beep`), optional `volume` (%).
+  `beep`), optional `volume` (%). Mit `everywhere: true` spielt sie auch auf allen Lautsprechern, die auf diesem
+  eingetragen sind (Weboberfläche > Geräte; ohne Gleichlauf). Nicht erreichte stehen im Protokoll des Lautsprechers.
+  Über MQTT dasselbe mit dem Text `{"tone":"bell","targets":["*"]}`.
 - `leuchtfeuer.action`: eine Aktion wie bei der Tastenbelegung, z. B. `radio_next`, `sleep_toggle`, `alarm_snooze`
   (Liste in [API.md](API.md#playback-and-control)).
 - `leuchtfeuer.briefing`: startet das Briefing.

@@ -169,10 +169,8 @@ func (h *sourceHub) Update(name, state string, meta map[string]string) {
 		s.Since = h.a.clock()
 	}
 	h.mu.Unlock()
-	if prev != "playing" && state == "playing" {
-		h.onStart(name)
-	} else if prev == "playing" && state != "playing" {
-		h.onStop(name)
+	if was, is := prev == "playing", state == "playing"; was != is {
+		h.onChange(name, is)
 	}
 	if changed {
 		h.a.emit("source", map[string]any{"name": name, "state": state})
@@ -187,6 +185,17 @@ func (h *sourceHub) entry(name string) *sourceInfo {
 		h.s[name] = s
 	}
 	return s
+}
+
+func (h *sourceHub) onChange(name string, playing bool) {
+	switch {
+	case localSources[name] && h.a.grp.Leading():
+		h.hushRoom()
+	case playing:
+		h.onStart(name)
+	default:
+		h.onStop(name)
+	}
 }
 
 func (h *sourceHub) onStart(name string) {
@@ -213,6 +222,44 @@ func (h *sourceHub) onStart(name string) {
 		}
 	}
 	go h.EnforceMax()
+}
+
+// Shared liefert, was die Leitung einer Gruppe verteilt: die vorrangige Quelle ohne die des Raums.
+func (h *sourceHub) Shared() sourceInfo {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	best := sourceInfo{State: "idle"}
+	for n, s := range h.s {
+		if s.State != "playing" || localSources[n] {
+			continue
+		}
+		if n == h.claimer {
+			return *s
+		}
+		if best.Name == "" || s.Since.After(best.Since) {
+			best = *s
+		}
+	}
+	return best
+}
+
+// hushRoom: Auf der Leitung einer Gruppe schweigt für Wecker oder Briefing nur der eigene Raum, die anderen spielen weiter.
+// Durchsagen senken wie sonst nur ab.
+func (h *sourceHub) hushRoom() {
+	h.a.mix.SetMuted(groupSource, h.roomBusy() && h.settings().Policy != "mix")
+	go h.EnforceMax()
+}
+
+// roomBusy: Wecker, Briefing oder eine andere Quelle nur dieses Raums spielt.
+func (h *sourceHub) roomBusy() bool {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	for n, s := range h.s {
+		if localSources[n] && n != "announce" && s.State == "playing" {
+			return true
+		}
+	}
+	return false
 }
 
 // yield: Quelle o tritt zurück, weil eine andere begonnen hat.
@@ -254,6 +301,9 @@ func (h *sourceHub) tick() {
 	h.mu.Unlock()
 	if rel && h.a.mix != nil {
 		for _, n := range h.a.mix.MutedList() {
+			if n == groupSource && h.a.grp.Leading() && h.roomBusy() {
+				continue // hushRoom gibt den Raum frei
+			}
 			logf("Quelle %s wieder frei", n)
 			h.a.mix.SetMuted(n, false)
 		}
@@ -395,7 +445,7 @@ func (h *sourceHub) pcmGroups() map[string]bool {
 		has := false
 		for _, fd := range fds {
 			t, err := os.Readlink(filepath.Join(h.procRoot, e.Name(), "fd", fd.Name()))
-			if err == nil && strings.HasPrefix(t, "/dev/snd/pcm") && strings.HasSuffix(t, "p") {
+			if err == nil && isPlayback(t) {
 				has = true
 				break
 			}
@@ -413,6 +463,11 @@ func (h *sourceHub) pcmGroups() map[string]bool {
 		}
 	}
 	return open
+}
+
+// isPlayback: Wiedergabegerät einer Karte oder, auf der Leitung einer Gruppe, die Pipe einer Quelle.
+func isPlayback(file string) bool {
+	return (strings.HasPrefix(file, "/dev/snd/pcm") && strings.HasSuffix(file, "p")) || strings.HasPrefix(file, groupPipe(runDir, ""))
 }
 
 func (h *sourceHub) ppid(pid int) int {

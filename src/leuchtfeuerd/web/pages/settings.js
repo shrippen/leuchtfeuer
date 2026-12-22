@@ -10,17 +10,33 @@ const updHTML = () => {
     ${u.rolledBack ? `<div class="callout callout-warn">${T('The last update was rolled back', 'Das letzte Update wurde zurückgenommen')}: ${esc(u.rolledBack)}</div>` : ''}
     ${u.busy || u.message ? `<p class="mono small">${esc(u.message || '')}</p>` : ''}`;
 };
+// ohne Prüfschlüssel: den aus dem Paket zur Bestätigung anbieten (updatekey.go), sonst den Weg ohne ihn nennen
+const noKeyHTML = () => {
+  const u = S.update || {}, how = can('vendorVolume') ? ['./install.sh.', 'mit ./install.sh aktualisieren.'] : ['setup.sh from a newer package.', 'mit setup.sh aus einem neueren Paket aktualisieren.'];
+  if (!u.offerKey) return `<p>${T('Updates from here need the release signing key (UPDATE_PUBKEY in the config file, see README). Until then update with ' + how[0], 'Updates von hier brauchen den Signaturschlüssel der Releases (UPDATE_PUBKEY in der Datei config, siehe README). Bis dahin ' + how[1])}</p>`;
+  return `<p>${T('Updates from here need the release signing key. This installation brings one along; compare it with', 'Updates von hier brauchen den Signaturschlüssel der Releases. Diese Installation bringt einen mit; vergleiche ihn mit')} <a href="https://github.com/shrippen/leuchtfeuer/blob/main/docs/release-key.pub" target="_blank" rel="noopener noreferrer">docs/release-key.pub</a>.</p>
+    <div class="log" id="u-key">${esc(u.offerKey)}\n${esc(u.offerKeyId)}</div>
+    <div class="row"><button class="btn btn-accent btn-sm" id="u-trust">${T('Trust this key', 'Diesem Schlüssel vertrauen')}</button></div>`;
+};
 // ---- Ausgabe: Soundkarten und Bluetooth-Lautsprecher (output.go, btagent sink.go) ----
 let outData = null;
-const outName = o => o.kind === 'default' ? T('Built-in output', 'Eingebaute Ausgabe') : esc(o.name);
+const outName = o => o.kind === 'default' ? T('Built-in output', 'Eingebaute Ausgabe') : o.kind === 'card' ? cardTitle(o) : esc(o.name);
+const outSub = o => o.kind === 'default' ? T('as set up for this device', 'wie für dieses Gerät eingerichtet') : o.kind === 'card' ? cardSub(o) : 'Bluetooth ' + esc(o.id.slice(3));
+function outItem(o) {
+  const off = o.available ? '' : ` <span class="pill" data-state="off">${T('not connected', 'nicht verbunden')}</span>`;
+  const test = o.kind === 'card' && o.available && can('soundCards') ? `<button class="btn btn-outline btn-sm" data-cardtest="${esc(o.id)}">${ico('play')}${T('Test tone', 'Testton')}</button>` : '';
+  const use = o.current ? '' : `<button class="btn btn-outline btn-sm" data-outset="${esc(o.id)}">${T('Use', 'Verwenden')}</button>`;
+  return `<div class="item"><div><div class="t">${outName(o)}${o.current ? ` <span class="pill" data-state="applied">${T('in use', 'aktiv')}</span>` : ''}${off}</div>
+      <div class="s">${outSub(o)}</div></div>
+      ${test || use ? `<div class="row">${test}${use}</div>` : ''}</div>`;
+}
 function outputBody() {
   const d = outData;
   let h = `<h3>${T('Output', 'Ausgabe')}</h3>
     <p>${T('Where the sound comes out: the built-in output, another sound card of the hardware or a Bluetooth speaker. Switching restarts the receivers (Spotify, AirPlay …) for a moment.', 'Wo der Ton herauskommt: die eingebaute Ausgabe, eine andere Soundkarte der Hardware oder ein Bluetooth-Lautsprecher. Beim Wechsel starten die Empfänger (Spotify, AirPlay …) kurz neu.')}</p>`;
   if (!d) return h + `<p>${T('Loading …', 'Lädt …')}</p>`;
-  h += `<div class="list">${d.outputs.map(o => `<div class="item"><div><div class="t">${outName(o)}${o.current ? ` <span class="pill" data-state="applied">${T('in use', 'aktiv')}</span>` : ''}${o.kind === 'bluetooth' && !o.available ? ` <span class="pill" data-state="off">${T('not connected', 'nicht verbunden')}</span>` : ''}</div>
-      <div class="s">${o.kind === 'default' ? T('as set up for this device', 'wie für dieses Gerät eingerichtet') : o.kind === 'card' ? T('sound card', 'Soundkarte') + ' ' + esc(o.id.slice(5)) : 'Bluetooth ' + esc(o.id.slice(3))}</div></div>
-      ${o.current ? '' : `<div class="row"><button class="btn btn-outline btn-sm" data-outset="${esc(o.id)}">${T('Use', 'Verwenden')}</button></div>`}</div>`).join('')}</div>`;
+  h += `<div class="list">${d.outputs.map(outItem).join('')}</div>`;
+  if (can('soundCards') && !d.outputs.some(o => o.kind === 'card')) h += noCardHint();
   const bt = d.bluetooth;
   h += `<h4 class="mono muted small">${T('BLUETOOTH SPEAKERS', 'BLUETOOTH-LAUTSPRECHER')}</h4>`;
   if (!bt.available) return h + `<p class="small">${T('Not available: the Bluetooth agent is off or not installed (Settings > Services).', 'Nicht verfügbar: Der Bluetooth-Agent ist aus oder nicht installiert (Einstellungen > Dienste).')}</p>`;
@@ -42,8 +58,10 @@ function bindOutput() {
   const c = $('#c-out'); if (!c) return;
   if (!outData) loadOutputs();
   c.onclick = ev => {
-    const u = ev.target.closest('[data-outset]'), b = ev.target.closest('[data-btact]');
-    if (u) {
+    const u = ev.target.closest('[data-outset]'), b = ev.target.closest('[data-btact]'), t = ev.target.closest('[data-cardtest]');
+    if (t) {
+      testCard(t.dataset.cardtest);
+    } else if (u) {
       if (!confirm(tt('Switch the output? The receivers restart for a moment.', 'Ausgabe wechseln? Die Empfänger starten kurz neu.'))) return;
       act(async () => { outData = await api('/api/outputs', 'PUT', { id: u.dataset.outset }); c.innerHTML = outputBody(); }, tt('Output switched', 'Ausgabe gewechselt'));
     } else if (b) {
@@ -117,7 +135,10 @@ function viewSettings() {
     ${(S.update || {}).keySet ? `<div class="row"><button class="btn btn-outline btn-sm" id="u-check">${T('Check', 'Prüfen')}</button><button class="btn btn-accent btn-sm hidden" id="u-inst">${T('Install', 'Installieren')}</button></div>
       <p class="small">${T('Without internet on the speaker: upload the package and its .sig file.', 'Ohne Internet am Lautsprecher: Paket und .sig-Datei hochladen.')}</p>
       <div class="row"><input type="file" id="u-pkg" accept=".gz"><input type="file" id="u-sig" accept=".sig"><button class="btn btn-outline btn-sm" id="u-up">${ico('up')}${T('Upload', 'Hochladen')}</button></div>`
-      : `<p>${T('Updates from here need the release signing key (UPDATE_PUBKEY in the config file, see README). Until then update with ' + (can('vendorVolume') ? './install.sh.' : 'setup.sh from a newer package.'), 'Updates von hier brauchen den Signaturschlüssel der Releases (UPDATE_PUBKEY in der Datei config, siehe README). Bis dahin ' + (can('vendorVolume') ? 'mit ./install.sh aktualisieren.' : 'mit setup.sh aus einem neueren Paket aktualisieren.'))}</p>`}
+      : noKeyHTML()}
+    ${(S.update || {}).noticeLocked ? `<p class="small">${T('The notice about new versions is switched off in the file config (LEUCHTFEUER_UPDATE_CHECK).', 'Der Hinweis auf neue Versionen ist in der Datei config abgeschaltet (LEUCHTFEUER_UPDATE_CHECK).')}</p>`
+      : sw('u-notice', !(CFG.settings.update || {}).noCheck, 'Tell me about new versions', 'Auf neue Versionen hinweisen')}
+    <p class="small">${T('Asks shrippen.github.io at most once a day; nothing is sent along.', 'Fragt höchstens einmal am Tag bei shrippen.github.io nach; es wird nichts mitgeschickt.')}</p>
     <div class="row"><button class="btn btn-outline btn-sm" id="u-back">${ico('restart')}${T('Roll back last update', 'Letztes Update zurücknehmen')}</button></div></div>`,
   };
   return nav + `<div class="grid">${cards[setSub]()}</div>`;
@@ -350,6 +371,9 @@ function bindSettings() {
       $('#u-st').innerHTML = updHTML() + `<p class="mono small">${r.message ? esc(r.message) : r.available ? T('New version', 'Neue Version') + ': <b>' + esc(r.latest) + '</b>' : T('Up to date', 'Aktuell') + (r.latest ? ' (' + esc(r.latest) + ')' : '')}</p>${r.notes ? `<div class="log">${esc(r.notes)}</div>` : ''}`;
       $('#u-inst').classList.toggle('hidden', !r.available);
     });
+    const ut = $('#u-trust');
+    if (ut) ut.onclick = () => { if (confirm(tt('Trust this key for updates? Only packages signed with it can then be installed from here.', 'Diesem Schlüssel für Updates vertrauen? Von hier lassen sich dann nur damit signierte Pakete installieren.'))) act(async () => { await api('/api/update/trust-key', 'POST', {}); await refresh(); render(); }, tt('Key saved', 'Schlüssel gespeichert')); };
+    if ($('#u-notice')) $('#u-notice').onchange = () => act(async () => { await api('/api/settings/update', 'PUT', { url: (CFG.settings.update || {}).url || '', noCheck: !swVal('u-notice') }); await loadCfg(); }, tt('Saved', 'Gespeichert'));
     const ui = $('#u-inst');
     if (ui) ui.onclick = () => { if (confirm(tt('Install the update now? All services restart; a failing update is rolled back automatically.', 'Update jetzt installieren? Alle Dienste starten neu; ein fehlerhaftes Update wird von selbst zurückgenommen.'))) act(() => api('/api/update/install', 'POST', {}), tt('Update is being installed', 'Update wird installiert')); };
     const uu = $('#u-up');

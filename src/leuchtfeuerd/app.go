@@ -56,11 +56,13 @@ type app struct {
 	eq      *eqWriter
 	brief   *briefing // Morgen-Briefing (briefing.go)
 	rb      *radioBrowser
-	meas    *measurer   // Raum einmessen (measure.go)
-	sounds  *soundStore // Klänge austauschen (sounds.go)
-	voice   *voiceSat   // Sprachassistent (voice.go)
-	peers   *peerHub    // andere Leuchtfeuer (peers.go)
-	logs    *logHub     // Protokolle live, Syslog, Aussetzer (logs.go)
+	meas    *measurer     // Raum einmessen (measure.go)
+	sounds  *soundStore   // Klänge austauschen (sounds.go)
+	voice   *voiceSat     // Sprachassistent (voice.go)
+	peers   *peerHub      // andere Leuchtfeuer (peers.go)
+	notice  *updateNotice // Update-Hinweis (notice.go), nil im Demo-Modus und in Tests
+	grp     *groupHub     // mehrere Lautsprecher spielen gemeinsam (group.go)
+	logs    *logHub       // Protokolle live, Syslog, Aussetzer (logs.go)
 	started time.Time
 	version string
 
@@ -87,6 +89,7 @@ func newApp(cfg *shellConfig, st *store) *app {
 	a.clock = time.Now
 	a.bus = newLocalBus(a)
 	a.out = newOutputMgr(a)
+	a.grp = newGroupHub(a)
 	a.src = newSourceHub(a)
 	a.vol = hw.newVolume(a)
 	a.vol.OnChange(func() {

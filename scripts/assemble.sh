@@ -3,7 +3,7 @@
 # device/leuchtfeuer/ und dem Teil des Zielgeräts targets/<ziel>/ zusammen (ohne Einstellungen und Schlüssel).
 # Genutzt von install.sh, tools/make-release.sh und targets/generic (Paket für beliebiges Linux).
 #   scripts/assemble.sh <Ziel-Verzeichnis> [--target invoke|generic] [--arch amd64|arm64|armv7] [--tidal]
-# Ergebnis: <Ziel-Verzeichnis>/ mit hook.sh, target.sh, asound-music.conf, bin/, lib/ladspa/, services/, VERSION und
+# Ergebnis: <Ziel-Verzeichnis>/ mit hook.sh, target.sh, asound-music.conf, bin/, lib/, services/, VERSION und
 # .remove (Dateien früherer Versionen, die entfallen). Gerätespezifisches legt targets/<ziel>/assemble.sh dazu.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -22,7 +22,7 @@ d=device/leuchtfeuer t=targets/$TARGET
 DIR="" OUT="" CARD=""
 # shellcheck disable=SC1090
 . "$t/target.env"
-mkdir -p "$S"/{bin,services,lib/ladspa}
+mkdir -p "$S"/{bin,services,lib/ladspa,lib/alsa}
 cp "$d/hook.sh" "$d/migrate.sh" "$d/apply-update.sh" "$t/target.sh" "$S/"
 # Tonkette: Teil des Zielgeräts, dann der gemeinsame; Platzhalter aus target.env
 # (die erste Zeile merkt sich den eingebauten Pfad: der Hook schreibt ihn um, wenn die Installation woanders liegt)
@@ -36,6 +36,10 @@ done
 # Gerätespezifisches (Programme, Systemdateien)
 # shellcheck disable=SC1090
 . "$t/assemble.sh"
+# Prüfschlüssel der Releases: neue Installationen bekommen ihn mit der Vorlage, bestehende bietet ihn die
+# Weboberfläche aus dieser Datei zur Bestätigung an (lib/: diesen Ort nehmen auch ältere Versionen im Update an)
+if [ -f docs/release-key.pub ]; then grep -v '^#' docs/release-key.pub | head -n 1 > "$S/lib/release-key.pub"; fi
+if [ -f "$S/config.example" ]; then scripts/set-update-key.sh "$S/config.example"; fi
 git describe --tags --always --dirty 2>/dev/null > "$S/VERSION" || echo dev > "$S/VERSION"
 # entfallene Dateien älterer Versionen (volume-sync: jetzt in leuchtfeuerd; bis Oktober 2026 hieß alles "invoke")
 printf '%s\n' services/volume-sync.sh services/invoked.sh bin/invoked lib/ladspa/invoke-viz-tap.so lib/ladspa/invoke-eq.so >> "$S/.remove"

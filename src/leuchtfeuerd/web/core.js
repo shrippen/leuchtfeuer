@@ -38,10 +38,28 @@ const TABS = [
 ];
 
 let S = null;        // Status
-// Fähigkeiten des Zielgeräts (Status device.capabilities: buttons, ring, vendorSounds, vendorVolume). Ohne Angabe
+// Fähigkeiten des Zielgeräts (Status device.capabilities: buttons, ring, vendorSounds, vendorVolume, soundCards). Ohne Angabe
 // (ältere Version) gilt alles als vorhanden.
 const can = c => !S || !S.device || (S.device.capabilities || []).includes(c);
 let CFG = null;      // Einstellungen
+// Soundkarten-Hilfe (Einstellungen > Ausgabe und Einrichtungsassistent): erklärte Namen, Testton, Hinweis ohne Karte.
+const CARD_TYPES = { headphones: ['Headphone jack of the Pi', 'Kopfhörerbuchse des Pi'], hdmi: ['HDMI (monitor or TV)', 'HDMI (Monitor oder Fernseher)'],
+  usb: ['USB sound card', 'USB-Soundkarte'], hat: ['Sound board on the Pi (HAT)', 'Aufsteckplatine des Pi (HAT)'] };
+const cardTitle = o => CARD_TYPES[o.type] ? T(...CARD_TYPES[o.type]) : esc(o.name);
+const cardSub = o => (CARD_TYPES[o.type] ? esc(o.name) + ' · ' : T('sound card', 'Soundkarte') + ' ') + esc(o.id.slice(5));
+const noCardHint = () => `<div class="callout callout-warn">${T('No sound card found. Plug in a USB sound card; for a HAT add its dtoverlay line to /boot/firmware/config.txt. Then restart the device.', 'Keine Soundkarte gefunden. USB-Soundkarte einstecken; bei einer HAT-Platine ihre dtoverlay-Zeile in /boot/firmware/config.txt eintragen. Dann das Gerät neu starten.')}</div>`;
+const TONE_PROBLEMS = {
+  busy: ['The card is in use by a sound server (PipeWire, PulseAudio) or another program. Stop that program. For a sound server: switch the output to "Built-in output", set ALSA_OUTPUT="pipewire" (or "pulse") in the config file and restart Leuchtfeuer.', 'Die Karte ist von einem Sound-Server (PipeWire, PulseAudio) oder einem anderen Programm belegt. Das Programm beenden. Bei einem Sound-Server: die Ausgabe auf „Eingebaute Ausgabe“ stellen, ALSA_OUTPUT="pipewire" (bzw. "pulse") in die Datei config eintragen und Leuchtfeuer neu starten.'],
+  server: ['The card belongs to the sound server. The built-in output plays through it: use "Built-in output" and choose the card in the sound server.', 'Die Karte gehört dem Sound-Server. Die eingebaute Ausgabe spielt über ihn: „Eingebaute Ausgabe“ verwenden und die Karte im Sound-Server wählen.'],
+  failed: ['This card did not play the test tone. The log of leuchtfeuerd says why (Settings > Services).', 'Diese Karte hat den Testton nicht gespielt. Den Grund nennt das Protokoll von leuchtfeuerd (Einstellungen > Dienste).'],
+};
+async function testCard(id) {
+  try {
+    const { problem } = await api('/api/outputs/test', 'POST', { id });
+    if (problem) { toast(tt(...TONE_PROBLEMS[problem]), 'error'); return; }
+    toast(tt('Test tone played', 'Testton gespielt'), 'ok');
+  } catch (e) { toast(friendly(e.message), 'error'); }
+}
 let route = 'overview';
 let setSub = 'sound'; // Unterseite der Einstellungen (#/settings/<sub>); der Rahmen vergleicht sie beim Wechsel
 let draft = {};      // ungespeicherte Änderungen je Ansicht
@@ -216,7 +234,7 @@ function discardAll() { dirtySavers.clear(); dirty = false; draft = {}; render()
 const unsaved = () => [...dirtySavers].some(id => SAVERS.some(s => s.id === id));
 window.addEventListener('beforeunload', e => { if (unsaved()) { e.preventDefault(); e.returnValue = ''; } });
 
-const SRC = { spotify: 'Spotify', upnp: 'UPnP/DLNA', cast: 'Cast', airplay: 'AirPlay', bluetooth: 'Bluetooth', sendspin: 'Sendspin', tidal: 'Tidal', snapcast: 'Snapcast', radio: ['Web radio', 'Webradio'], alarm: ['Alarm', 'Wecker'], announce: ['Announcement', 'Durchsage'], briefing: 'Briefing', measure: ['Room measurement', 'Raummessung'] };
+const SRC = { spotify: 'Spotify', upnp: 'UPnP/DLNA', cast: 'Cast', airplay: 'AirPlay', bluetooth: 'Bluetooth', sendspin: 'Sendspin', tidal: 'Tidal', snapcast: 'Snapcast', radio: ['Web radio', 'Webradio'], group: ['Group', 'Gruppe'], alarm: ['Alarm', 'Wecker'], announce: ['Announcement', 'Durchsage'], briefing: 'Briefing', measure: ['Room measurement', 'Raummessung'] };
 const srcName = n => { const v = SRC[n]; return Array.isArray(v) ? T(v[0], v[1]) : esc(v || n); };
 const srcNameT = n => { const v = SRC[n]; return Array.isArray(v) ? tt(v[0], v[1]) : (v || n); };
 
@@ -261,5 +279,14 @@ function renderRestart() {
     <div class="row" style="margin-top:.6rem"><button class="btn btn-accent btn-sm" id="rs-go">${ico('restart')}${T('Restart now', 'Jetzt neu starten')}</button><button class="btn btn-quiet btn-sm" id="rs-later">${T('Later', 'Später')}</button></div></div>`;
   $('#rs-go').onclick = () => act(async () => { for (const v of list) await api('/api/services/restart', 'POST', { name: v.name }); needRestart = []; renderRestart(); }, tt('Restarting, back within 30 s', 'Startet neu, in 30 s wieder da'));
   $('#rs-later').onclick = () => { needRestart = []; renderRestart(); };
+}
+// Update-Hinweis (notice.go): „Ausblenden“ merkt sich der Lautsprecher bis zur nächsten Version
+function renderUpdateHint() {
+  const box = $('#newver'), u = S.update || {}, v = u.newVersion || '';
+  if (box.dataset.v === v) return; // nicht bei jedem Status neu bauen (Fokus)
+  box.dataset.v = v;
+  box.innerHTML = v ? `<div class="callout has-x"><strong>${T('New version', 'Neue Version')} ${esc(v)}</strong> · <a href="${esc(u.newUrl)}" target="_blank" rel="noopener noreferrer">${T('Release notes', 'Zum Release')}</a>
+    <button type="button" class="callout-x" id="nv-x" aria-label="${tt('Hide until the next version', 'Bis zur nächsten Version ausblenden')}" title="${tt('Hide until the next version', 'Bis zur nächsten Version ausblenden')}">✕</button></div>` : '';
+  const x = $('#nv-x'); if (x) x.onclick = () => act(() => api('/api/update/dismiss', 'POST', {}));
 }
 function needsRestart(keys) { needRestart = [...new Set([...needRestart, ...keys])]; renderRestart(); }
