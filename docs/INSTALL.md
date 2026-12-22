@@ -35,7 +35,7 @@ For a Raspberry Pi 2 or newer there is an image: Raspberry Pi OS Lite that sets 
 - The setup Wi-Fi closes after ten minutes without use and opens again after another try with the known network. Later it
   only comes when the speaker starts and finds no network (new router, moved house), and then the page wants the password of the
   web interface.
-- If the installation fails three times, the setup Wi-Fi comes back so that you can choose another network with internet access.
+- Without a cable, if the installation fails three times, the setup Wi-Fi comes back so that you can choose another network with internet access.
 - There is no login over SSH. `user-data` and `network-config` on the card (cloud-init) can set up a user and your Wi-Fi.
 
 ## The short way (Debian 12, Raspberry Pi OS 12 or newer)

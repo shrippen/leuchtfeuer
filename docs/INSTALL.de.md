@@ -36,7 +36,7 @@ Für den Raspberry Pi ab Modell 2 gibt es ein Abbild: Raspberry Pi OS Lite, das 
 - Das Einrichtungs-WLAN schließt nach zehn Minuten ohne Aufruf und öffnet nach einem Versuch mit dem bekannten Netz wieder.
   Später kommt es nur, wenn der Lautsprecher startet und kein Netz findet (neuer Router, Umzug); dann verlangt die
   Seite das Passwort der Weboberfläche.
-- Scheitert die Installation dreimal, kommt das Einrichtungs-WLAN zurück, damit du ein anderes Netz mit Internet wählen kannst.
+- Scheitert die Installation ohne Kabel dreimal, kommt das Einrichtungs-WLAN zurück, damit du ein anderes Netz mit Internet wählen kannst.
 - Anmelden per SSH geht nicht. `user-data` und `network-config` auf der Karte (cloud-init) können Benutzer und WLAN einrichten.
 
 ## Der kurze Weg (Debian 12, Raspberry Pi OS 12 oder neuer)
