@@ -100,8 +100,6 @@ Linux).
 
 ## Known deviations
 
-- The setup help still uses the briefing's HTTP client and its calendar loader
-  (`options.go` through `a.brief`; `AUDIT.md`, finding 4).
 - The MQTT light-ring command writes its settings without the section's check and
   repeats its limits (`AUDIT.md`, finding 5).
 - Four HTTP handlers add steps of their own: `/api/briefing/stop` also stops the

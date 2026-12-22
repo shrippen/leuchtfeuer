@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 	"log"
+	"net/http"
 	"strings"
 	"sync"
 	"time"
@@ -63,6 +64,8 @@ type app struct {
 	logs    *logHub     // Protokolle live, Syslog, Aussetzer (logs.go)
 	started time.Time
 	version string
+	// Netzverbindung nach außen (httpget.go)
+	client *http.Client
 
 	clock  func() time.Time
 	sysFn  func() sysStatus
@@ -83,6 +86,7 @@ type app struct {
 func newApp(cfg *shellConfig, st *store) *app {
 	a := &app{cfg: cfg, st: st, started: time.Now(), version: version}
 	a.clock = time.Now
+	a.client = newWebClient()
 	a.bus = newLocalBus(a)
 	a.out = newOutputMgr(a)
 	a.src = newSourceHub(a)

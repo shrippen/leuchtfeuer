@@ -7,9 +7,7 @@ import (
 	"encoding/xml"
 	"errors"
 	"fmt"
-	"io"
 	"log"
-	"net/http"
 	"net/url"
 	"sort"
 	"strconv"
@@ -22,28 +20,8 @@ import (
 
 // ---- Abruf ----
 
-func (b *briefing) get(ctx context.Context, u string, hdr map[string]string) ([]byte, error) {
-	req, err := http.NewRequestWithContext(ctx, "GET", u, nil)
-	if err != nil {
-		return nil, err
-	}
-	req.Header.Set("User-Agent", radioBrowserUA)
-	for k, v := range hdr {
-		req.Header.Set(k, v)
-	}
-	resp, err := b.client.Do(req)
-	if err != nil {
-		return nil, err
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode != 200 {
-		return nil, fmt.Errorf("%s: %s", req.URL.Host, resp.Status)
-	}
-	return io.ReadAll(io.LimitReader(resp.Body, 8<<20))
-}
-
 func (b *briefing) getJSON(ctx context.Context, u string, v any) error {
-	body, err := b.get(ctx, u, nil)
+	body, err := b.a.get(ctx, u, nil)
 	if err != nil {
 		return err
 	}
@@ -275,7 +253,7 @@ func (b *briefing) pollen(ctx context.Context, it BriefItem, lang string) (strin
 // ---- Kalender ----
 
 func (b *briefing) calendar(ctx context.Context, it BriefItem, at time.Time, lang string) (string, error) {
-	evs, err := b.loadCalendar(ctx, it.URL, at.Location())
+	evs, err := b.a.loadCalendar(ctx, it.URL, at.Location())
 	if errors.Is(err, errCalURL) {
 		return "", fmt.Errorf("Kalender %q: keine Adresse", it.Name)
 	}
@@ -326,7 +304,7 @@ func (b *briefing) calendar(ctx context.Context, it BriefItem, at time.Time, lan
 // ---- Podcast (RSS) ----
 
 func (b *briefing) podcast(ctx context.Context, it BriefItem) (string, error) {
-	body, err := b.get(ctx, it.URL, nil)
+	body, err := b.a.get(ctx, it.URL, nil)
 	if err != nil {
 		return "", err
 	}
@@ -448,7 +426,7 @@ func (b *briefing) fetchItem(ctx context.Context, it BriefItem, set BriefingSett
 	case "podcast":
 		seg.Audio, err = b.podcast(ctx, it)
 	case "ha":
-		seg.Text, err = newHA(b.client, ha).template(ctx, it.Text)
+		seg.Text, err = newHA(b.a.client, ha).template(ctx, it.Text)
 	case "text":
 		seg.Text = strings.TrimSpace(it.Text)
 	}
