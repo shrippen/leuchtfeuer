@@ -20,12 +20,17 @@ type AlarmMove struct {
 	Day  string    `json:"day"`  // Tag des üblichen Termins ("2026-12-23")
 	From string    `json:"from"` // übliche Uhrzeit (Alarm.Time)
 	To   time.Time `json:"to"`   // klingelt stattdessen dann
+
+	// Prev: der Termin davor hat vorgezogen schon geklingelt; ohne ihn klingelte es zur üblichen Zeit noch einmal
+	Prev *AlarmMove `json:"prev,omitempty"`
 }
 
 // ringAt liefert den Weckzeitpunkt für den Tag von day, verschoben oder wie üblich.
 func (a Alarm) ringAt(day time.Time) (time.Time, bool) {
-	if m := a.Move; m != nil && m.Day == day.Format(dayFormat) && m.From == a.Time {
-		return m.To.In(day.Location()), true
+	for m := a.Move; m != nil; m = m.Prev {
+		if m.Day == day.Format(dayFormat) && m.From == a.Time {
+			return m.To.In(day.Location()), true
+		}
 	}
 	return clockOn(day, a.Time)
 }
@@ -42,7 +47,7 @@ func (a Alarm) movePast(now time.Time) bool {
 // valid: Tag lesbar und neue Zeit in der Nähe; sonst fiele der Termin still aus.
 func (m *AlarmMove) valid() bool {
 	day, err := time.Parse(dayFormat, m.Day)
-	if err != nil {
+	if err != nil || (m.Prev != nil && (m.Prev.Prev != nil || !m.Prev.valid())) {
 		return false
 	}
 	return m.To.Sub(day).Abs() < 72*time.Hour // Tag plus maxMove plus Zeitzone, großzügig
@@ -67,10 +72,21 @@ func (s *scheduler) MoveNext(id string, mins int) error {
 	return err
 }
 
+// rungMove liefert das Verschieben, dessen neue Zeit schon da war; es gilt weiter, bis auch die übliche vorbei ist.
+func (a Alarm) rungMove(now time.Time) *AlarmMove {
+	for m := a.Move; m != nil; m = m.Prev {
+		if !m.To.After(now) {
+			return &AlarmMove{Day: m.Day, From: m.From, To: m.To}
+		}
+	}
+	return nil
+}
+
 // moveAlarm läuft unter der Sperre der Einstellungen.
 func (s *scheduler) moveAlarm(a *Alarm, now time.Time, mins int) error {
+	prev := a.rungMove(now)
 	if mins == 0 {
-		a.Move = nil
+		a.Move = prev
 		return nil
 	}
 	day, at := s.nextRing(*a, now)
@@ -86,9 +102,9 @@ func (s *scheduler) moveAlarm(a *Alarm, now time.Time, mins int) error {
 	case to.Sub(usual).Abs() > maxMove:
 		return fmt.Errorf("höchstens %d Stunden verschieben / move by at most %[1]d hours", int(maxMove.Hours()))
 	case to.Equal(usual):
-		a.Move = nil
+		a.Move = prev
 	default:
-		a.Move = &AlarmMove{Day: day.Format(dayFormat), From: a.Time, To: to}
+		a.Move = &AlarmMove{Day: day.Format(dayFormat), From: a.Time, To: to, Prev: prev}
 	}
 	return nil
 }

@@ -180,3 +180,44 @@ func TestMoveAPI(t *testing.T) {
 		t.Errorf("ungültiges Ziel: %s", nextAt(ta))
 	}
 }
+
+// Vorgezogen geklingelt und gleich den nächsten Termin verschoben: Die übliche Zeit heute bleibt still.
+func TestMoveNextAfterEarlyRing(t *testing.T) {
+	early := func(t *testing.T) *testApp {
+		ta := dueApp(t, "2026-10-01 20:00:00", "07:00")
+		ta.sch.tick()
+		ta.sch.MoveNext("a", -30)
+		ta.tickAt(t, "2026-10-02T06:30:00+02:00")
+		ta.sch.StopAlarm()
+		ta.tickAt(t, "2026-10-02T06:40:00+02:00")
+		return ta
+	}
+	for name, c := range map[string]struct {
+		mins []int
+		next string
+	}{
+		"später":              {[]int{60}, "2026-10-03T08:00:00+02:00"},
+		"zweimal":             {[]int{60, 30}, "2026-10-03T08:30:00+02:00"},
+		"und zurück":          {[]int{60, 0}, "2026-10-03T07:00:00+02:00"},
+		"hin und her":         {[]int{60, -60}, "2026-10-03T07:00:00+02:00"},
+		"nur zurück, zu spät": {[]int{0}, "2026-10-03T07:00:00+02:00"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			ta := early(t)
+			for _, m := range c.mins {
+				if err := ta.sch.MoveNext("a", m); err != nil {
+					t.Fatal(err)
+				}
+			}
+			ta = ta.restart(t)
+			ta.tickAt(t, "2026-10-02T06:41:00+02:00")
+			ta.tickAt(t, "2026-10-02T07:00:00+02:00")
+			ta.rings(t, 1, "07:00 am selben Tag")
+			if got := nextAt(ta); got != c.next {
+				t.Errorf("nächster %s, erwartet %s", got, c.next)
+			}
+			ta.tickAt(t, c.next)
+			ta.rings(t, 2, "nächster Termin")
+		})
+	}
+}

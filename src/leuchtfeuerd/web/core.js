@@ -217,8 +217,8 @@ const unsaved = () => [...dirtySavers].some(id => SAVERS.some(s => s.id === id))
 window.addEventListener('beforeunload', e => { if (unsaved()) { e.preventDefault(); e.returnValue = ''; } });
 
 const SRC = { spotify: 'Spotify', upnp: 'UPnP/DLNA', cast: 'Cast', airplay: 'AirPlay', bluetooth: 'Bluetooth', sendspin: 'Sendspin', tidal: 'Tidal', snapcast: 'Snapcast', radio: ['Web radio', 'Webradio'], alarm: ['Alarm', 'Wecker'], announce: ['Announcement', 'Durchsage'], briefing: 'Briefing', measure: ['Room measurement', 'Raummessung'] };
-// einmal verschobener Wecker (alarm.move): gilt das Verschieben für den Termin at (ohne at: überhaupt)?
-const isMoved = (a, at) => !!(a && a.move && a.move.from === a.time && (!at || Date.parse(a.move.to) === Date.parse(at)));
+// einmal verschobener Wecker (alarm.move): gilt das Verschieben für den Termin at (ohne at: für einen künftigen)?
+const isMoved = (a, at) => !!(a && a.move && a.move.from === a.time && (at ? Date.parse(a.move.to) === Date.parse(at) : Date.parse(a.move.to) > Date.parse(S.now)));
 function bindMove(done) {
   $$('[data-amove]').forEach(b => b.onclick = () => act(async () => { await api('/api/alarms/move', 'POST', { id: b.dataset.id, minutes: +b.dataset.amove }); await loadCfg(); if (done) done(); }));
 }

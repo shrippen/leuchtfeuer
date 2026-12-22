@@ -40,7 +40,7 @@ live updates. A **setup assistant** asks for name, time zone, place, stations an
 
 - **Now playing** (title and artist from Spotify, AirPlay, Bluetooth, Cast, web radio) and volume
 - **Web radio** with a **station search** (radio-browser.info) and favourites on buttons
-- **Alarms** (fade-in, snooze, radio, beeps or any stream address, not on public holidays, skip once, fade out), **timers**
+- **Alarms** (fade-in, snooze, radio, beeps or any stream address, not on public holidays, skip or move once, fade out), **timers**
   and a **sleep timer**
 - a **morning briefing**: greeting, weather, severe weather warnings, pollen, calendars (ICS, also waste collection), news
   such as *tagesschau in 100 Sekunden*, Home Assistant templates; spoken via Home Assistant TTS; also as an alarm sound
