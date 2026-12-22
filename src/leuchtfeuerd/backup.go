@@ -179,7 +179,9 @@ var secretKeys = regexp.MustCompile(`(?m)^((?:WEB_PASSWORD_HASH|WEB_PASSWORD|UPD
 func (w *webServer) writeDiag(out io.Writer) error {
 	gz := gzip.NewWriter(out)
 	tw := tar.NewWriter(gz)
-	st, _ := json.MarshalIndent(w.status(), "", "  ")
+	status := w.status()
+	status.Sendspin.Code = "" // Kopplungscode gehört nicht in ein Paket zum Weitergeben
+	st, _ := json.MarshalIndent(status, "", "  ")
 	tarFile(tw, "status.json", st, 0o644)
 	set := w.app.st.Redacted()
 	sb, _ := json.MarshalIndent(set, "", "  ")

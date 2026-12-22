@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Builds all programs for the Invoke (ARMv7) into build/. Needs Docker (toolchains for glibc 2.23 and musl),
-# Go >= 1.22 (castrecv, btagent), curl, git. 20-60 minutes depending on the computer; finished parts are skipped
+# Go >= 1.22 (castrecv, btagent), cmake, make and python3 (sendspin-player), curl, git. 20-60 minutes depending on the computer; finished parts are skipped
 # (--force rebuilds). / Baut alle Programme für den Invoke (ARMv7) nach build/.
 #
 #   ./build.sh [--force] [--no-tidal]
@@ -19,16 +19,17 @@ for a in "$@"; do
     *) echo "unknown option: $a" >&2; exit 2 ;;
   esac
 done
-for c in docker go curl git file; do command -v $c >/dev/null || die "$c is missing" "$c fehlt"; done
+for c in docker go cmake make python3 curl git file; do command -v $c >/dev/null || die "$c is missing" "$c fehlt"; done
 
-step(){ # step <Name> <Ergebnisdatei> <Skript>
-  if [ $force = 0 ] && [ -e "$2" ]; then ok "$1: already built ($2)" "$1: schon gebaut ($2)"; return; fi
-  say "$1 ..." "$1 ..."; "$3"
+step(){ # step <Name> <Ergebnisdatei> <Skript> [Angaben ...]
+  local name=$1 result=$2; shift 2
+  if [ $force = 0 ] && [ -e "$result" ]; then ok "$name: already built ($result)" "$name: schon gebaut ($result)"; return; fi
+  say "$name ..." "$name ..."; "$@"
 }
 step "dropbear (SSH)"         build/dropbear/dropbearmulti    tools/build-dropbear.sh
 step "librespot (Spotify)"    build/librespot/librespot       tools/build-librespot.sh
 step "gmrender (UPnP/DLNA)"   build/gmrender/gmediarender     tools/build-gmrender.sh
-step "sendspin-player"        build/sendspin/sendspin-player  tools/build-sendspin.sh armv7 build/sendspin
+step "sendspin-player"        build/sendspin/sendspin-player.commit tools/build-sendspin.sh armv7 build/sendspin
 step "castrecv (Cast)"        build/castrecv/castrecv         tools/build-castrecv.sh
 step "btagent"                build/btagent/btagent           tools/build-btagent.sh
 step "BlueZ + bluez-alsa"     build/bluez/bluetoothd          tools/build-bluez.sh

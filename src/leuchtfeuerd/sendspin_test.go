@@ -1,6 +1,10 @@
 package main
 
 import (
+	"bytes"
+	"compress/gzip"
+	"io"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -12,7 +16,7 @@ import (
 func TestSendspinReport(t *testing.T) {
 	ta := newTestApp(t, "2026-10-05 07:00:00")
 	var log []string
-	ta.spin.announce = func(port int) func() {
+	ta.spin.announce = func(int) func() {
 		log = append(log, "an")
 		return func() { log = append(log, "ab") }
 	}
@@ -70,5 +74,54 @@ func TestSendspinPairAction(t *testing.T) {
 	}
 	if e := <-c; e.Name != "sendspin-pairing" || e.Data.(map[string]string)["action"] != sendspinAllow {
 		t.Fatalf("Ereignis: %+v", e)
+	}
+}
+
+// Scheitert die mDNS-Anmeldung (Netz noch nicht da), versucht es die nächste Meldung wieder.
+func TestSendspinAnnounceRetry(t *testing.T) {
+	ta := newTestApp(t, "2026-10-05 07:00:00")
+	tries := 0
+	ta.spin.announce = func(int) func() {
+		tries++
+		if tries == 1 {
+			return nil
+		}
+		return func() {}
+	}
+	for range 3 {
+		ta.spin.Report(sendspinReport{Port: 8928})
+	}
+	if tries != 2 {
+		t.Fatalf("Anmeldungen: %d, erwartet 2", tries)
+	}
+}
+
+// Am Kabel hat das WLAN keine Adresse: Dann gilt die Anmeldung für alle Schnittstellen.
+func TestMdnsIfaceNeedsAddress(t *testing.T) {
+	v4 := &net.IPNet{IP: net.IPv4(192, 168, 7, 2), Mask: net.CIDRMask(24, 32)}
+	v6 := &net.IPNet{IP: net.ParseIP("fe80::1"), Mask: net.CIDRMask(64, 128)}
+	if hasIPv4(nil) || hasIPv4([]net.Addr{v6}) {
+		t.Fatal("Schnittstelle ohne IPv4-Adresse gewählt")
+	}
+	if !hasIPv4([]net.Addr{v6, v4}) {
+		t.Fatal("Schnittstelle mit Adresse verworfen")
+	}
+}
+
+// Das Diagnosepaket geht an andere: Der Kopplungscode bleibt draußen.
+func TestDiagWithoutPairingCode(t *testing.T) {
+	ta := newTestApp(t, "2026-10-05 07:00:00")
+	ta.spin.Report(sendspinReport{Pairing: "code", Code: "042735"})
+	var buf bytes.Buffer
+	if err := (&webServer{app: ta.app}).writeDiag(&buf); err != nil {
+		t.Fatal(err)
+	}
+	zr, err := gzip.NewReader(&buf)
+	if err != nil {
+		t.Fatal(err)
+	}
+	pack, _ := io.ReadAll(zr)
+	if !bytes.Contains(pack, []byte(`"pairing": "code"`)) || bytes.Contains(pack, []byte("042735")) {
+		t.Fatal("Kopplungscode im Diagnosepaket")
 	}
 }

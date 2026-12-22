@@ -173,7 +173,8 @@ size_t AlsaOut::write(const uint8_t* data, size_t len, uint32_t timeout_ms) {
                 return len;  // kein brauchbares Format: verwerfen statt festzuhängen
             }
             if (done + frame > len) {
-                return done;
+                // Rest unter einem Frame verwerfen: Die Bibliothek böte ihn sonst ohne Pause immer wieder an
+                return done > 0 ? done : len;
             }
             if (pcm_ != nullptr || open_locked()) {
                 const long n = write_locked(data + done, (len - done) / frame);

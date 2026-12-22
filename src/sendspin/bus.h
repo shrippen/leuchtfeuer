@@ -10,6 +10,9 @@
 #include <thread>
 #include <utility>
 
+/// Ereignis nach jedem Verbinden: leuchtfeuerd ist (wieder) da und kennt den Stand des Empfängers nicht.
+inline constexpr const char* BUS_CONNECTED = "connected";
+
 class Bus {
 public:
     explicit Bus(std::string path);
