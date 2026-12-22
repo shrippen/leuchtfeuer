@@ -85,12 +85,32 @@ sudo systemctl disable --now shairport-sync gmediarender snapclient
 | Receiver | Program | Notes |
 |---|---|---|
 | Spotify Connect | `librespot`, part of the package | needs Spotify Premium |
-| AirPlay 1 | `shairport-sync` | |
+| AirPlay 1 | `shairport-sync` | AirPlay 2 as a module, see below |
 | UPnP / DLNA | `gmediarender` (gmrender-resurrect) | |
 | Snapcast | `snapclient` | off by default; set `SNAPCAST_SERVER` |
 | Sendspin (Music Assistant) | `sendspin-player`, part of the package | Music Assistant finds the speaker by itself; if not, set `SENDSPIN_SERVER` |
 | Cast (for Music Assistant, Home Assistant, VLC) | `castrecv`, part of the package | |
 | Bluetooth A2DP | the system's `bluetoothd` and bluez-alsa (`sudo apt install bluez bluez-alsa-utils`) | switch off its own playback (`sudo systemctl disable --now bluealsa-aplay`), then switch Bluetooth on in Settings > Services; Leuchtfeuer adds its agent |
+
+### AirPlay 2 (optional module)
+
+The receiver of Debian and Raspberry Pi OS speaks AirPlay 1: one speaker at a time. With the module an iPhone or a Mac
+groups Leuchtfeuer with HomePods, Apple TVs and other AirPlay 2 speakers. It runs on Debian 12 or newer, not on the Invoke.
+You build it yourself, on any PC with Docker:
+
+```sh
+tools/make-airplay2-module.sh arm64      # or armv7 (32-bit system), amd64 -> dist/leuchtfeuer-airplay2-<version>-arm64.tar.gz
+# on the device:
+sudo sh /opt/leuchtfeuer/setup.sh --module leuchtfeuer-airplay2-*.tar.gz
+sudo sh /opt/leuchtfeuer/setup.sh --remove-module airplay2                # back to AirPlay 1
+```
+
+- The module brings [Shairport Sync](https://github.com/mikebrady/shairport-sync) with AirPlay 2 and its clock service
+  [nqptp](https://github.com/mikebrady/nqptp). nqptp needs the UDP ports 319 and 320 for itself.
+- With `FIREWALL="on"`, AirPlay 2 also needs the ports Linux picks by itself: put `tcp 32768:60999` and `udp 32768:60999`
+  into `/opt/leuchtfeuer/ports.local`.
+- FFmpeg, OpenSSL and other libraries are built in, so the system's updates do not reach them. Build the module again from
+  time to time.
 
 ### Tidal Connect (optional module, ARM only)
 

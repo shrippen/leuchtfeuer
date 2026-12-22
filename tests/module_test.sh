@@ -37,4 +37,16 @@ check "fremde Architektur abgelehnt" '! sh "$S" --dir "$T/d" --module "$T/arch.t
 sh "$S" --dir "$T/d" --module "$T/probe.tar.gz" >/dev/null 2>&1
 sh "$S" --dir "$T/d" --uninstall >/dev/null 2>&1
 check "Deinstallieren entfernt auch Module, Einstellungen bleiben" '[ ! -e "$T/d/tidal" ] && [ ! -e "$T/d/modules" ] && [ -f "$T/d/config" ]'
+
+# Prüfung des AirPlay-2-Moduls: fehlende Bibliothek, fehlendes Avahi und ein fremder PTP-Dienst werden genannt
+A=$T/air; mkdir -p "$A/bin"; cp "$ROOT/targets/generic/modules/airplay2/bin/airplay2-check" "$A/bin/"
+prog(){ printf '#!/bin/sh\n%s\n' "$2" > "$1"; chmod 755 "$1"; }
+air(){ LEUCHTFEUER_DIR=$A sh "$A/bin/airplay2-check" > "$T/air.out" 2>&1; }
+prog "$A/bin/shairport-sync" 'echo 5.6.3-AirPlay2'; prog "$A/bin/nqptp" 'exit 0'
+prog "$T/bin/pidof" '[ "$1" = avahi-daemon ]'
+check "AirPlay 2: startbereit" 'air && [ ! -s "$T/air.out" ]'
+prog "$T/bin/pidof" '[ "$1" = ptp4l ] && echo 77'
+check "AirPlay 2: Avahi fehlt, PTP-Ports belegt" '! air && grep -q avahi-daemon "$T/air.out" && grep -q "PID 77" "$T/air.out"'
+prog "$A/bin/shairport-sync" 'echo "libasound.so.2: cannot open" >&2; exit 127'
+check "AirPlay 2: fehlende Bibliothek genannt" '! air && grep -q "libasound.so.2: cannot open" "$T/air.out"'
 exit $fail

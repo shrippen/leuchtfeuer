@@ -7,6 +7,7 @@
 #### New
 - One command installs Leuchtfeuer on a Raspberry Pi (2 or newer) or another computer with Debian 12 or newer: it picks and checks the package, asks for name and sound card, and installs everything needed. The same command updates.
 - Spotify is now part of the package for any Linux; Debian has none, and nobody has to build it any more.
+- AirPlay 2 on a Raspberry Pi or PC, as a module you build and add yourself: iPhone and Mac then group Leuchtfeuer with HomePods and Apple TVs. See the installation guide.
 
 #### Improved
 - Sendspin (Music Assistant): the connection is now encrypted. The speaker has a new receiver of its own; Music Assistant finds it by itself, shows no "legacy" notice any more, and the title appears under "Now playing". If Music Assistant asks for a pairing code, the Overview shows it.
@@ -20,6 +21,7 @@
 #### Neu
 - Ein Befehl installiert Leuchtfeuer auf einem Raspberry Pi (ab 2) oder einem anderen Rechner mit Debian ab Version 12: Er wählt und prüft das Paket, fragt nach Name und Soundkarte und installiert alles Nötige. Derselbe Befehl aktualisiert.
 - Spotify gehört jetzt zum Paket für jedes Linux; Debian hat keines, und niemand muss es mehr selbst bauen.
+- AirPlay 2 auf Raspberry Pi oder PC, als Modul zum Selbstbauen und Nachrüsten: iPhone und Mac gruppieren Leuchtfeuer dann mit HomePods und Apple TVs. Siehe Installationsanleitung.
 
 #### Verbessert
 - Sendspin (Music Assistant): Die Verbindung ist jetzt verschlüsselt. Der Lautsprecher hat dafür einen neuen, eigenen Empfänger; Music Assistant findet ihn von selbst, der „Legacy“-Hinweis entfällt, und der Titel erscheint unter „Läuft gerade“. Fragt Music Assistant nach einem Kopplungscode, zeigt ihn die Übersicht.

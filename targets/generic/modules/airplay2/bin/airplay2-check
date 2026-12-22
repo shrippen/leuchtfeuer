@@ -1,0 +1,17 @@
+#!/bin/sh
+# Prüft nach dem Einrichten des Moduls, ob der AirPlay-2-Empfänger auf diesem System startet (setup.sh --module).
+D=${LEUCHTFEUER_DIR:-/opt/leuchtfeuer}
+rc=0
+if ! v=$("$D/bin/shairport-sync" -V 2>&1) || ! "$D/bin/nqptp" -V >/dev/null 2>&1; then
+  echo "Es fehlen Bibliotheken / libraries are missing: sudo apt install libasound2 libavahi-client3" >&2
+  printf '%s\n' "$v" >&2
+  exit 1
+fi
+if ! pidof avahi-daemon >/dev/null 2>&1; then
+  echo "avahi-daemon läuft nicht / is not running: sudo apt install avahi-daemon" >&2; rc=1
+fi
+other=$(pidof ptp4l timemaster 2>/dev/null)
+if [ -n "$other" ]; then
+  echo "Die UDP-Ports 319 und 320 belegt schon ein PTP-Dienst / are taken by a PTP service (PID $other)" >&2; rc=1
+fi
+exit $rc
