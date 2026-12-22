@@ -315,11 +315,7 @@ func (w *webServer) actionRoutes(mux *http.ServeMux) {
 		if err := decode(r, &v); err != nil {
 			return err
 		}
-		if v.Seconds < 1 || v.Seconds > 24*3600 {
-			return fmt.Errorf("Dauer 1 s bis 24 h")
-		}
-		a.sch.AddTimer(v.Name, v.Seconds)
-		return nil
+		return a.sch.AddTimer(v.Name, v.Seconds)
 	})
 	post("/api/timers/cancel", func(r *http.Request) error {
 		var v struct {
@@ -459,7 +455,7 @@ func (w *webServer) cmdRoutes(mux *http.ServeMux) {
 		if err := decode(r, &v); err != nil {
 			return err
 		}
-		a.sch.SetSleep(clamp(v.Minutes, 0, 600))
+		a.sch.SetSleep(v.Minutes)
 		return nil
 	})
 	post("/api/alarms/skip", func(r *http.Request) error {

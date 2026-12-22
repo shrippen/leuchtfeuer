@@ -377,7 +377,7 @@ func (s *scheduler) Snooze() bool {
 	if s.app.brief != nil {
 		s.app.brief.Stop()
 	}
-	if k, _, _, _ := s.app.pl.Info(); k == "alarm" || k == "briefing" {
+	if k, _, _, _ := s.app.pl.Info(); k == "alarm" {
 		s.app.pl.Stop()
 	}
 	s.app.led.Off()
@@ -512,8 +512,15 @@ func (s *scheduler) SunriseProgress() (float64, bool) {
 
 // ---- Schlummertimer ----
 
-// SetSleep startet den Schlummertimer (Minuten; 0 = aus).
+// Grenzen für jeden Weg (Weboberfläche, MQTT, Tasten).
+const (
+	maxSleepMins = 600
+	maxTimerSecs = 24 * 3600
+)
+
+// SetSleep startet den Schlummertimer (Minuten, höchstens maxSleepMins; 0 = aus).
 func (s *scheduler) SetSleep(mins int) {
+	mins = min(mins, maxSleepMins)
 	s.mu.Lock()
 	if mins <= 0 {
 		s.sleepEnd = time.Time{}
@@ -558,14 +565,18 @@ func (s *scheduler) sleepNow() {
 
 func newID() string { return fmt.Sprintf("%x", time.Now().UnixNano()&0xffffffffff) }
 
-func (s *scheduler) AddTimer(name string, secs int) Timer {
+// AddTimer startet einen Timer (1 s bis maxTimerSecs).
+func (s *scheduler) AddTimer(name string, secs int) error {
+	if secs < 1 || secs > maxTimerSecs {
+		return fmt.Errorf("Dauer 1 s bis %d h", maxTimerSecs/3600)
+	}
 	if name == "" {
 		name = fmt.Sprintf("%d:%02d", secs/60, secs%60)
 	}
 	t := Timer{ID: newID(), Name: name, End: s.app.clock().Add(time.Duration(secs) * time.Second), Total: secs}
 	logSave("Timer", s.app.st.Update(func(st *Settings) { st.Timers = append(st.Timers, t) }))
 	s.app.emit("timer", map[string]any{"name": name, "state": "started"})
-	return t
+	return nil
 }
 
 func (s *scheduler) CancelTimer(id string) {

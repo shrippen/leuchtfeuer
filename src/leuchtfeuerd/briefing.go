@@ -272,7 +272,7 @@ func (b *briefing) speak(out []briefSegment, set BriefingSettings, ha HASettings
 
 func (b *briefing) Running() bool { b.mu.Lock(); defer b.mu.Unlock(); return b.run }
 
-// Stop beendet ein laufendes Briefing (Wecker aus, Stopp, andere Quelle).
+// Stop beendet ein laufendes Briefing samt dem Ton, der gerade spielt (Wecker aus, Stopp, andere Quelle).
 func (b *briefing) Stop() {
 	b.mu.Lock()
 	if b.stop != nil {
@@ -280,6 +280,10 @@ func (b *briefing) Stop() {
 		b.stop = nil
 	}
 	b.mu.Unlock()
+
+	if k, _, _, _ := b.a.pl.Info(); k == "briefing" {
+		b.a.pl.Stop()
+	}
 }
 
 // Start spielt das Briefing jetzt (Taste, Oberfläche, Home Assistant).
