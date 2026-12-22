@@ -25,9 +25,6 @@ func (w *webServer) briefingRoutes(mux *http.ServeMux) {
 		if a.brief != nil {
 			a.brief.Stop()
 		}
-		if k, _, _, _ := a.pl.Info(); k == "briefing" {
-			a.pl.Stop()
-		}
 		return nil
 	})
 	getJ("/api/briefing/geocode", func(r *http.Request) (any, error) {
