@@ -42,8 +42,9 @@ sha256sum -c leuchtfeuer-*-generic-arm64.tar.gz.sha256
 
 ### Oder selbst bauen
 
-Braucht `git`, Go ≥ 1.22, CMake, Docker (für librespot) und einen C-Compiler für das Gerät (`cc` auf dem Gerät selbst oder ein Cross-Compiler:
-`aarch64-linux-gnu-gcc` für `arm64`, `arm-linux-gnueabihf-gcc` für `armv7`).
+Braucht einen 64-Bit-Rechner (x86-64 oder ARM) mit `git`, `curl`, `make`, `cmake`, `python3`, Docker (für
+librespot), Go ≥ 1.22 und einen C-Compiler für das Gerät (`cc` für den Rechner selbst oder ein Cross-Compiler: `aarch64-linux-gnu-gcc` für
+`arm64`, `arm-linux-gnueabihf-gcc` für `armv7`).
 
 ```sh
 git clone https://github.com/shrippen/leuchtfeuer.git && cd leuchtfeuer

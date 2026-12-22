@@ -35,6 +35,12 @@ constexpr auto LOOP_PAUSE = std::chrono::milliseconds(10);
 constexpr int64_t REPORT_EVERY_US = 20'000'000;  // leuchtfeuerd vergisst den Empfänger nach 60 s ohne Meldung
 constexpr int64_t RECONNECT_US = 5'000'000;
 
+// Nur ein PCM-Format, das der Tonkette (48 kHz stereo). Wechselt der Server mitten im Stream den Codec, liegt noch
+// gepufferter Ton vor; ein anderes Format ließe ihn als Rauschen klingen, denn die Bibliothek meldet nicht, ab wo es gilt.
+constexpr uint8_t OUT_CHANNELS = 2;
+constexpr uint32_t OUT_RATE = 48000;
+constexpr uint8_t OUT_BITS = 16;
+
 constexpr const char* PAIR_NONE = "";
 constexpr const char* PAIR_ASKED = "asked";    // nach zu vielen falschen Codes: der Nutzer muss den nächsten Versuch erlauben
 constexpr const char* PAIR_CODE = "code";      // Code anzeigen
@@ -86,8 +92,7 @@ public:
         return out_.write(data, len, timeout_ms);
     }
     void on_stream_start() override {
-        const ServerPlayerStreamObject& p = player_.get_current_stream_params();
-        out_.configure({p.sample_rate.value_or(0), p.channels.value_or(0), p.bit_depth.value_or(0)});
+        out_.configure({OUT_RATE, OUT_CHANNELS, OUT_BITS});
         set_state("playing");
     }
     void on_stream_end() override {
@@ -141,6 +146,11 @@ public:
 
 private:
     void on_bus(const std::string& name, const std::string& json) {
+        if (name == BUS_CONNECTED) {
+            dirty_ = true;
+            return;
+        }
+
         JsonDocument doc;
         if (deserializeJson(doc, json)) {
             return;
@@ -185,14 +195,14 @@ private:
         post_source();
     }
 
-    void post_source() {
+    bool post_source() {
         JsonDocument doc;
         doc["name"] = "sendspin";
         doc["state"] = state_;
         doc["title"] = title_;
         doc["artist"] = artist_;
         doc["album"] = album_;
-        bus_.post("/source", to_json(doc));
+        return bus_.post("/source", to_json(doc));
     }
 
     void set_pairing(const char* state, const std::string& code = {}) {
@@ -201,6 +211,7 @@ private:
         dirty_ = true;
     }
 
+    // Kopplung und Wiedergabe zusammen: So stimmt der Stand auch nach einem Neustart auf einer der beiden Seiten.
     void report() {
         JsonDocument doc;
         doc["port"] = opt_.server.empty() ? opt_.port : 0;  // 0: nicht per mDNS einladen, sonst kämen zwei Verbindungen
@@ -212,7 +223,8 @@ private:
         if (const auto server = client_.get_server_information()) {
             doc["server"] = server->name;
         }
-        dirty_ = !bus_.post("/sendspin", to_json(doc)) && dirty_;
+        const bool sent = bus_.post("/sendspin", to_json(doc)) && post_source();
+        dirty_ = !sent && dirty_;
     }
 
     const Options& opt_;
@@ -263,13 +275,12 @@ SendspinClientConfig client_config(const Options& opt) {
     return config;
 }
 
-// Höchstens 48 kHz: Damit läuft die Tonkette, höhere Raten würden nur umgerechnet.
 PlayerRoleConfig player_config() {
     PlayerRoleConfig config;
     config.audio_formats = {
-        {SendspinCodecFormat::FLAC, 2, 48000, 24}, {SendspinCodecFormat::FLAC, 2, 48000, 16},
-        {SendspinCodecFormat::FLAC, 2, 44100, 16}, {SendspinCodecFormat::OPUS, 2, 48000, 16},
-        {SendspinCodecFormat::PCM, 2, 48000, 16},  {SendspinCodecFormat::PCM, 2, 44100, 16},
+        {SendspinCodecFormat::FLAC, OUT_CHANNELS, OUT_RATE, OUT_BITS},
+        {SendspinCodecFormat::OPUS, OUT_CHANNELS, OUT_RATE, OUT_BITS},
+        {SendspinCodecFormat::PCM, OUT_CHANNELS, OUT_RATE, OUT_BITS},
     };
     return config;
 }

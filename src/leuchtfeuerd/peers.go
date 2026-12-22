@@ -344,11 +344,25 @@ func (h *peerHub) WyomingZeroconf(port int) func() {
 	return srv.Shutdown
 }
 
-func mdnsIfaces() []net.Interface {
-	if ni, err := net.InterfaceByName(hw.WifiIface); err == nil {
-		return []net.Interface{*ni}
+func hasIPv4(addrs []net.Addr) bool {
+	for _, a := range addrs {
+		if n, ok := a.(*net.IPNet); ok && n.IP.To4() != nil {
+			return true
+		}
 	}
-	return nil
+	return false
+}
+
+// mdnsIfaces: das WLAN, wenn es verbunden ist, sonst alle Schnittstellen (Kabel).
+func mdnsIfaces() []net.Interface {
+	ni, err := net.InterfaceByName(hw.WifiIface)
+	if err != nil {
+		return nil
+	}
+	if addrs, err := ni.Addrs(); err != nil || !hasIPv4(addrs) {
+		return nil
+	}
+	return []net.Interface{*ni}
 }
 
 // Browse sucht alle 2 Minuten 4 s lang nach anderen Leuchtfeuern.

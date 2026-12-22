@@ -124,6 +124,10 @@ void Bus::listen_once() {
     std::string buf, name;
     char chunk[1024];
     bool alive = send_all(fd, "GET /events HTTP/1.0\r\nHost: bus\r\n\r\n");
+    {
+        std::lock_guard<std::mutex> lock(mu_);
+        events_.emplace(BUS_CONNECTED, "{}");
+    }
     while (alive && running_) {
         const ssize_t n = ::recv(fd, chunk, sizeof chunk, 0);
         if (n <= 0) {

@@ -40,7 +40,7 @@ type sendspinHub struct {
 	mu       sync.Mutex
 	last     sendspinReport
 	seen     time.Time
-	announce func(port int) (stop func()) // nil bis Run: vorher kennt der Dienst seine Kennung nicht
+	announce func(port int) (stop func()) // liefert nil, wenn es nicht geht; selbst nil bis Run: vorher kennt der Dienst seine Kennung nicht
 	stop     func()                       // laufende mDNS-Anmeldung
 	port     int                          // deren Port
 }
@@ -117,9 +117,13 @@ func (h *sendspinHub) apply(port int) {
 		h.stop()
 		h.stop = nil
 	}
-	h.port = port
-	if port > 0 {
-		h.stop = h.announce(port)
+	h.port = 0
+	if port == 0 {
+		return
+	}
+	// gescheitert (Netz noch nicht da): Die nächste Meldung des Empfängers versucht es wieder
+	if h.stop = h.announce(port); h.stop != nil {
+		h.port = port
 	}
 }
 
@@ -135,14 +139,14 @@ func (h *sendspinHub) Pair(action string) error {
 	return nil
 }
 
-// SendspinZeroconf lädt Sendspin-Server ein, sich mit dem Empfänger zu verbinden.
+// SendspinZeroconf lädt Sendspin-Server ein, sich mit dem Empfänger zu verbinden; nil, wenn es nicht geht.
 func (h *peerHub) SendspinZeroconf(port int) func() {
 	name := h.a.cfg.Get("DEVICE_NAME", hw.DefaultName)
 	txt := []string{"path=/sendspin", "name=" + name}
 	srv, err := zeroconf.Register("Leuchtfeuer-"+h.id, "_sendspin._tcp", "local.", port, txt, mdnsIfaces())
 	if err != nil {
 		log.Printf("mDNS (_sendspin._tcp): %v", err)
-		return func() {}
+		return nil
 	}
 	return srv.Shutdown
 }
