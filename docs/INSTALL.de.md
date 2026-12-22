@@ -28,7 +28,7 @@ Für den Raspberry Pi ab Modell 2 gibt es ein Abbild: Raspberry Pi OS Lite, das 
    öffnet sich von selbst, sonst `http://10.42.0.1/` aufrufen. Mit Netzwerkkabel stattdessen
    `http://leuchtfeuer.local/` öffnen.
 4. WLAN, Namen und ein Passwort für die Weboberfläche wählen. Der Lautsprecher lädt dann das neueste Leuchtfeuer, prüft die
-   Signatur und installiert es, das dauert rund zehn Minuten. Weiter geht es unter `http://leuchtfeuer.local:8080/`; die
+   Signatur und installiert es, das dauert rund zehn Minuten; so lange eingeschaltet lassen. Weiter geht es unter `http://leuchtfeuer.local:8080/`; die
    Soundkarte steht unter Einstellungen > Ausgabe.
 
 - Das Passwort des Einrichtungs-WLANs steht in dieser Anleitung, jemand in der Nähe könnte also mitlesen. Wen das stört, der

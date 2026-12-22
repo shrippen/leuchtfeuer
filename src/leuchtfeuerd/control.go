@@ -12,7 +12,7 @@ import (
 //	Bluetooth  btagent meldet die Tasten (nur mit AVRCP-Player), Befehl als Bus-Ereignis "bt-control"
 //	Cast       castrecv meldet Pause bzw. Weiter, Befehl als Bus-Ereignis "cast-control"
 //	Webradio   eigener Player: Pause = Stopp, Weiter = letzter Sender, Nächster/Zurück = gespeicherte Sender
-//	übrige     (Spotify, AirPlay, UPnP, Tidal, Snapcast, Sendspin): von hier nicht steuerbar
+//	übrige     (Spotify, AirPlay, UPnP, Tidal, Snapcast, Sendspin, Mitglied einer Gruppe): von hier nicht steuerbar
 
 const (
 	ctlPlay     = "play"

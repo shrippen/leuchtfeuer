@@ -69,20 +69,27 @@ $list"
 }
 
 # apt install; keeps configuration files the user changed, and never reads this script from stdin
+# (dpkg first finishes what a power cut interrupted: apt refuses to work until then)
 apt_install(){
+  dpkg --force-confdef --force-confold --configure -a >/dev/null </dev/null || true
   apt-get install -y -qq -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold "$@" >/dev/null </dev/null
 }
+
+# installed, not merely unpacked or removed with its settings kept
+installed(){ [ "$(dpkg-query -W -f '${Status}' "$1" 2>/dev/null)" = "install ok installed" ]; }
 
 # playback and receivers
 install_programs(){
   fresh=
-  for s in $OWN_SERVICES; do dpkg -s "${s%:*}" >/dev/null 2>&1 || fresh="$fresh ${s#*:}"; done
+  for s in $OWN_SERVICES; do installed "${s%:*}" || fresh="$fresh ${s#*:}"; done
   export DEBIAN_FRONTEND=noninteractive
   apt-get update -qq
+  ok=1
   # shellcheck disable=SC2046
   apt_install alsa-utils avahi-daemon bluez gstreamer1.0-tools gstreamer1.0-plugins-good gstreamer1.0-plugins-bad \
-    gstreamer1.0-alsa $(for s in $OWN_SERVICES; do echo "${s%:*}"; done)
+    gstreamer1.0-alsa $(for s in $OWN_SERVICES; do echo "${s%:*}"; done) || ok=0
   for p in $fresh; do systemctl disable --now "$p" >/dev/null 2>&1 || true; done
+  [ $ok = 1 ] || die "Installing the programs failed, see above." "Die Programme ließen sich nicht installieren, siehe oben."
   for s in $OWN_SERVICES; do
     p=${s#*:}
     if systemctl is-active -q "$p" 2>/dev/null; then

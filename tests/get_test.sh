@@ -28,8 +28,10 @@ sed -e "s|^PUBKEY=.*|PUBKEY=$PUB|" -e "s|^DIR=.*|DIR=$T/opt|" -e "s|^UNIT=.*|UNI
 stub(){ printf '#!/bin/sh\n%s\n' "$2" > "$T/bin/$1"; chmod +x "$T/bin/$1"; }
 stub id 'echo 0'
 stub uname 'echo ${UNAME:-aarch64}'
-stub dpkg '[ "$1" = --print-architecture ] && { echo ${DPKG:-arm64}; exit; }; [ "$2" = snapclient ]'
-stub apt-get "echo \"\$@\" >> $T/apt.log"
+stub dpkg "[ \"\$1\" = --print-architecture ] && { echo \${DPKG:-arm64}; exit; }; echo dpkg \"\$@\" >> $T/apt.log"
+# snapclient ist da, shairport-sync war es (nur seine Einstellungen liegen noch)
+stub dpkg-query 'case "$*" in *snapclient*) echo "install ok installed" ;; *shairport-sync*) echo "deinstall ok config-files" ;; *) exit 1 ;; esac'
+stub apt-get "echo \"\$@\" >> $T/apt.log; [ \"\$1\" != install ] || exit \${APT:-0}"
 stub openssl "[ -z \"\$OLDSSL\" ] || [ \"\$2\" != -help ] || exit 0; exec $(command -v openssl) \"\$@\""
 stub systemctl "echo \"\$@\" >> $T/systemctl.log; [ \"\$1\" != is-active ] || [ \"\$3\" = snapclient ]"
 stub curl 'for a in "$@"; do u=$a; done; case $1 in -fsSLI) echo https://x/releases/tag/v9.9.9 ;; *) cp "'"$T"'/web/${u##*/}" "$3" ;; esac'
@@ -40,6 +42,9 @@ check "Angaben gehen an setup.sh" 'grep -qx -- "--dir $T/opt --name Bad --card H
 check "Bluetooth dabei, dessen eigene Wiedergabe aus" 'grep -q "bluez-alsa-utils" "$T/apt.log" && grep -q "disable --now bluealsa-aplay" "$T/systemctl.log"'
 check "neu installierte Dienste aus" 'grep -q "disable --now shairport-sync" "$T/systemctl.log" && grep -q "disable --now gmediarender" "$T/systemctl.log"'
 check "vorhandener Dienst bleibt, mit Hinweis" '! grep -q "^disable --now snapclient" "$T/systemctl.log" && grep -q "snapclient already runs" "$T/out"'
+check "unterbrochenes dpkg wird zuerst fertig eingerichtet" 'grep -n "configure -a" "$T/apt.log" | grep -q "^[12]:"'
+APT=100 run --name Bad --card Headphones
+check "apt scheitert: neue Dienste trotzdem aus, kein setup.sh" '[ ! -f "$T/setup.args" ] && grep -q "disable --now gmediarender" "$T/systemctl.log"'
 DPKG=armhf UNAME=aarch64 run --name Bad --card 1
 check "32-Bit-System mit 64-Bit-Kernel: armv7" 'grep -q "(armv7)" "$T/out" && [ -f "$T/setup.args" ]'
 DPKG=armhf UNAME=armv6l run
