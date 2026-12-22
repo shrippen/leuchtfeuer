@@ -86,6 +86,7 @@ type statusResp struct {
 	Voice      voiceStatus     `json:"voice"`
 	Briefing   bool            `json:"briefing"` // Briefing läuft
 	HTTPS      httpsStatus     `json:"https"`
+	Spotify    string          `json:"spotify"`
 }
 
 type timerView struct {
@@ -119,6 +120,9 @@ func (w *webServer) status() statusResp {
 	}
 	if a.brief != nil {
 		s.Briefing = a.brief.Running()
+	}
+	if a.logs != nil {
+		s.Spotify = a.logs.Spotify()
 	}
 	if a.viz != nil {
 		s.Viz = a.viz.Status()
