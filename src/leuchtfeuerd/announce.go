@@ -1,7 +1,6 @@
 package main
 
 import (
-	"fmt"
 	"sync"
 	"time"
 )
@@ -34,12 +33,12 @@ var announceTones = map[string][]note{"chime": toneChime, "bell": toneBell, "bee
 func (an *announcer) check(r announceReq) error {
 	if r.URL == "" {
 		if _, ok := announceTones[r.Tone]; !ok {
-			return fmt.Errorf("Adresse (http/https) oder Ton (chime, bell, beep) nötig")
+			return errText("Adresse (http/https) oder Ton (chime, bell, beep) nötig", "address (http/https) or tone (chime, bell, beep) needed")
 		}
 		return nil
 	}
 	if !isHTTPURL(r.URL) {
-		return fmt.Errorf("Adresse muss mit http:// oder https:// beginnen")
+		return errText("Adresse muss mit http:// oder https:// beginnen", "address must start with http:// or https://")
 	}
 	return nil
 }

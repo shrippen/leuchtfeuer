@@ -1,7 +1,6 @@
 package main
 
 import (
-	"fmt"
 	"net/http"
 )
 
@@ -11,13 +10,13 @@ func (w *webServer) briefingRoutes(mux *http.ServeMux) {
 	post, getJ := postRoute(mux), getRoute(mux)
 	getJ("/api/briefing/preview", func(r *http.Request) (any, error) {
 		if a.brief == nil {
-			return nil, fmt.Errorf("Briefing nicht verfügbar")
+			return nil, errText("Briefing nicht verfügbar", "briefing not available")
 		}
 		return a.brief.Build(a.sch.Now(), false), nil
 	})
 	post("/api/briefing/start", func(r *http.Request) error {
 		if a.brief == nil {
-			return fmt.Errorf("Briefing nicht verfügbar")
+			return errText("Briefing nicht verfügbar", "briefing not available")
 		}
 		return a.brief.Start("api")
 	})
@@ -46,7 +45,7 @@ func (w *webServer) briefingRoutes(mux *http.ServeMux) {
 		res, err := a.checkCalendar(v.URL, v.Days)
 		if err != nil {
 			rw.WriteHeader(http.StatusBadGateway)
-			writeJSON(rw, map[string]string{"error": err.Error()})
+			writeJSON(rw, map[string]string{"error": relang(err).Error()})
 			return
 		}
 		writeJSON(rw, res)

@@ -23,8 +23,9 @@ and Prometheus can do through it as well.
   `X-Content-Type-Options: nosniff`, `Referrer-Policy: same-origin` and a `Permissions-Policy` that grants the
   microphone only to the page itself (for room measurement).
 
-**Errors:** status `400`, `401`, `403` or `5xx` with `{"error": "message"}`. Many messages are German, some are
-bilingual (`"deutsch / english"`).
+**Errors:** status `400`, `401`, `403` or `5xx` with `{"error": "message"}`. Messages are bilingual in one string,
+German first: `"Dauer 1 s bis 24 h / duration 1 s to 24 h"`. Split at `" / "`; if that does not give exactly two parts,
+show the whole text (technical errors are English only). Error texts in status fields have the same form.
 
 **Successful actions:** `{"ok": true}`.
 

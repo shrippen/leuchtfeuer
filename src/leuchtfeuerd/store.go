@@ -3,7 +3,6 @@ package main
 import (
 	"bytes"
 	"encoding/json"
-	"fmt"
 	"log"
 	"os"
 	"strings"
@@ -235,7 +234,7 @@ func checkRadio(list *[]Preset) error {
 	for i := range v {
 		v[i].Name, v[i].URL = strings.TrimSpace(v[i].Name), strings.TrimSpace(v[i].URL)
 		if v[i].Name == "" || !isHTTPURL(v[i].URL) {
-			return fmt.Errorf("Sender %d: Name und http(s)-Adresse nötig", i+1)
+			return errText("Sender %d: Name und http(s)-Adresse nötig", "station %d: name and http(s) address needed", i+1)
 		}
 	}
 	return nil
@@ -250,7 +249,7 @@ func checkButtons(m *map[string]map[string]string) error {
 	for b, presses := range *m {
 		for p, act := range presses {
 			if !known[act] {
-				return fmt.Errorf("Taste %s/%s: unbekannte Aktion %q", b, p, act)
+				return errText("Taste %s/%s: unbekannte Aktion %q", "button %s/%s: unknown action %q", b, p, act)
 			}
 		}
 	}
@@ -286,7 +285,7 @@ type timezoneReq struct {
 
 func (v *timezoneReq) check() error {
 	if _, err := time.LoadLocation(v.Timezone); err != nil {
-		return fmt.Errorf("Zeitzone %q unbekannt", v.Timezone)
+		return errText("Zeitzone %q unbekannt", "unknown time zone %q", v.Timezone)
 	}
 	return nil
 }

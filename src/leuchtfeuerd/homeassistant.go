@@ -53,7 +53,7 @@ func (c haClient) call(ctx context.Context, method, path string, body any) (*htt
 
 func (c haClient) post(ctx context.Context, path string, body any) ([]byte, error) {
 	if c.set.URL == "" || c.set.Token == "" {
-		return nil, fmt.Errorf("Home Assistant: Adresse und Token nötig")
+		return nil, errText("Home Assistant: Adresse und Token nötig", "Home Assistant: address and token needed")
 	}
 	resp, out, err := c.call(ctx, "POST", path, body)
 	if err != nil {

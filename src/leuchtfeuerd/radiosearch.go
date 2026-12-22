@@ -91,7 +91,7 @@ func (rb *radioBrowser) hosts() []string {
 func (rb *radioBrowser) Search(q, country string) ([]radioStation, error) {
 	q = strings.TrimSpace(q)
 	if len([]rune(q)) < 2 && len(country) != 2 {
-		return nil, fmt.Errorf("mindestens 2 Zeichen oder ein Land / at least 2 characters or a country")
+		return nil, errText("mindestens 2 Zeichen oder ein Land", "at least 2 characters or a country")
 	}
 	// ohne Suchbegriff: die beliebtesten Sender des Landes
 	p := url.Values{"hidebroken": {"true"}, "order": {"votes"}, "reverse": {"true"}, "limit": {"40"}}
@@ -128,7 +128,7 @@ func (rb *radioBrowser) Search(q, country string) ([]radioStation, error) {
 		}
 		return out, nil
 	}
-	return nil, fmt.Errorf("Senderverzeichnis nicht erreichbar: %v", lastErr)
+	return nil, errText("Senderverzeichnis nicht erreichbar: %v", "station directory not reachable: %v", lastErr)
 }
 
 // Click meldet das Abspielen eines Senders (im Hintergrund, Fehler egal).

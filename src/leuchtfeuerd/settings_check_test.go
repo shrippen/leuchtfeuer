@@ -24,9 +24,7 @@ func runPutCases(t *testing.T, cases []putCase) {
 			r := httptest.NewRequest(http.MethodPut, "/api/settings/"+c.section, strings.NewReader(c.body))
 			err := w.putSettings(c.section, r)
 			if c.err != "" {
-				if err == nil || err.Error() != c.err {
-					t.Fatalf("Fehler %v, erwartet %q", err, c.err)
-				}
+				checkPutErr(t, err, c.err)
 				return
 			}
 			if err != nil {
@@ -36,6 +34,21 @@ func runPutCases(t *testing.T, cases []putCase) {
 				c.check(t, ta.st.S)
 			}
 		})
+	}
+}
+
+// checkPutErr: jede Meldung ist zweisprachig, der deutsche Teil wörtlich. Ausnahme: Fehler der JSON-Bibliothek.
+func checkPutErr(t *testing.T, err error, de string) {
+	t.Helper()
+	if err == nil {
+		t.Fatalf("kein Fehler, erwartet %q", de)
+	}
+	got := err.Error()
+	if got != "unexpected EOF" {
+		got, _ = checkBilingual(t, got)
+	}
+	if got != de {
+		t.Fatalf("Fehler %q, erwartet %q", got, de)
 	}
 }
 

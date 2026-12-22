@@ -172,7 +172,7 @@ func (b *briefing) tts(ctx context.Context, set BriefingSettings, ha HASettings,
 	switch set.TTS {
 	case "ha":
 		if ha.TTSEngine == "" {
-			return "", fmt.Errorf("Home Assistant: TTS-Entität fehlt (z. B. tts.piper)")
+			return "", errText("Home Assistant: TTS-Entität fehlt (z. B. tts.piper)", "Home Assistant: TTS entity missing (e.g. tts.piper)")
 		}
 		out, err := newHA(b.client, ha).post(ctx, "/api/tts_get_url", map[string]any{"engine_id": ha.TTSEngine, "message": text, "language": set.Lang})
 		if err != nil {
@@ -193,7 +193,7 @@ func (b *briefing) tts(ctx context.Context, set BriefingSettings, ha HASettings,
 		return r.URL, nil
 	case "url":
 		if !strings.Contains(set.TTSURL, "{text}") {
-			return "", fmt.Errorf("Sprachausgabe: Adresse braucht {text}")
+			return "", errText("Sprachausgabe: Adresse braucht {text}", "text-to-speech: the address needs {text}")
 		}
 		return strings.NewReplacer("{text}", url.QueryEscape(text), "{lang}", url.QueryEscape(set.Lang)).Replace(set.TTSURL), nil
 	}
@@ -255,12 +255,13 @@ func (b *briefing) speak(out []briefSegment, set BriefingSettings, ha HASettings
 		case out[i].Audio != "":
 			out[i].url = out[i].Audio
 		case out[i].Text != "" && set.TTS == "":
-			out[i].Error = "keine Sprachausgabe eingerichtet (Briefing: Sprachausgabe, oder Home Assistant mit TTS-Entität)"
+			out[i].Error = errText("keine Sprachausgabe eingerichtet (Briefing: Sprachausgabe, oder Home Assistant mit TTS-Entität)",
+				"no text-to-speech set up (Briefing: text-to-speech, or Home Assistant with a TTS entity)").Error()
 			log.Printf("Briefing: %s", out[i].Error)
 		case out[i].Text != "":
 			u, err := b.tts(ctx, set, ha, out[i].Text)
 			if err != nil {
-				out[i].Error = err.Error()
+				out[i].Error = relang(err).Error()
 				log.Printf("Briefing Sprachausgabe: %v", err)
 			}
 			out[i].url = u
@@ -292,7 +293,7 @@ func (b *briefing) Start(origin string) error {
 		}
 	}
 	if n == 0 {
-		return fmt.Errorf("im Briefing ist nichts eingeschaltet")
+		return errText("im Briefing ist nichts eingeschaltet", "nothing is enabled in the briefing")
 	}
 	log.Printf("Briefing startet (%s)", origin)
 	go b.play(nil, false)

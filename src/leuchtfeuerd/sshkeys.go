@@ -6,7 +6,6 @@ import (
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/binary"
-	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -36,7 +35,7 @@ func authorizedKeysPath() string { return filepath.Join(dataDir, "authorized_key
 func parseSSHKey(line string) (sshKey, error) {
 	f := strings.Fields(strings.TrimSpace(line))
 	if len(f) == 0 || strings.HasPrefix(f[0], "#") {
-		return sshKey{}, fmt.Errorf("leer")
+		return sshKey{}, errText("leer", "empty")
 	}
 	opts := false
 	if !sshKeyTypes[f[0]] && !strings.HasPrefix(f[0], "sk-") {
@@ -45,18 +44,18 @@ func parseSSHKey(line string) (sshKey, error) {
 		f = f[1:]
 	}
 	if len(f) < 2 || !sshKeyTypes[f[0]] {
-		return sshKey{}, fmt.Errorf("unbekannter Schlüsseltyp (erlaubt: ssh-ed25519, ecdsa-sha2-*, ssh-rsa)")
+		return sshKey{}, errText("unbekannter Schlüsseltyp (erlaubt: ssh-ed25519, ecdsa-sha2-*, ssh-rsa)", "unknown key type (allowed: ssh-ed25519, ecdsa-sha2-*, ssh-rsa)")
 	}
 	blob, err := base64.StdEncoding.DecodeString(f[1])
 	if err != nil || len(blob) < 8 {
-		return sshKey{}, fmt.Errorf("Schlüssel ist kein gültiges Base64")
+		return sshKey{}, errText("Schlüssel ist kein gültiges Base64", "key is not valid Base64")
 	}
 	n := binary.BigEndian.Uint32(blob)
 	if int(n)+4 > len(blob) || string(blob[4:4+n]) != f[0] {
-		return sshKey{}, fmt.Errorf("Schlüsseltyp passt nicht zum Inhalt")
+		return sshKey{}, errText("Schlüsseltyp passt nicht zum Inhalt", "key type does not match the content")
 	}
 	if f[0] == "ssh-rsa" && len(blob) < 200 {
-		return sshKey{}, fmt.Errorf("RSA-Schlüssel zu kurz (mindestens 2048 Bit)")
+		return sshKey{}, errText("RSA-Schlüssel zu kurz (mindestens 2048 Bit)", "RSA key too short (at least 2048 bit)")
 	}
 	sum := sha256.Sum256(blob)
 	return sshKey{Type: f[0], Comment: strings.Join(f[2:], " "), Options: opts,
@@ -103,14 +102,14 @@ func writeKeyLines(lines []string) error {
 func addSSHKey(line string) (sshKey, error) {
 	line = strings.TrimSpace(strings.ReplaceAll(line, "\r", ""))
 	if strings.Contains(line, "\n") {
-		return sshKey{}, fmt.Errorf("bitte nur einen Schlüssel (eine Zeile)")
+		return sshKey{}, errText("bitte nur einen Schlüssel (eine Zeile)", "only one key, please (one line)")
 	}
 	k, err := parseSSHKey(line)
 	if err != nil {
 		return k, err
 	}
 	if k.Options {
-		return k, fmt.Errorf("Schlüssel mit Optionen bitte über SSH eintragen")
+		return k, errText("Schlüssel mit Optionen bitte über SSH eintragen", "add keys with options over SSH")
 	}
 	sshKeysMu.Lock()
 	defer sshKeysMu.Unlock()
@@ -120,7 +119,7 @@ func addSSHKey(line string) (sshKey, error) {
 	}
 	for _, l := range lines {
 		if o, err := parseSSHKey(l); err == nil && o.Fingerprint == k.Fingerprint {
-			return k, fmt.Errorf("Schlüssel ist schon eingetragen")
+			return k, errText("Schlüssel ist schon eingetragen", "key is already added")
 		}
 	}
 	return k, writeKeyLines(append(lines, line))
@@ -147,10 +146,10 @@ func deleteSSHKey(fp string) error {
 		keep = append(keep, l)
 	}
 	if !found {
-		return fmt.Errorf("Schlüssel nicht gefunden")
+		return errText("Schlüssel nicht gefunden", "key not found")
 	}
 	if keys == 0 {
-		return fmt.Errorf("der letzte Schlüssel bleibt, sonst gibt es keinen SSH-Zugang mehr / the last key stays")
+		return errText("der letzte Schlüssel bleibt, sonst gibt es keinen SSH-Zugang mehr", "the last key stays")
 	}
 	return writeKeyLines(keep)
 }

@@ -78,7 +78,7 @@ func verifyPassword(pw, stored string) bool {
 
 func checkNewPassword(pw string) error {
 	if len([]rune(pw)) < minPassLen {
-		return fmt.Errorf("Passwort: mindestens %d Zeichen / password: at least %d characters", minPassLen, minPassLen)
+		return errText("Passwort: mindestens %d Zeichen", "password: at least %d characters", minPassLen)
 	}
 	return nil
 }
@@ -240,7 +240,7 @@ func (l *loginState) login(rw http.ResponseWriter, r *http.Request) {
 	if time.Now().Before(f.until) {
 		wait := int(time.Until(f.until).Seconds()) + 1
 		l.mu.Unlock()
-		fail(rw, http.StatusTooManyRequests, fmt.Errorf("zu viele Versuche, bitte %d s warten / too many attempts, wait %d s", wait, wait))
+		fail(rw, http.StatusTooManyRequests, errText("zu viele Versuche, bitte %d s warten", "too many attempts, wait %d s", wait))
 		return
 	}
 	hash := l.hash
@@ -261,7 +261,7 @@ func (l *loginState) login(rw http.ResponseWriter, r *http.Request) {
 		}
 		l.mu.Unlock()
 		time.Sleep(time.Second)
-		fail(rw, http.StatusUnauthorized, fmt.Errorf("falsches Passwort / wrong password"))
+		fail(rw, http.StatusUnauthorized, errText("falsches Passwort", "wrong password"))
 		return
 	}
 	tok := make([]byte, 32)

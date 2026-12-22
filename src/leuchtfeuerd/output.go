@@ -212,12 +212,12 @@ func (m *outputMgr) Set(id string) error {
 			ok = ok || c.ID == id
 		}
 		if !ok {
-			return fmt.Errorf("Soundkarte nicht gefunden")
+			return errText("Soundkarte nicht gefunden", "sound card not found")
 		}
 	case strings.HasPrefix(id, "bt:"):
 		addr := strings.ToUpper(strings.TrimPrefix(id, "bt:"))
 		if !macRe.MatchString(addr) {
-			return fmt.Errorf("ungültige Bluetooth-Adresse")
+			return errText("ungültige Bluetooth-Adresse", "invalid Bluetooth address")
 		}
 		id = "bt:" + addr
 		found := false
@@ -229,10 +229,10 @@ func (m *outputMgr) Set(id string) error {
 		}
 		m.mu.Unlock()
 		if !found {
-			return fmt.Errorf("Lautsprecher nicht gekoppelt (erst suchen und koppeln)")
+			return errText("Lautsprecher nicht gekoppelt (erst suchen und koppeln)", "speaker not paired (search and pair first)")
 		}
 	default:
-		return fmt.Errorf("unbekannte Ausgabe")
+		return errText("unbekannte Ausgabe", "unknown output")
 	}
 	cur := m.a.st.Snapshot().Output
 	if cur.ID == id {
@@ -259,13 +259,13 @@ func (m *outputMgr) Bluetooth(action, addr string) error {
 	case "scan", "stop":
 	case "connect", "disconnect", "forget":
 		if !macRe.MatchString(addr) {
-			return fmt.Errorf("ungültige Bluetooth-Adresse")
+			return errText("ungültige Bluetooth-Adresse", "invalid Bluetooth address")
 		}
 	default:
-		return fmt.Errorf("unbekannte Aktion")
+		return errText("unbekannte Aktion", "unknown action")
 	}
 	if !m.btAvailable() {
-		return fmt.Errorf("Bluetooth ist nicht verfügbar (Dienst Bluetooth-Agent aus oder nicht installiert)")
+		return errText("Bluetooth ist nicht verfügbar (Dienst Bluetooth-Agent aus oder nicht installiert)", "Bluetooth is not available (Bluetooth agent service off or not installed)")
 	}
 	if action == "forget" && strings.EqualFold(m.a.st.Snapshot().Output.ID, "bt:"+addr) {
 		m.Set("default")

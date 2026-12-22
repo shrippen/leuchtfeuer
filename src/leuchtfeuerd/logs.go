@@ -340,10 +340,10 @@ func logNames() []string {
 func (v *SyslogSettings) check() error {
 	v.Host = strings.TrimSpace(v.Host)
 	if v.Enabled && v.Host == "" {
-		return fmt.Errorf("Syslog: Adresse nötig")
+		return errText("Syslog: Adresse nötig", "syslog: address needed")
 	}
 	if strings.ContainsAny(v.Host, " /:") && !strings.HasPrefix(v.Host, "[") {
-		return fmt.Errorf("Syslog: nur Name oder IP-Adresse, Port extra")
+		return errText("Syslog: nur Name oder IP-Adresse, Port extra", "syslog: name or IP address only, port separately")
 	}
 	if v.Port == 0 {
 		v.Port = 514

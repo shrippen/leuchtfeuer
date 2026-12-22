@@ -1,7 +1,6 @@
 package main
 
 import (
-	"fmt"
 	"net/http"
 )
 
@@ -19,7 +18,7 @@ func (w *webServer) measureRoutes(mux *http.ServeMux) {
 	post("/api/measure/stop", func(r *http.Request) error { a.meas.Stop(); return nil })
 	post("/api/eq/preview", func(r *http.Request) error {
 		if a.meas == nil {
-			return fmt.Errorf("Hörprobe nicht verfügbar")
+			return errText("Hörprobe nicht verfügbar", "preview not available")
 		}
 		return a.meas.Preview()
 	})
