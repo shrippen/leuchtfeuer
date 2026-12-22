@@ -273,6 +273,20 @@ type demoLED struct{}
 func (demoLED) Animate(string, bool) {}
 func (demoLED) Off()                 {}
 
+// demoCards: die Soundkarten der Demowelt als /proc/asound-Dateien; ein Testton bleibt stumm.
+func demoCards(a *app, dir, lang string, sp demoSpeaker) {
+	a.out.procDir = dir
+	var cards, pcms strings.Builder
+	for i, c := range sp.AudioCards {
+		name := c.Name.in(lang)
+		fmt.Fprintf(&cards, "%2d [%-15s]: %s - %s\n                      %s\n", i, c.ID, c.ID, name, name)
+		fmt.Fprintf(&pcms, "%02d-00: %s : %s : playback 1\n", i, c.ID, c.ID)
+	}
+	os.WriteFile(filepath.Join(dir, "cards"), []byte(cards.String()), 0o644)
+	os.WriteFile(filepath.Join(dir, "pcm"), []byte(pcms.String()), 0o644)
+	a.out.play = func(string, []string, []byte) (string, error) { return "", nil }
+}
+
 func runDemo(listen string) {
 	log.Printf("%s", demoMarker)
 	// Demo stellt einen Invoke dar; die Hersteller-Software gilt als verbunden
@@ -401,13 +415,7 @@ func runDemo(listen string) {
 	}
 	a.btFn = func() btState { return btState{} }
 	// Ausgabe: zwei Soundkarten und zwei Bluetooth-Lautsprecher (einer gekoppelt)
-	a.out.cardsFile = filepath.Join(dir, "cards")
-	var cards strings.Builder
-	for i, c := range sp.AudioCards { // im Format von /proc/asound/cards
-		name := c.Name.in(lang)
-		fmt.Fprintf(&cards, "%2d [%-15s]: %s - %s\n                      %s\n", i, c.ID, c.ID, name, name)
-	}
-	os.WriteFile(a.out.cardsFile, []byte(cards.String()), 0o644)
+	demoCards(a, dir, lang, sp)
 	a.out.confFile = func() string { return filepath.Join(dir, "output.conf") }
 	a.out.restart = func() {}
 	go func() {

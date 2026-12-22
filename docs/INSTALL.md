@@ -86,7 +86,7 @@ stays off), FFmpeg 3.4.13 is built without network and TLS. The program itself c
 
 ## 4. First start
 
-Open `http://<device>:8080/` and sign in. A fresh installation starts with the **setup assistant**: name, time zone and
+Open `http://<device>:8080/` and sign in. A fresh installation starts with the **setup assistant**: name, sound card (play a test tone on each and choose the one you hear; also later under Settings > Speaker & output), time zone and
 public holidays, the place for the weather, a few web radio stations and whether you use Home Assistant. After that the
 device appears under its name in Spotify, AirPlay, UPnP apps and Music Assistant.
 
@@ -123,7 +123,7 @@ Assistant integration in [HOMEASSISTANT.md](HOMEASSISTANT.md).
 |---|---|
 | Web interface does not open | `systemctl status leuchtfeuer`; is the port (`WEB_PORT`) taken or blocked by a firewall? |
 | A receiver says "not installed" | its program is missing (table in step 3); install it, it starts within 30 s |
-| No sound | `aplay -l` shows the card; `ALSA_CARD` set to it? A sound server holds the card: `ALSA_OUTPUT="pipewire"` |
+| No sound | Settings > Speaker & output: play the test tone and choose the card you hear. No card listed: a HAT needs its `dtoverlay` line in `/boot/firmware/config.txt`, then reboot. `ALSA_CARD` sets the card of the default output and volume. A sound server holds the card: `ALSA_OUTPUT="pipewire"` |
 | Logs | `/opt/leuchtfeuer/log/` and `/opt/leuchtfeuer/hook.log`, or Settings > Services > Log, or `journalctl -u leuchtfeuer` |
 | Not found in apps | mDNS between Wi-Fi and LAN (see [INVOKE.md](INVOKE.md#discovery-across-wi-fi--lan), same for every device) |
 

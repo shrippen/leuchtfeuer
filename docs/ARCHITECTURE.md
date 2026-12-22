@@ -113,7 +113,7 @@ writing); the plugin maps the file read-only and picks up changes at once. Witho
 interface (Settings > Output, `output.go`) can point it elsewhere by writing `$LEUCHTFEUER_DIR/output.conf`, which the last
 line of `asound-music.conf` includes and which overrides the alias (`pcm.!leuchtfeuer_sink`):
 
-- `card:<n>`: dmix on `hw:<n>,0`, 48 kHz (other sound cards of the hardware, HDMI, USB),
+- `card:<ID>`: dmix on `hw:<ID>,<first playback device>`, 48 kHz (other sound cards of the hardware, HDMI, USB; `soundcard.go`),
 - `bt:<MAC>`: ALSA plugin `bluealsa` (`device`, `profile a2dp`), i.e. bluez-alsa as A2DP **source**.
 
 ALSA reads the configuration when a program starts, so after a switch leuchtfeuerd stops the speaker's own playback and

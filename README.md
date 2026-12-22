@@ -31,7 +31,7 @@ After the install the device shows up under its name in:
 | **Bluetooth A2DP sink** | BlueZ + bluez-alsa + own agent (`src/btagent`) | pairing window from the web interface, Home Assistant or a button; remembers pairings, phone volume stays in sync |
 | **Tidal Connect** (optional, ARM only) | proprietary iFi binary | **not licensed for your device**, can be revoked – opt-in, never in a package: Invoke see [INVOKE.md](docs/INVOKE.md#risks), others as a module, see [INSTALL.md](docs/INSTALL.md) |
 
-The sound can also go to another sound card (HDMI, USB) or a **Bluetooth speaker** (Settings > Output).
+The sound can also go to another sound card (HDMI, USB) or a **Bluetooth speaker** (Settings > Output). On a Raspberry Pi the setup assistant plays a test tone on each sound card.
 
 ## Web interface
 

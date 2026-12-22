@@ -87,7 +87,7 @@ sich nicht aktualisieren; es lauscht im Netz auf Port 2019/tcp.
 
 ## 4. Erster Start
 
-`http://<gerät>:8080/` öffnen und anmelden. Eine frische Installation beginnt mit dem **Einrichtungsassistenten**: Name,
+`http://<gerät>:8080/` öffnen und anmelden. Eine frische Installation beginnt mit dem **Einrichtungsassistenten**: Name, Soundkarte (auf jeder einen Testton abspielen und die hörbare wählen; später auch unter Einstellungen > Lautsprecher & Ausgabe),
 Zeitzone und Feiertage, Ort für das Wetter, ein paar Webradio-Sender und ob du Home Assistant nutzt. Danach erscheint das
 Gerät unter seinem Namen in Spotify, AirPlay, UPnP-Apps und Music Assistant.
 
@@ -125,7 +125,7 @@ Home-Assistant-Integration in [HOMEASSISTANT.md](HOMEASSISTANT.md).
 |---|---|
 | Weboberfläche geht nicht auf | `systemctl status leuchtfeuer`; ist der Port (`WEB_PORT`) belegt oder von einer Firewall gesperrt? |
 | Ein Empfänger ist „nicht installiert“ | sein Programm fehlt (Tabelle in Schritt 3); installieren, er startet binnen 30 s |
-| Kein Ton | `aplay -l` zeigt die Karte; steht `ALSA_CARD` darauf? Belegt ein Sound-Server die Karte: `ALSA_OUTPUT="pipewire"` |
+| Kein Ton | Einstellungen > Lautsprecher & Ausgabe: Testton abspielen und die hörbare Karte wählen. Keine Karte gelistet: Eine HAT-Platine braucht ihre `dtoverlay`-Zeile in `/boot/firmware/config.txt`, dann neu starten. `ALSA_CARD` legt die Karte für Standard-Ausgang und Lautstärke fest. Belegt ein Sound-Server die Karte: `ALSA_OUTPUT="pipewire"` |
 | Protokolle | `/opt/leuchtfeuer/log/` und `/opt/leuchtfeuer/hook.log`, oder Einstellungen > Dienste > Protokoll, oder `journalctl -u leuchtfeuer` |
 | In Apps nicht zu finden | mDNS zwischen WLAN und LAN (siehe [INVOKE.de.md](INVOKE.de.md#erkennung-zwischen-wlan--lan), gilt für jedes Gerät) |
 

@@ -75,6 +75,7 @@ var allRoutes = []routeCase{
 	{"/api/events", "", 0, "", false},
 	{"/api/outputs", http.MethodDelete, 405, "", false},
 	{"/api/outputs/bluetooth", http.MethodGet, 405, "", false},
+	{"/api/outputs/test", http.MethodGet, 405, "", false},
 	{"/api/services/group", http.MethodGet, 405, "", false},
 	{"/api/announce", http.MethodGet, 405, "", false},
 	{"/api/sleep", http.MethodGet, 405, "", false},
