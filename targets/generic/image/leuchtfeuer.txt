@@ -1,0 +1,5 @@
+# Leuchtfeuer: password of the setup Wi-Fi "Leuchtfeuer-XXXX" (8 to 63 characters). Anyone nearby can read this one in the
+# guide: change it here before the first start if that bothers you.
+# Passwort des Einrichtungs-WLANs „Leuchtfeuer-XXXX“ (8 bis 63 Zeichen). Dieses hier steht in der Anleitung: Wen das stört,
+# der ändert es vor dem ersten Start.
+SETUP_WIFI_PASSWORD=leuchtfeuer

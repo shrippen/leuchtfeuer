@@ -79,7 +79,7 @@ Einzelheiten: [ARCHITECTURE.md](ARCHITECTURE.md) (englisch).
 
 ## Schnellstart
 
-**Jedes Linux** (Raspberry Pi, Mini-PC), siehe [INSTALL.de.md](INSTALL.de.md):
+**Jedes Linux** (Raspberry Pi, Mini-PC), siehe [INSTALL.de.md](INSTALL.de.md), auch für einen Raspberry Pi ohne Bildschirm und Tastatur:
 
 ```sh
 curl -fsSL https://shrippen.github.io/leuchtfeuer/get.sh | sudo sh

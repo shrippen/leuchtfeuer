@@ -7,6 +7,7 @@
 #### New
 - One command installs Leuchtfeuer on a Raspberry Pi (2 or newer) or another computer with Debian 12 or newer: it picks and checks the package, asks for name and sound card, and installs everything needed. The same command updates.
 - Spotify is now part of the package for any Linux; Debian has none, and nobody has to build it any more.
+- An image for the Raspberry Pi that needs neither screen nor keyboard: it opens a Wi-Fi of its own, and the phone sets up Wi-Fi, name and password. You build it yourself, see the installation guide.
 
 #### Improved
 - Sendspin (Music Assistant): the connection is now encrypted. The speaker has a new receiver of its own; Music Assistant finds it by itself, shows no "legacy" notice any more, and the title appears under "Now playing". If Music Assistant asks for a pairing code, the Overview shows it.
@@ -20,6 +21,7 @@
 #### Neu
 - Ein Befehl installiert Leuchtfeuer auf einem Raspberry Pi (ab 2) oder einem anderen Rechner mit Debian ab Version 12: Er wählt und prüft das Paket, fragt nach Name und Soundkarte und installiert alles Nötige. Derselbe Befehl aktualisiert.
 - Spotify gehört jetzt zum Paket für jedes Linux; Debian hat keines, und niemand muss es mehr selbst bauen.
+- Ein Abbild für den Raspberry Pi, das weder Bildschirm noch Tastatur braucht: Es öffnet ein eigenes WLAN, am Handy richtest du WLAN, Name und Passwort ein. Zum Selbstbauen, siehe Installationsanleitung.
 
 #### Verbessert
 - Sendspin (Music Assistant): Die Verbindung ist jetzt verschlüsselt. Der Lautsprecher hat dafür einen neuen, eigenen Empfänger; Music Assistant findet ihn von selbst, der „Legacy“-Hinweis entfällt, und der Titel erscheint unter „Läuft gerade“. Fragt Music Assistant nach einem Kopplungscode, zeigt ihn die Übersicht.

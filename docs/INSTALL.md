@@ -16,6 +16,27 @@ For the **Harman Kardon Invoke** there is a separate guide, because it needs a h
 - **Receivers** come from your distribution (see step 3); Leuchtfeuer brings its web interface, Spotify, Sendspin and Cast receivers and
   Bluetooth agent.
 
+## Raspberry Pi without screen and keyboard
+
+For a Raspberry Pi 2 or newer there is an image: Raspberry Pi OS Lite that sets itself up over the phone.
+
+1. Build it on a Linux PC: `sudo tools/make-pi-image.sh arm64` (Raspberry Pi 3 or newer; `armhf` for the 2). It needs `mtools`,
+   `xz` and about 4 GB of space.
+2. Write `dist/leuchtfeuer-pi-<version>-arm64.img.xz` to a card of 8 GB or more, e.g. with the
+   [Raspberry Pi Imager](https://www.raspberrypi.com/software/) ("Use custom"), and start the Raspberry Pi with it.
+3. After about three minutes connect the phone to the Wi-Fi **Leuchtfeuer-XXXX**, password `leuchtfeuer`. The setup page opens by
+   itself, otherwise go to `http://10.42.0.1/`. With a network cable open `http://leuchtfeuer.local/` instead.
+4. Choose your Wi-Fi, a name and a password for the web interface. The speaker then loads the newest Leuchtfeuer, checks its
+   signature and installs it, in about ten minutes. Go on at `http://leuchtfeuer.local:8080/`; the sound card is under
+   Settings > Output.
+
+- The password of the setup Wi-Fi stands in this guide, so somebody nearby could listen while you type. If that bothers you, use
+  a cable, or change it in `leuchtfeuer.txt` on the card before the first start.
+- The setup Wi-Fi closes after ten minutes without use and opens again after another try with the known network. Later it
+  only comes when the speaker starts and finds no network (new router, moved house), and then the page wants the password of the
+  web interface.
+- There is no login over SSH. `user-data` and `network-config` on the card (cloud-init) can set up a user and your Wi-Fi.
+
 ## The short way (Debian 12, Raspberry Pi OS 12 or newer)
 
 ```sh
