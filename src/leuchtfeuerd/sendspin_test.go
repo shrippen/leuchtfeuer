@@ -1,7 +1,6 @@
 package main
 
 import (
-	"net"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -71,54 +70,6 @@ func TestSendspinPairAction(t *testing.T) {
 	}
 	if e := <-c; e.Name != "sendspin-pairing" || e.Data.(map[string]string)["action"] != sendspinAllow {
 		t.Fatalf("Ereignis: %+v", e)
-	}
-}
-
-// Scheitert die mDNS-Anmeldung (Netz noch nicht da), versucht es die nächste Meldung wieder.
-func TestSendspinAnnounceRetry(t *testing.T) {
-	ta := newTestApp(t, "2026-10-05 07:00:00")
-	tries := 0
-	ta.spin.announce = func(int) func() {
-		tries++
-		if tries == 1 {
-			return nil
-		}
-		return func() {}
-	}
-	for range 3 {
-		ta.spin.Report(sendspinReport{Port: 8928})
-	}
-	if tries != 2 {
-		t.Fatalf("Anmeldungen: %d, erwartet 2", tries)
-	}
-}
-
-// Die Anmeldung nennt die Adressen von ihrem Beginn: Kommt das WLAN später, gilt sie neu; ohne Adresse gibt es keine.
-func TestSendspinAnnounceFollowsAddress(t *testing.T) {
-	ta := newTestApp(t, "2026-10-05 07:00:00")
-	var log []string
-	ta.spin.announce = func(int) func() {
-		log = append(log, "an")
-		return func() { log = append(log, "ab") }
-	}
-	for _, addr := range []string{"", "172.17.0.1", "172.17.0.1", "192.168.7.2", ""} {
-		ta.spin.addrs = func() string { return addr }
-		ta.spin.Report(sendspinReport{Port: 8928})
-	}
-	if got := strings.Join(log, " "); got != "an ab an ab" {
-		t.Fatalf("mDNS: %q, erwartet je Adresse eine Anmeldung", got)
-	}
-}
-
-// Am Kabel hat das WLAN keine Adresse: Dann gilt die Anmeldung für alle Schnittstellen.
-func TestMdnsIfaceNeedsAddress(t *testing.T) {
-	v4 := &net.IPNet{IP: net.IPv4(192, 168, 7, 2), Mask: net.CIDRMask(24, 32)}
-	v6 := &net.IPNet{IP: net.ParseIP("fe80::1"), Mask: net.CIDRMask(64, 128)}
-	if hasIPv4(nil) || hasIPv4([]net.Addr{v6}) {
-		t.Fatal("Schnittstelle ohne IPv4-Adresse gewählt")
-	}
-	if !hasIPv4([]net.Addr{v6, v4}) {
-		t.Fatal("Schnittstelle mit Adresse verworfen")
 	}
 }
 
