@@ -15,7 +15,7 @@ touch_x build/dropbear/dropbearmulti build/librespot/librespot build/gmrender/gm
   build/bluez/bluetoothd build/bluez/bluealsa build/bluez/bluealsa-aplay build/bluez/hciconfig build/bluez/hcitool \
   build/bluez/lib/libsbc.so.1 build/bluez/libasound_module_pcm_bluealsa.so \
   build/viztap/leuchtfeuer-viz-tap.so build/viztap/leuchtfeuer-eq.so \
-  build/generic-amd64/leuchtfeuerd build/generic-amd64/castrecv build/generic-amd64/btagent \
+  build/generic-amd64/leuchtfeuerd build/generic-amd64/castrecv build/generic-amd64/btagent build/generic-amd64/sendspin-player \
   build/generic-amd64/leuchtfeuer-viz-tap.so build/generic-amd64/leuchtfeuer-eq.so
 chmod +x build/generic-amd64/*
 bash scripts/assemble.sh "$T/invoke" --target invoke >/dev/null

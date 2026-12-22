@@ -11,7 +11,7 @@ import (
 	"time"
 )
 
-// Lokaler Bus: Darüber sprechen die eigenen Programme (btagent, castrecv) mit leuchtfeuerd, unabhängig vom
+// Lokaler Bus: Darüber sprechen die eigenen Programme (btagent, castrecv, sendspin-player) mit leuchtfeuerd, unabhängig vom
 // Zielgerät (bisher lief das über den WAMP-Router der Harman-Software, den es auf anderen Geräten nicht gibt).
 // HTTP über den Unix-Socket $LEUCHTFEUER_RUN/leuchtfeuer-bus.sock (nur root), Client: src/lfbus.
 //
@@ -27,6 +27,8 @@ import (
 //	POST /ring    {animation, repeat}  Animation mit eigenem Namen (bt_open, bt_closed ...); ohne Ring ohne Wirkung
 //	POST /bt      {devices, scanning, busy, error}  Bluetooth-Geräte für die Ausgabe an einen Lautsprecher (btagent);
 //	              Antwort {ok, want}: Adresse des Lautsprechers, mit dem verbunden sein soll ("" = keiner)
+//	POST /sendspin  {port, connected, paired, server, pairing, code}  Zustand des Sendspin-Empfängers (sendspin.go);
+//	              Antwort des Nutzers auf eine Kopplung: Ereignis sendspin-pairing {action: allow|cancel}
 //	Ereignis bt-sink {action: scan|stop|connect|disconnect|forget, addr}: Befehle der Oberfläche an btagent
 
 type busEvent struct {
@@ -123,6 +125,7 @@ func (b *localBus) handler() http.Handler {
 		}
 		writeJSON(rw, map[string]any{"ok": true, "want": b.a.out.Report(v)})
 	})
+	post("/sendspin", b.a.spin.busReport)
 	post("/ring", func(r *http.Request) error {
 		var v struct {
 			Animation string

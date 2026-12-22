@@ -24,7 +24,7 @@ After the install the device shows up under its name in:
 |---|---|---|
 | **Spotify Connect** | [librespot](https://github.com/librespot-org/librespot) | needs a Spotify Premium account |
 | **UPnP / DLNA renderer** | [gmrender-resurrect](https://github.com/hzeller/gmrender-resurrect) | works with e.g. Symfonium, BubbleUPnP, foobar2000 |
-| **Sendspin** (Music Assistant) | [sendspin-go](https://github.com/Sendspin/sendspin-go) | "legacy" (unencrypted) protocol dialect |
+| **Sendspin** (Music Assistant) | own player on [sendspin-cpp](https://github.com/Sendspin/sendspin-cpp) | encrypted; pairing with a code from the web interface; needs a current Music Assistant |
 | **AirPlay** (AirPlay 1) | [shairport-sync](https://github.com/mikebrady/shairport-sync) | iPhone, iPad, Mac; AirPlay 2 is not supported (multiroom: Snapcast or Sendspin) |
 | **Google Cast** (audio) | own receiver emulation (`src/castrecv`) | only for senders that do not verify the device with Google: Music Assistant, Home Assistant, VLC, pychromecast. **Not** YouTube / Spotify-Cast / Chrome tab |
 | **Snapcast** (optional) | [snapclient](https://github.com/badaix/snapcast) | multiroom in sync with other Snapcast speakers; off by default, needs your snapserver |
@@ -97,10 +97,9 @@ Everything is in **[docs/INVOKE.md](docs/INVOKE.md)**.
 
 ## Legal
 
-- The receivers (librespot, gmrender-resurrect, sendspin-go, shairport-sync, snapclient, BlueZ, bluez-alsa, …) keep their own
+- The receivers (librespot, gmrender-resurrect, sendspin-cpp, shairport-sync, snapclient, BlueZ, bluez-alsa, …) keep their own
   licences; on the Invoke `build.sh` fetches the exact sources by tag or commit, elsewhere they come from your distribution.
 - The Cast receiver is an **independent emulation** of the Cast protocol, no Google software.
-- Sendspin currently connects with the legacy (unencrypted) dialect; Music Assistant shows a notice.
 - Release packages contain no vendor firmware and no Tidal; updates from the web interface are accepted only with a valid
   Ed25519 signature (`UPDATE_PUBKEY`), and a failing update is rolled back.
 - Invoke: flashing can brick the speaker, and Tidal Connect is not licensed for it – see [INVOKE.md](docs/INVOKE.md#risks).
@@ -114,6 +113,6 @@ and any vendor firmware keep their own licences and terms.
 
 [coggy9/HKHacking](https://github.com/coggy9/HKHacking) (StockRoot image and flashing procedure for the Invoke),
 [librespot](https://github.com/librespot-org/librespot), [gmrender-resurrect](https://github.com/hzeller/gmrender-resurrect),
-[Sendspin](https://github.com/Sendspin/sendspin-go), [shairport-sync](https://github.com/mikebrady/shairport-sync),
+[Sendspin](https://github.com/Sendspin/sendspin-cpp), [shairport-sync](https://github.com/mikebrady/shairport-sync),
 [Snapcast](https://github.com/badaix/snapcast), [BlueZ](https://www.bluez.org/), [bluez-alsa](https://github.com/arkq/bluez-alsa),
 [dropbear](https://matt.ucc.asn.au/dropbear/dropbear.html), [TonyTromp/tidal-connect-docker](https://github.com/TonyTromp/tidal-connect-docker).

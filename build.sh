@@ -28,7 +28,7 @@ step(){ # step <Name> <Ergebnisdatei> <Skript>
 step "dropbear (SSH)"         build/dropbear/dropbearmulti    tools/build-dropbear.sh
 step "librespot (Spotify)"    build/librespot/librespot       tools/build-librespot.sh
 step "gmrender (UPnP/DLNA)"   build/gmrender/gmediarender     tools/build-gmrender.sh
-step "sendspin-go"            build/sendspin/sendspin-player  tools/build-sendspin.sh
+step "sendspin-player"        build/sendspin/sendspin-player  tools/build-sendspin.sh armv7 build/sendspin
 step "castrecv (Cast)"        build/castrecv/castrecv         tools/build-castrecv.sh
 step "btagent"                build/btagent/btagent           tools/build-btagent.sh
 step "BlueZ + bluez-alsa"     build/bluez/bluetoothd          tools/build-bluez.sh

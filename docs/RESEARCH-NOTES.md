@@ -232,7 +232,7 @@ Alle als Dienste unter `/data/leuchtfeuer/services/*.sh` (Quelle `device/leuchtf
   2.23 (Xenial-armhf-Cross, `tools/build-gmrender.sh`, `tools/docker/xenial-armhf.Dockerfile`),
   GStreamer/GLib des Geräts. 49494/tcp, 1900/udp. Getestet: Ton per SetAVTransportURI/Play
   vom Rechner abgespielt (PLAYING -> STOPPED am Ende).
-- **Sendspin:** sendspin-go v1.8.2 Player (Go + cgo, glibc 2.23, libopus 1.6.1 statisch,
+- **Sendspin (bis 1.0.4, seitdem `src/sendspin` auf sendspin-cpp):** sendspin-go v1.8.2 Player (Go + cgo, glibc 2.23, libopus 1.6.1 statisch,
   miniaudio lädt libasound des Geräts), `tools/build-sendspin.sh`. Der Player verbindet sich
   selbst (ws://…:8927/sendspin); mDNS-Suche geht über den Router nicht -> fest
   `--server <music-assistant>:8927` (Music Assistant 2.10, `SENDSPIN_SERVER` in `/data/leuchtfeuer/config`).

@@ -1,5 +1,25 @@
 # Changelog
 
+## [Unreleased]
+
+### English
+
+#### Improved
+- Sendspin (Music Assistant): the connection is now encrypted. The speaker has a new receiver of its own; Music Assistant finds it by itself, shows no "legacy" notice any more, and the title appears under "Now playing". If Music Assistant asks for a pairing code, the Overview shows it.
+- Sendspin is now part of the package for any Linux (Raspberry Pi); nothing to download separately.
+
+#### Note
+- Servers that speak only the old, unencrypted Sendspin no longer connect. Update Music Assistant first.
+
+### Deutsch
+
+#### Verbessert
+- Sendspin (Music Assistant): Die Verbindung ist jetzt verschlüsselt. Der Lautsprecher hat dafür einen neuen, eigenen Empfänger; Music Assistant findet ihn von selbst, der „Legacy“-Hinweis entfällt, und der Titel erscheint unter „Läuft gerade“. Fragt Music Assistant nach einem Kopplungscode, zeigt ihn die Übersicht.
+- Sendspin gehört jetzt zum Paket für jedes Linux (Raspberry Pi); nichts mehr einzeln zu laden.
+
+#### Hinweis
+- Server, die nur das alte, unverschlüsselte Sendspin sprechen, verbinden sich nicht mehr. Aktualisiere zuerst Music Assistant.
+
 ## [1.0.4] — 2026-12-06
 
 ### English

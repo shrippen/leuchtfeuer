@@ -17,6 +17,7 @@ cleanup(){
 }
 trap cleanup EXIT
 arch=$(case $(uname -m) in x86_64) echo amd64 ;; aarch64) echo arm64 ;; *) echo armv7 ;; esac)
+export NO_RECEIVERS=1   # die Empfänger baut nur das Release (Minuten, Netz)
 "$ROOT/tools/build-generic.sh" "$arch" >/dev/null || { echo "FEHLER Bau"; exit 1; }
 "$ROOT/scripts/assemble.sh" "$D" --target generic --arch "$arch" || { echo "FEHLER assemble"; exit 1; }
 mkdir -p "$R"

@@ -44,6 +44,7 @@ curl -H "Authorization: Bearer $KEY" -H 'Content-Type: application/json' -d '{"v
 | `device` | the target: `{id, model, capabilities[], link, linkOK}`. `capabilities` lists the extensions this device has: `buttons`, `ring` (light ring), `vendorSounds`, `vendorVolume`; `link` names the vendor software leuchtfeuerd talks to (`""` = none). Clients should hide what is missing. |
 | `wamp` | same as `device.linkOK` (kept for older clients) |
 | `output` | chosen output of the sound chain: `{id: "default"\|"card:<n>"\|"bt:<MAC>", name, ok}`; `ok` is false while a Bluetooth speaker is not connected |
+| `sendspin` | Sendspin receiver: `{port, connected, paired, server, pairing: ""\|asked\|code\|failed, code}`. `code`: six digits to type in at the server; `asked`: after too many wrong codes the next attempt needs `POST /api/sendspin/pairing`. |
 | `player` | the speaker's own player: `{kind, name, state, title}`; `kind` is `radio`, `alarm`, `timer`, `briefing` or `""`; `state` is `idle`, `buffering`, `playing` or `reconnecting` |
 | `sources` | sources that are playing or paused, playing first: `[{name, state, title, artist, album, since, muted}]`. Names: `spotify upnp cast airplay bluetooth sendspin tidal snapcast radio alarm announce briefing measure`. `muted` means paused because another source took over |
 | `activeSource` | the source in front (`""` = none) |
@@ -161,6 +162,7 @@ part of the copyable settings sections.
 |---|---|
 | `GET /api/outputs` | `{current, outputs[{id, kind: default\|card\|bluetooth, name, available, current}], bluetooth: {available, scanning, busy, error, devices[{addr, name, paired, connected, rssi}]}}`. `bluetooth.available` is false while the Bluetooth agent is off. Only paired speakers appear in `outputs`. |
 | `PUT /api/outputs` | `{"id": "default"\|"card:1"\|"bt:AA:BB:CC:DD:EE:FF"}`: switch (the answer is the new listing). Writes `output.conf`, stops the speaker's own playback and restarts the audio services (they read the ALSA configuration at start). |
+| `POST /api/sendspin/pairing` | `{"action": "allow"\|"cancel"}`: answers a pairing request of a Sendspin server (status field `sendspin`); an error if there is none. |
 | `POST /api/outputs/bluetooth` | `{"action": "scan"\|"stop"\|"connect"\|"disconnect"\|"forget", "addr": "AA:BB:…"}`. `scan` looks for 30 s; `connect` pairs first if needed. Poll `GET /api/outputs` for the result (`error`, `busy`). |
 
 ## Settings

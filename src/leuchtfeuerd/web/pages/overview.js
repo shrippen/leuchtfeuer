@@ -46,6 +46,18 @@ function warnHTML() {
   if (bad.length) w.push(T('Keeps failing: ', 'Fällt wiederholt aus: ') + bad.map(v => esc(v.title)).join(', '));
   return w.map(x => `<div class="callout callout-warn" style="margin-bottom:1rem">${x}</div>`).join('');
 }
+// Kopplung mit Music Assistant (sendspin.go): Code hier ablesen, dort eintippen
+function pairHTML() {
+  const p = S.sendspin || {}, who = esc(p.server || 'Music Assistant');
+  if (!p.pairing) return '';
+  const no = l => `<button class="btn btn-outline btn-sm" data-ssp="cancel">${l}</button>`;
+  const body = {
+    asked: `<p>${T(`<b>${who}</b> wants to pair with this speaker.`, `<b>${who}</b> möchte sich mit diesem Lautsprecher koppeln.`)}</p><div class="row"><button class="btn btn-accent btn-sm" data-ssp="allow">${T('Allow', 'Erlauben')}</button>${no(T('Decline', 'Ablehnen'))}</div>`,
+    code: `<p>${T(`Pairing code for <b>${who}</b>, type it in there:`, `Kopplungscode für <b>${who}</b>, dort eintippen:`)} <b class="mono">${esc(p.code.slice(0, 3))}-${esc(p.code.slice(3))}</b></p><div class="row">${no(T('Cancel', 'Abbrechen'))}</div>`,
+    failed: `<p>${T(`Pairing with <b>${who}</b> failed. Start it there again.`, `Die Kopplung mit <b>${who}</b> ist gescheitert. Dort noch einmal beginnen.`)}</p><div class="row">${no(T('Close', 'Schließen'))}</div>`,
+  }[p.pairing] || '';
+  return body && `<div class="callout" role="status" style="margin-bottom:1rem">${body}</div>`;
+}
 function fillOverview() {
   const s = S;
   const pl = s.player, al = s.alarm;
@@ -69,7 +81,7 @@ function fillOverview() {
       ${S.voice && S.voice.state !== 'off' ? `<button class="btn btn-outline btn-sm" id="vo-go" ${S.voice.connected && !S.voice.muted ? '' : 'disabled'}>${ico('mic')}${T('Listen', 'Zuhören')}</button>` : ''}</div>`;
   $('#c-voice').classList.toggle('hidden', !(S.voice && S.voice.state !== 'off'));
   $('#c-voice').innerHTML = voiceHTML();
-  $('#c-warn').innerHTML = warnHTML();
+  $('#c-warn').innerHTML = pairHTML() + warnHTML();
   $('#c-now').innerHTML = nowHTML();
   $('#c-ann').innerHTML = `<h3>${T('Announcement', 'Durchsage')}</h3>
     <p>${T('Plays over the music, which is lowered meanwhile. Home Assistant can send text-to-speech or any audio address.', 'Spielt über die Musik, die solange leiser wird. Home Assistant kann Sprachausgabe oder jede Audio-Adresse schicken.')}</p>
@@ -122,6 +134,7 @@ function bindOverview() {
   $$('[data-quick]').forEach(b => b.onclick = () => act(() => api('/api/timers', 'POST', { seconds: b.dataset.quick * 60 }), tt('Timer started', 'Timer gestartet')));
   $$('[data-tcancel]').forEach(b => b.onclick = () => act(() => api('/api/timers/cancel', 'POST', { id: b.dataset.tcancel })));
   bindNow();
+  $$('[data-ssp]').forEach(b => b.onclick = () => act(() => api('/api/sendspin/pairing', 'POST', { action: b.dataset.ssp })));
   $$('[data-sleep]').forEach(b => b.onclick = () => act(() => api('/api/sleep', 'POST', { minutes: +b.dataset.sleep }), +b.dataset.sleep ? tt('Sleep timer set', 'Schlummertimer gesetzt') : tt('Sleep timer off', 'Schlummertimer aus')));
   $$('[data-ann]').forEach(b => b.onclick = () => act(() => api('/api/announce', 'POST', { tone: b.dataset.ann })));
   f('#br-go', () => act(() => api('/api/briefing/start', 'POST', {}), tt('Briefing starts', 'Briefing beginnt')));

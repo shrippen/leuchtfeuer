@@ -86,6 +86,7 @@ type statusResp struct {
 	Voice      voiceStatus     `json:"voice"`
 	Briefing   bool            `json:"briefing"` // Briefing läuft
 	HTTPS      httpsStatus     `json:"https"`
+	Sendspin   sendspinReport  `json:"sendspin"`
 }
 
 type timerView struct {
@@ -108,7 +109,7 @@ func (w *webServer) status() statusResp {
 		Now: a.sch.Now().Format(time.RFC3339), Timezone: set.Timezone, Demo: demoMode,
 		Viz:     map[string]bool{"tap": demoMode, "active": false},
 		Sources: a.src.List(), Active: a.src.Active(), SleepSecs: a.sch.SleepRemaining(), Clock: a.clkFn(),
-		Update: a.updateStatus(), Holiday: holidayName(set.Holidays, a.sch.Now()), Output: a.out.Status(),
+		Update: a.updateStatus(), Holiday: holidayName(set.Holidays, a.sch.Now()), Output: a.out.Status(), Sendspin: a.spin.Status(),
 	}
 	s.Sys.Services = a.svcFn()
 	s.HTTPS = w.https.Status()
@@ -201,7 +202,7 @@ func (w *webServer) newMux() *http.ServeMux {
 	mux.HandleFunc("/metrics", w.metrics)
 	for _, add := range []func(*http.ServeMux){
 		w.playRoutes, w.actionRoutes, w.soundRoutes, w.measureRoutes, w.briefingRoutes, w.optionRoutes,
-		w.peerRoutes, w.accessRoutes, w.deviceRoutes, w.outputRoutes, w.cmdRoutes, w.backupRoutes, w.updateRoutes,
+		w.peerRoutes, w.accessRoutes, w.deviceRoutes, w.outputRoutes, w.sendspinRoutes, w.cmdRoutes, w.backupRoutes, w.updateRoutes,
 	} {
 		add(mux)
 	}

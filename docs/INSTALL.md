@@ -74,7 +74,7 @@ sudo systemctl disable --now shairport-sync gmediarender snapclient
 | AirPlay 1 | `shairport-sync` | |
 | UPnP / DLNA | `gmediarender` (gmrender-resurrect) | |
 | Snapcast | `snapclient` | off by default; set `SNAPCAST_SERVER` |
-| Sendspin (Music Assistant) | `sendspin-player` from [sendspin-go](https://github.com/Sendspin/sendspin-go/releases) | put it into `/opt/leuchtfeuer/bin/` |
+| Sendspin (Music Assistant) | `sendspin-player`, part of the package | Music Assistant finds the speaker by itself; if not, set `SENDSPIN_SERVER` |
 | Cast (for Music Assistant, Home Assistant, VLC) | `castrecv`, part of the package | |
 | Bluetooth A2DP | the system's `bluetoothd` and bluez-alsa (`sudo apt install bluez bluez-alsa-utils`) | switch on in Settings > Services; Leuchtfeuer adds its agent |
 

@@ -108,16 +108,7 @@ func main() {
 		a.led = holdLED{ledAPI: a.led, v: a.viz}
 		go a.viz.Run()
 	}
-	// abgelaufene Timer nach Neustart nicht erneut klingeln lassen
-	logSave("Timer", st.Update(func(s *Settings) {
-		var keep []Timer
-		for _, t := range s.Timers {
-			if t.End.After(time.Now()) {
-				keep = append(keep, t)
-			}
-		}
-		s.Timers = keep
-	}))
+	dropExpiredTimers(st)
 	a.logs = newLogHub(a)
 	go a.logs.Run()
 	a.brief = newBriefing(a)
@@ -136,6 +127,7 @@ func main() {
 		go a.peers.Announce(webPort, tlsOn)
 	}
 	go a.peers.Browse()
+	go a.spin.Run(a.peers)
 	a.voice = newVoice(a)
 	a.voice.zc = a.peers.WyomingZeroconf
 	a.voice.Apply()
@@ -149,4 +141,17 @@ func main() {
 		}
 	}()
 	w.Run(*listen)
+}
+
+// dropExpiredTimers: abgelaufene Timer nach Neustart nicht erneut klingeln lassen.
+func dropExpiredTimers(st *store) {
+	logSave("Timer", st.Update(func(s *Settings) {
+		var keep []Timer
+		for _, t := range s.Timers {
+			if t.End.After(time.Now()) {
+				keep = append(keep, t)
+			}
+		}
+		s.Timers = keep
+	}))
 }

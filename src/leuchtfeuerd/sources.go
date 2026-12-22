@@ -15,9 +15,9 @@ import (
 // Woher die Zustände kommen:
 //   - Spotify (librespot --onevent) und AirPlay (shairport-sync sessioncontrol): `leuchtfeuerd -source-event ...` schickt
 //     das Ereignis über /run/leuchtfeuer-events.sock (events.go); AirPlay-Titel kommen aus der Metadaten-Pipe (airplay.go).
-//   - Bluetooth (btagent, AVRCP) und Cast (castrecv): WAMP-Ereignis "leuchtfeuer.source.state".
+//   - Bluetooth (btagent, AVRCP), Cast (castrecv) und Sendspin (sendspin-player): POST /source am lokalen Bus.
 //   - Webradio: der eigene Player.
-//   - UPnP, Sendspin, Tidal, Snapcast melden nichts: sie gelten als spielend, solange ihr Prozess das ALSA-Gerät offen
+//   - UPnP, Tidal, Snapcast melden nichts: sie gelten als spielend, solange ihr Prozess das ALSA-Gerät offen
 //     hat (Suche in /proc/*/fd nach /dev/snd/pcm*p, Zuordnung über die Prozess-Eltern zum Dienst).
 //
 // Quellen-Regel "last" (Standard): Beginnt eine Quelle zu spielen, haben die anderen Pause. Bluetooth und Cast halten
@@ -62,7 +62,7 @@ type SourceSettings struct {
 }
 
 // Quellen, die von außen nicht anhaltbar sind und nur über ihren PCM-Zugriff erkannt werden.
-var pcmOnlySources = map[string]bool{"upnp": true, "sendspin": true, "tidal": true, "snapcast": true}
+var pcmOnlySources = map[string]bool{"upnp": true, "tidal": true, "snapcast": true}
 
 type sourceHub struct {
 	a           *app
@@ -348,7 +348,7 @@ func airplayPercent(db float64) int {
 	return int((db+30)/30*100 + 0.5)
 }
 
-// ---- Erkennung über das ALSA-Gerät (UPnP, Sendspin, Tidal, Snapcast) ----
+// ---- Erkennung über das ALSA-Gerät (UPnP, Tidal, Snapcast) ----
 
 // pcmGroups liefert die Dienstgruppen, deren Prozesse gerade ein Wiedergabegerät offen haben.
 func (h *sourceHub) pcmGroups() map[string]bool {
