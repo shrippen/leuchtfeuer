@@ -5,7 +5,7 @@
 ### English
 
 #### New
-- One command installs Leuchtfeuer on a Raspberry Pi or any Debian: it picks and checks the package, asks for name and sound card, and installs everything needed. The same command updates.
+- One command installs Leuchtfeuer on a Raspberry Pi (2 or newer) or another computer with Debian 12 or newer: it picks and checks the package, asks for name and sound card, and installs everything needed. The same command updates.
 - Spotify is now part of the package for any Linux; Debian has none, and nobody has to build it any more.
 
 #### Improved
@@ -18,7 +18,7 @@
 ### Deutsch
 
 #### Neu
-- Ein Befehl installiert Leuchtfeuer auf einem Raspberry Pi oder jedem Debian: Er wählt und prüft das Paket, fragt nach Name und Soundkarte und installiert alles Nötige. Derselbe Befehl aktualisiert.
+- Ein Befehl installiert Leuchtfeuer auf einem Raspberry Pi (ab 2) oder einem anderen Rechner mit Debian ab Version 12: Er wählt und prüft das Paket, fragt nach Name und Soundkarte und installiert alles Nötige. Derselbe Befehl aktualisiert.
 - Spotify gehört jetzt zum Paket für jedes Linux; Debian hat keines, und niemand muss es mehr selbst bauen.
 
 #### Verbessert

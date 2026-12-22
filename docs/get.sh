@@ -127,6 +127,7 @@ main(){
   if [ ! -f "$DIR/config" ] && (: > "$TTY") 2>/dev/null; then
     [ -n "$NAME" ] || NAME=$(ask "Name of the speaker" "Name des Lautsprechers" Leuchtfeuer)
     [ -n "$CARD" ] || CARD=$(ask_card)
+    check_card "$CARD"
   fi
   set -- --dir "$DIR"
   [ -z "$NAME" ] || set -- "$@" --name "$NAME"

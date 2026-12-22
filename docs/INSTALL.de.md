@@ -90,7 +90,7 @@ sudo systemctl disable --now shairport-sync gmediarender snapclient
 | Snapcast | `snapclient` | anfangs aus; `SNAPCAST_SERVER` setzen |
 | Sendspin (Music Assistant) | `sendspin-player`, im Paket enthalten | Music Assistant findet den Lautsprecher von selbst; sonst `SENDSPIN_SERVER` setzen |
 | Cast (für Music Assistant, Home Assistant, VLC) | `castrecv`, im Paket enthalten | |
-| Bluetooth A2DP | `bluetoothd` und bluez-alsa des Systems (`sudo apt install bluez bluez-alsa-utils`) | unter Einstellungen > Dienste einschalten; Leuchtfeuer ergänzt seinen Agenten |
+| Bluetooth A2DP | `bluetoothd` und bluez-alsa des Systems (`sudo apt install bluez bluez-alsa-utils`) | dessen eigene Wiedergabe abschalten (`sudo systemctl disable --now bluealsa-aplay`), dann Bluetooth unter Einstellungen > Dienste einschalten; Leuchtfeuer ergänzt seinen Agenten |
 
 ### Tidal Connect (optionales Modul, nur ARM)
 

@@ -53,6 +53,9 @@ check "Name geprüft, bevor etwas installiert wird" '[ ! -f "$T/apt.log" ]'
 # Fragen: Karten mit Wiedergabe, Vorgabe die erste (Antworten kommen hier leer)
 run
 check "fragt nach Name und Karte" 'grep -qx -- "--dir $T/opt --name Leuchtfeuer --card vc4hdmi0" "$T/setup.args"'
+sed "s|^TTY=/dev/null|TTY=/dev/tty|" "$T/get.sh" > "$T/get-tty.sh"; rm -f "$T"/*.log "$T/setup.args"
+printf 'Bad\nTippfehler\n' | LANG=C PATH=$T/bin:$PATH script -qc "$SH $T/get-tty.sh" /dev/null > "$T/out" 2>&1
+check "eingetippte unbekannte Karte abgelehnt" '[ ! -f "$T/setup.args" ] && [ ! -f "$T/apt.log" ] && grep -q "No sound card Tippfehler" "$T/out"'
 sed -i "s|^TTY=/dev/null|TTY=$T/none/tty|" "$T/get.sh"; run
 check "ohne Terminal: ohne Fragen, mit Vorgaben" 'grep -qx -- "--dir $T/opt" "$T/setup.args"'
 : > "$T/opt/config"; run
