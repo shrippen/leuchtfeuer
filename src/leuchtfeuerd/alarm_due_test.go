@@ -236,7 +236,7 @@ func TestAlarmStoppedAfterClockSetBack(t *testing.T) {
 	ta.tickAt(t, "2026-09-30T07:00:00+02:00")
 	ta.sch.StopAlarm()
 
-	ta.now = time.Date(2026, 10, 1, 5, 5, 0, 0, time.UTC) // 07:05, richtig wäre 06:05
+	ta.now = noon(ta.now, 1).Add(-4*time.Hour - 55*time.Minute) // 07:05, richtig wäre 06:05
 	ta = ta.restart(t)
 	ta.sch.tick()
 	ta.rings(t, 2, "verfrüht")
