@@ -298,8 +298,9 @@ Lautsprecher dann nicht per mDNS, obwohl Handys im WLAN ihn sehen. Auswege: die 
   und hat einen Knopf zum Zurücknehmen von Hand). Nach bestandener Beobachtung wird die Sicherung verworfen, wenn weniger
   als 60 MB frei sind (beim Invoke der Normalfall, sie belegt rund 40 MB); der Knopf entfällt dann.
 - **Update aus der Weboberfläche:** Einstellungen > Update prüft die Release-Seite und installiert ein neueres Release. Dafür
-  braucht es den Signaturschlüssel der Releases in `/data/leuchtfeuer/config` (`UPDATE_PUBKEY`, setzt `install.sh` aus
-  `docs/release-key.pub`): nur damit signierte Pakete werden angenommen. Ohne Internet am Lautsprecher dort Paket und `.sig`
+  braucht es den Signaturschlüssel der Releases in `/data/leuchtfeuer/config` (`UPDATE_PUBKEY`, setzt `install.sh` bei der
+  Erstinstallation aus `docs/release-key.pub`; eine bestehende bietet ihn dort zur Bestätigung an): nur damit signierte
+  Pakete werden angenommen. Ohne Internet am Lautsprecher dort Paket und `.sig`
   hochladen.
 - **Releases (Betreuer):** einmal einen Schlüssel erzeugen mit `(cd src/relsign && go run . keygen ~/.config/leuchtfeuer/release.key)`,
   den ausgegebenen öffentlichen Schlüssel in `docs/release-key.pub` eintragen, den geheimen als Secret

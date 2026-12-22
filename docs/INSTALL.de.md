@@ -140,7 +140,8 @@ Weboberfläche gebraucht wird:
 | `SERVICE_<NAME>` | welche Empfänger laufen (auch unter Einstellungen > Dienste) |
 | `SNAPCAST_SERVER`, `SENDSPIN_SERVER` | Server, wenn sie nicht von selbst gefunden werden |
 | `FIREWALL` | `on` baut eine iptables-Kette für die eingeschalteten Dienste (anfangs aus) |
-| `UPDATE_PUBKEY` | Signaturschlüssel der Releases für Updates aus der Weboberfläche |
+| `UPDATE_PUBKEY` | Signaturschlüssel der Releases für Updates aus der Weboberfläche (bei der Erstinstallation gesetzt) |
+| `LEUCHTFEUER_UPDATE_CHECK` | `0` schaltet den Update-Hinweis ab (auch unter Einstellungen > Sichern & Update) |
 
 Nach einer Änderung an der Datei: `sudo systemctl restart leuchtfeuer`.
 
@@ -151,7 +152,8 @@ Home-Assistant-Integration in [HOMEASSISTANT.md](HOMEASSISTANT.md).
 
 - **Aktualisieren:** ein neueres Paket laden und dessen `setup.sh` erneut ausführen; Einstellungen, Schlüssel und
   Kopplungen bleiben. Mit einem Signaturschlüssel (`UPDATE_PUBKEY`) installiert Einstellungen > Sichern & Update signierte
-  Pakete und nimmt ein fehlerhaftes Update von selbst zurück.
+  Pakete und nimmt ein fehlerhaftes Update von selbst zurück. Eine Installation ohne Schlüssel bietet dort den aus ihrem
+  Paket mit Fingerabdruck zur Bestätigung an.
 - **Entfernen:** `sudo sh /opt/leuchtfeuer/setup.sh --uninstall` (Einstellungen bleiben), `--purge` löscht auch die.
 
 ## Fehlersuche

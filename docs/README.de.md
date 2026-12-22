@@ -107,7 +107,12 @@ Schritt). Alles steht in **[INVOKE.de.md](INVOKE.de.md)**.
 - Der Cast-Empfänger ist eine **eigenständige Nachbildung** des Cast-Protokolls, keine Google-Software.
 - Sendspin verbindet sich derzeit im Legacy-Dialekt (unverschlüsselt); Music Assistant zeigt dazu einen Hinweis.
 - Release-Pakete enthalten keine Hersteller-Firmware und kein Tidal; Updates aus der Weboberfläche werden nur mit gültiger
-  Ed25519-Signatur (`UPDATE_PUBKEY`) angenommen, ein fehlerhaftes Update wird zurückgenommen.
+  Ed25519-Signatur (`UPDATE_PUBKEY`) angenommen, ein fehlerhaftes Update wird zurückgenommen. Neue Installationen
+  bekommen den Schlüssel aus `docs/release-key.pub`; bestehende bieten ihn unter Einstellungen > Sichern & Update zur
+  Bestätigung an.
+- Update-Hinweis: Der Lautsprecher ruft höchstens einmal am Tag `https://shrippen.github.io/versions.json` ab (einfaches
+  GET ohne Parameter) und weist auf ein neueres Release hin; installiert wird nichts. Abschalten: Einstellungen >
+  Sichern & Update, oder `LEUCHTFEUER_UPDATE_CHECK="0"` in der Datei `config` (oder in der Umgebung des Dienstes).
 - Invoke: Flashen kann den Lautsprecher unbrauchbar machen, und Tidal Connect ist für ihn nicht lizenziert – siehe
   [INVOKE.de.md](INVOKE.de.md#risiken).
 

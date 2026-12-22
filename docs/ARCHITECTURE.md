@@ -283,6 +283,13 @@ and only files below `bin/`, `lib/`, `services/`, `bluez/{bin,lib}/` and the sys
 `.github/workflows/release.yml` (on GitHub only) builds, signs and publishes on a tag `v*`; `install.sh --prebuilt` installs such a package
 without building.
 
+The key comes from `docs/release-key.pub`: `scripts/assemble.sh` puts it into the package as `lib/release-key.pub` (and into
+`config.example`), `install.sh` and `setup.sh` set it on a first installation. An installation without `UPDATE_PUBKEY`
+offers the package's key in the web interface (`updatekey.go`, session only); an update never writes `config`.
+
+The update hint (`notice.go`) is separate: at most once a day leuchtfeuerd fetches `versions.json` from
+shrippen.github.io, keeps the answer in `update-check.json` and shows a newer release with a link.
+
 ## Shared Go modules
 
 `src/lfbus` (client of the local bus) is used by btagent and castrecv, `src/wamp` (Rawsocket/MessagePack client and a

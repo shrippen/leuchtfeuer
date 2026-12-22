@@ -139,7 +139,8 @@ interface runs:
 | `SERVICE_<NAME>` | which receivers run (also in Settings > Services) |
 | `SNAPCAST_SERVER`, `SENDSPIN_SERVER` | servers when they are not found automatically |
 | `FIREWALL` | `on` builds an iptables chain for the switched-on services (off by default) |
-| `UPDATE_PUBKEY` | release signing key for updates from the web interface |
+| `UPDATE_PUBKEY` | release signing key for updates from the web interface (set on a first installation) |
+| `LEUCHTFEUER_UPDATE_CHECK` | `0` switches the update hint off (also in Settings > Backup & update) |
 
 After changing the file: `sudo systemctl restart leuchtfeuer`.
 
@@ -150,6 +151,7 @@ Assistant integration in [HOMEASSISTANT.md](HOMEASSISTANT.md).
 
 - **Update:** download a newer package and run its `setup.sh` again; settings, keys and pairings stay. With a release signing
   key (`UPDATE_PUBKEY`) Settings > Backup & update can install signed packages and rolls a failing update back by itself.
+  An installation without the key offers the one from its package there, with its fingerprint, to confirm.
 - **Uninstall:** `sudo sh /opt/leuchtfeuer/setup.sh --uninstall` (settings stay), `--purge` deletes them too.
 
 ## Troubleshooting
