@@ -84,6 +84,10 @@ func (s *scheduler) checkedUntil(now time.Time, set Settings) time.Time {
 	s.mu.Lock()
 	last := s.lastTick
 	s.lastTick = now
+	if s.firstTick.IsZero() {
+		s.firstTick = now
+	}
+	s.clockSure = last.After(now) || now.Sub(s.firstTick) >= alarmLate
 	s.mu.Unlock()
 
 	if set.Rung == nil {
@@ -122,9 +126,14 @@ func (s *scheduler) ringDue(set Settings, now time.Time) {
 }
 
 // forgetFuture: Ging die Uhr weit vor, liegt das letzte Klingeln in der Zukunft; zur richtigen Zeit klingelt es wieder.
+// Gleich nach dem Start kann es auch die Uhr sein, die noch nachgeht, bis NTP sie stellt: dann abwarten.
 func (s *scheduler) forgetFuture(set Settings, now time.Time) {
 	limit := now.Add(alarmLate)
 	s.mu.Lock()
+	if !s.clockSure {
+		s.mu.Unlock()
+		return
+	}
 	for id, at := range s.fired {
 		if at.After(limit) {
 			delete(s.fired, id)

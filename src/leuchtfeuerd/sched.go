@@ -29,13 +29,15 @@ type alarmRun struct {
 const alarmStreamWait = 15 * time.Second
 
 type scheduler struct {
-	app      *app
-	mu       sync.Mutex
-	fired    map[string]time.Time // Wecker-ID -> Weckzeitpunkt der letzten Auslösung
-	lastTick time.Time            // vorige Prüfung (alarm_due.go)
-	run      *alarmRun
-	tdone    map[string]bool
-	tlocal   *time.Location
+	app       *app
+	mu        sync.Mutex
+	fired     map[string]time.Time // Wecker-ID -> Weckzeitpunkt der letzten Auslösung
+	lastTick  time.Time            // vorige Prüfung (alarm_due.go)
+	firstTick time.Time            // erste Prüfung seit dem Start
+	clockSure bool                 // Uhr läuft lange genug oder wurde zurückgestellt (forgetFuture)
+	run       *alarmRun
+	tdone     map[string]bool
+	tlocal    *time.Location
 
 	// Schlummertimer: zu diesem Zeitpunkt leiser werden und alles anhalten
 	sleepEnd  time.Time

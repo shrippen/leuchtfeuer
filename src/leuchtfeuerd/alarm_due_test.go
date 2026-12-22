@@ -196,3 +196,35 @@ func TestAlarmSetForPastTime(t *testing.T) {
 	ta.tickAt(t, "2026-10-01T07:05:01+02:00")
 	ta.rings(t, 0, "gleich nach dem Anlegen")
 }
+
+// Neustart ohne Uhr: Bis NTP sie stellt, liegt das letzte Klingeln in der Zukunft. Gestoppt bleibt gestoppt.
+func TestAlarmStoppedBootWithOldClock(t *testing.T) {
+	ta := dueApp(t, "2026-10-01 06:59:59", "07:00")
+	ta.sch.tick()
+	ta.tickAt(t, "2026-10-01T07:00:00+02:00")
+	ta.sch.StopAlarm()
+
+	ta.now = time.Date(2020, 1, 1, 0, 0, 0, 0, time.UTC)
+	ta = ta.restart(t)
+	ta.sch.tick()
+	ta.tickAt(t, "2026-10-01T07:12:00+02:00")
+	ta.rings(t, 1, "nach NTP")
+	ta.tickAt(t, "2026-10-02T07:00:00+02:00")
+	ta.rings(t, 2, "am Tag danach")
+}
+
+// Ging die Uhr beim letzten Klingeln einen Tag vor und startet dann richtig neu, klingelt der richtige Tag.
+func TestAlarmClockAheadThenRestart(t *testing.T) {
+	ta := dueApp(t, "2026-10-02 06:59:59", "07:00")
+	ta.sch.tick()
+	ta.tickAt(t, "2026-10-02T07:00:00+02:00")
+	ta.sch.StopAlarm()
+
+	ta.now = ta.now.Add(-19 * time.Hour)
+	ta = ta.restart(t)
+	ta.sch.tick()
+	ta.tickAt(t, "2026-10-01T13:00:00+02:00")
+	ta.tickAt(t, "2026-10-02T06:59:59+02:00")
+	ta.tickAt(t, "2026-10-02T07:00:00+02:00")
+	ta.rings(t, 2, "am richtigen Tag")
+}
