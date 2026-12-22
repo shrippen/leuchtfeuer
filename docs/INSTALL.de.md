@@ -99,7 +99,7 @@ Weboberfläche gebraucht wird:
 | Einstellung | Bedeutung |
 |---|---|
 | `ALSA_CARD` | Soundkarte für Ausgabe und Lautstärke (Nummer oder Name aus `aplay -l`) |
-| `ALSA_OUTPUT` | `"pipewire"` oder `"pulse"`, wenn ein Sound-Server die Karte belegt (Desktop-Systeme) |
+| `ALSA_OUTPUT` | `"pipewire"` oder `"pulse"`, wenn ein Sound-Server die Karte belegt (Desktop-Systeme); wirkt nur bei „Eingebaute Ausgabe“, nach einem Neustart |
 | `WEB_PORT`, `WEB_TLS` | Port der Weboberfläche; HTTPS: `on` (eigenes Zertifikat) oder `acme` (Let's Encrypt, `ACME_*`, siehe `config.example`; auch System > HTTPS) |
 | `WIFI_IFACE` | Netzwerk-Schnittstelle (leer = die der Standardroute) |
 | `SERVICE_<NAME>` | welche Empfänger laufen (auch unter Einstellungen > Dienste) |
@@ -125,7 +125,7 @@ Home-Assistant-Integration in [HOMEASSISTANT.md](HOMEASSISTANT.md).
 |---|---|
 | Weboberfläche geht nicht auf | `systemctl status leuchtfeuer`; ist der Port (`WEB_PORT`) belegt oder von einer Firewall gesperrt? |
 | Ein Empfänger ist „nicht installiert“ | sein Programm fehlt (Tabelle in Schritt 3); installieren, er startet binnen 30 s |
-| Kein Ton | Einstellungen > Lautsprecher & Ausgabe: Testton abspielen und die hörbare Karte wählen. Keine Karte gelistet: Eine HAT-Platine braucht ihre `dtoverlay`-Zeile in `/boot/firmware/config.txt`, dann neu starten. `ALSA_CARD` legt die Karte für Standard-Ausgang und Lautstärke fest. Belegt ein Sound-Server die Karte: `ALSA_OUTPUT="pipewire"` |
+| Kein Ton | Einstellungen > Lautsprecher & Ausgabe: Testton abspielen und die hörbare Karte wählen. Keine Karte gelistet: Eine HAT-Platine braucht ihre `dtoverlay`-Zeile in `/boot/firmware/config.txt`, dann neu starten. `ALSA_CARD` legt die Karte für Standard-Ausgang und Lautstärke fest. Belegt ein Sound-Server die Karte: Ausgabe auf „Eingebaute Ausgabe“ stellen, `ALSA_OUTPUT="pipewire"` (bzw. `"pulse"`) in `config` eintragen und Leuchtfeuer neu starten; ist es schon gesetzt, die Karte im Sound-Server wählen |
 | Protokolle | `/opt/leuchtfeuer/log/` und `/opt/leuchtfeuer/hook.log`, oder Einstellungen > Dienste > Protokoll, oder `journalctl -u leuchtfeuer` |
 | In Apps nicht zu finden | mDNS zwischen WLAN und LAN (siehe [INVOKE.de.md](INVOKE.de.md#erkennung-zwischen-wlan--lan), gilt für jedes Gerät) |
 

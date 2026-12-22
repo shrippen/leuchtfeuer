@@ -196,6 +196,10 @@ func (m *outputMgr) confFor(id string) string {
 		c, _ := m.findCard(ref) // abgezogene Karte: Gerät 0
 		return head + dmixPCM("leuchtfeuer_sink", 4731, ref, c.Dev)
 	case strings.HasPrefix(id, "bt:"):
+		addr := strings.TrimPrefix(id, "bt:")
+		if !macRe.MatchString(addr) { // wie bei der Karte: die Einstellung kann aus einer fremden Sicherung stammen
+			return head
+		}
 		return head + fmt.Sprintf(`pcm.!leuchtfeuer_sink {
     type plug
     slave.pcm {
@@ -204,7 +208,7 @@ func (m *outputMgr) confFor(id string) string {
         profile "a2dp"
     }
 }
-`, strings.ToUpper(strings.TrimPrefix(id, "bt:")))
+`, strings.ToUpper(addr))
 	}
 	return head
 }
@@ -314,12 +318,28 @@ func (m *outputMgr) restartAudio() {
 // ensureConf legt output.conf an (leer oder passend zur gespeicherten Wahl); asound-music.conf bindet sie ein.
 func (m *outputMgr) ensureConf() {
 	m.migrateCard()
-	want := m.confFor(m.a.st.Snapshot().Output.ID)
-	if b, err := os.ReadFile(m.confFile()); err != nil || string(b) != want {
+	id := m.a.st.Snapshot().Output.ID
+	b, err := os.ReadFile(m.confFile())
+	if err == nil && m.keepConf(id, string(b)) {
+		return
+	}
+	want := m.confFor(id)
+	if err != nil || string(b) != want {
 		if err := writeFileAtomic(m.confFile(), []byte(want)); err != nil {
 			log.Printf("output.conf: %v", err)
 		}
 	}
+}
+
+// keepConf: Fehlt die gewählte Karte beim Start (USB noch nicht da), ist ihr Wiedergabegerät unbekannt; eine
+// vorhandene Definition dieser Karte bleibt dann stehen.
+func (m *outputMgr) keepConf(id, conf string) bool {
+	ref, ok := strings.CutPrefix(id, "card:")
+	if !ok {
+		return false
+	}
+	_, found := m.findCard(ref)
+	return !found && strings.Contains(conf, `"hw:`+ref+`,`)
 }
 
 // migrateCard: bis 1.0.4 stand die Kartennummer in den Einstellungen; sie wird zur ID, solange die Karte da ist.

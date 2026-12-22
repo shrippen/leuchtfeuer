@@ -98,7 +98,7 @@ interface runs:
 | Setting | Meaning |
 |---|---|
 | `ALSA_CARD` | sound card for output and volume (number or name from `aplay -l`) |
-| `ALSA_OUTPUT` | set to `"pipewire"` or `"pulse"` when a sound server holds the card (desktop systems) |
+| `ALSA_OUTPUT` | set to `"pipewire"` or `"pulse"` when a sound server holds the card (desktop systems); applies to the "Built-in output" only, after a restart |
 | `WEB_PORT`, `WEB_TLS` | port of the web interface; HTTPS: `on` (own certificate) or `acme` (Let's Encrypt, `ACME_*`, see `config.example`; also System > HTTPS) |
 | `WIFI_IFACE` | network interface (empty = the one of the default route) |
 | `SERVICE_<NAME>` | which receivers run (also in Settings > Services) |
@@ -123,7 +123,7 @@ Assistant integration in [HOMEASSISTANT.md](HOMEASSISTANT.md).
 |---|---|
 | Web interface does not open | `systemctl status leuchtfeuer`; is the port (`WEB_PORT`) taken or blocked by a firewall? |
 | A receiver says "not installed" | its program is missing (table in step 3); install it, it starts within 30 s |
-| No sound | Settings > Speaker & output: play the test tone and choose the card you hear. No card listed: a HAT needs its `dtoverlay` line in `/boot/firmware/config.txt`, then reboot. `ALSA_CARD` sets the card of the default output and volume. A sound server holds the card: `ALSA_OUTPUT="pipewire"` |
+| No sound | Settings > Speaker & output: play the test tone and choose the card you hear. No card listed: a HAT needs its `dtoverlay` line in `/boot/firmware/config.txt`, then reboot. `ALSA_CARD` sets the card of the default output and volume. A sound server holds the card: switch the output to "Built-in output", set `ALSA_OUTPUT="pipewire"` (or `"pulse"`) in `config` and restart Leuchtfeuer; if it is already set, choose the card in the sound server |
 | Logs | `/opt/leuchtfeuer/log/` and `/opt/leuchtfeuer/hook.log`, or Settings > Services > Log, or `journalctl -u leuchtfeuer` |
 | Not found in apps | mDNS between Wi-Fi and LAN (see [INVOKE.md](INVOKE.md#discovery-across-wi-fi--lan), same for every device) |
 

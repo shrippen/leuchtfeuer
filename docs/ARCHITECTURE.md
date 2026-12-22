@@ -228,7 +228,8 @@ The core works against small interfaces (volume, player, LED) and an injectable 
 
 **Demo mode and release check.** `tools/build-leuchtfeuerd.sh` builds the release binary and aborts if the demo marker
 (`LEUCHTFEUER-DEMO-BUILD`) is inside. The demo (`-tags demo`, `demo/start.sh`) is a separate build for screenshots with the shared
-"Studio Weber" data; it has no command line switch or data in the normal build.
+"Studio Weber" data; it has no command line switch or data in the normal build. It shows an Invoke, with
+`LEUCHTFEUER_TARGET=generic` a Raspberry Pi.
 
 ### Light ring
 

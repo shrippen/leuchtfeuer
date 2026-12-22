@@ -273,8 +273,16 @@ type demoLED struct{}
 func (demoLED) Animate(string, bool) {}
 func (demoLED) Off()                 {}
 
-// demoCards: die Soundkarten der Demowelt als /proc/asound-Dateien; ein Testton bleibt stumm.
+// Soundkarten eines Raspberry Pi für die Demo als generic (demo/start.sh startet im Hauptverzeichnis).
+const demoPiCards = "demo/raspberry-pi"
+
+// demoCards: die Soundkarten der Demo als /proc/asound-Dateien; ein Testton bleibt stumm.
 func demoCards(a *app, dir, lang string, sp demoSpeaker) {
+	a.out.play = func(string, []string, []byte) (string, error) { return "", nil }
+	if hw.soundCards {
+		a.out.procDir = demoPiCards
+		return
+	}
 	a.out.procDir = dir
 	var cards, pcms strings.Builder
 	for i, c := range sp.AudioCards {
@@ -284,13 +292,14 @@ func demoCards(a *app, dir, lang string, sp demoSpeaker) {
 	}
 	os.WriteFile(filepath.Join(dir, "cards"), []byte(cards.String()), 0o644)
 	os.WriteFile(filepath.Join(dir, "pcm"), []byte(pcms.String()), 0o644)
-	a.out.play = func(string, []string, []byte) (string, error) { return "", nil }
 }
 
 func runDemo(listen string) {
 	log.Printf("%s", demoMarker)
-	// Demo stellt einen Invoke dar; die Hersteller-Software gilt als verbunden
+	// Demo stellt einen Invoke dar (LEUCHTFEUER_TARGET=generic: einen Raspberry Pi); die Hersteller-Software gilt
+	// als verbunden
 	hw = targets["invoke"]
+	selectTarget(os.Getenv("LEUCHTFEUER_TARGET"))
 	hw.linkOK = func(*app) bool { return true }
 	b, err := os.ReadFile(*demoWorld)
 	if err != nil {
@@ -379,11 +388,11 @@ func runDemo(listen string) {
 		return sysStatus{TempC: float64(sp.TempC), UptimeSecs: sp.UpDays*86400 + y.ExtraHours*3600, Load1: y.Load1,
 			MemTotalMB: y.MemTotalMB, MemFreeMB: y.MemFreeMB, DataFreeMB: y.DataFreeMB, DataSizeMB: y.DataSizeMB}
 	}
-	// Dienste aus den Kopfzeilen im Repo wie auf dem Invoke: gemeinsame und gerätespezifische
+	// Dienste aus den Kopfzeilen im Repo wie auf dem Zielgerät: gemeinsame und gerätespezifische
 	// (demo/start.sh startet im Hauptverzeichnis)
 	servicesDir, runDir = filepath.Join(dir, "services"), dir
 	os.MkdirAll(servicesDir, 0o755)
-	for _, pat := range []string{"device/leuchtfeuer/services/*.sh", "targets/invoke/services/*.sh"} {
+	for _, pat := range []string{"device/leuchtfeuer/services/*.sh", "targets/" + hw.ID + "/services/*.sh"} {
 		files, _ := filepath.Glob(pat)
 		for _, f := range files {
 			if b, err := os.ReadFile(f); err == nil {

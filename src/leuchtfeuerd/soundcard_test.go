@@ -123,7 +123,7 @@ func TestSoundCardTone(t *testing.T) {
 	// ein Sound-Server hält die Karte bei ALSA_OUTPUT: nicht durch die Tonkette testen
 	ta.cfg.Set(map[string]string{"ALSA_OUTPUT": "pipewire"})
 	stderr, fail = "aplay: main:831: audio open error: Device or resource busy", errors.New("exit 1")
-	if p, err := ta.out.Test("card:Headphones"); err != nil || p != toneBusy || dev != testPCM {
+	if p, err := ta.out.Test("card:Headphones"); err != nil || p != toneServer || dev != testPCM {
 		t.Fatalf("belegt: %q %v über %s", p, err, dev)
 	}
 	stderr = "aplay: main:831: audio open error: No such file or directory"
@@ -143,5 +143,53 @@ func TestSoundCardToneRejects(t *testing.T) {
 	hw = targets["invoke"]
 	if _, err := ta.out.Test("card:Headphones"); err == nil {
 		t.Error("Invoke hat keinen Testton")
+	}
+}
+
+// Fehlt die gewählte Karte beim Start, bleibt ihre Definition samt Gerät stehen.
+func TestSoundCardMissingAtStart(t *testing.T) {
+	ta := newCardApp(t)
+	conf := filepath.Join(t.TempDir(), "output.conf")
+	ta.out.confFile = func() string { return conf }
+	if err := ta.out.Set("card:Device"); err != nil {
+		t.Fatal(err)
+	}
+	fakeProc(t, ta.out, "", "")
+	ta.out.ensureConf()
+	if b, _ := os.ReadFile(conf); !strings.Contains(string(b), `"hw:Device,1"`) {
+		t.Fatalf("output.conf: %s", b)
+	}
+	// ohne passende Definition (z. B. vom Hook leer angelegt) wird sie geschrieben
+	os.WriteFile(conf, nil, 0o644)
+	ta.out.ensureConf()
+	if b, _ := os.ReadFile(conf); !strings.Contains(string(b), `"hw:Device,0"`) {
+		t.Fatalf("leere output.conf: %s", b)
+	}
+}
+
+// Eine Adresse aus einer fremden Sicherung landet nicht in der ALSA-Konfiguration.
+func TestOutputConfBadAddress(t *testing.T) {
+	ta := newCardApp(t)
+	conf := filepath.Join(t.TempDir(), "output.conf")
+	ta.out.confFile = func() string { return conf }
+	ta.st.Update(func(s *Settings) { s.Output.ID = "bt:x\" }\nevil" })
+	ta.out.ensureConf()
+	if b, _ := os.ReadFile(conf); strings.Contains(strings.ToLower(string(b)), "evil") {
+		t.Fatalf("output.conf: %s", b)
+	}
+}
+
+// Mit ALSA_OUTPUT gehört eine belegte Karte dem Sound-Server: anderer Rat als ohne.
+func TestSoundCardToneServer(t *testing.T) {
+	ta := newCardApp(t)
+	ta.out.play = func(string, []string, []byte) (string, error) {
+		return "audio open error: Device or resource busy", errors.New("exit 1")
+	}
+	if p, err := ta.out.Test("card:Headphones"); err != nil || p != toneBusy {
+		t.Fatalf("ohne ALSA_OUTPUT: %q %v", p, err)
+	}
+	ta.cfg.Set(map[string]string{"ALSA_OUTPUT": "pipewire"})
+	if p, err := ta.out.Test("card:Headphones"); err != nil || p != "server" {
+		t.Fatalf("Problem: %q %v", p, err)
 	}
 }

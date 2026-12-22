@@ -122,6 +122,7 @@ func cardType(c soundCard) string {
 // Ergebnis eines Testtons; "" = gespielt.
 const (
 	toneBusy   = "busy"   // ein anderes Programm (PipeWire, PulseAudio) hält die Karte
+	toneServer = "server" // belegt bei gesetztem ALSA_OUTPUT: die Karte gehört dem Sound-Server
 	toneFailed = "failed" // Grund steht im Protokoll
 )
 
@@ -150,10 +151,13 @@ func (m *outputMgr) Test(id string) (string, error) {
 		return "", err
 	}
 	out, err := m.play(dev, env, testTone())
+	busy := strings.Contains(out, "Device or resource busy")
 	switch {
 	case err == nil:
 		return "", nil
-	case strings.Contains(out, "Device or resource busy"):
+	case busy && m.a.cfg.Get("ALSA_OUTPUT", "") != "":
+		return toneServer, nil
+	case busy:
 		return toneBusy, nil
 	}
 	log.Printf("Testton %s: %v: %s", c.ID, err, strings.TrimSpace(out))

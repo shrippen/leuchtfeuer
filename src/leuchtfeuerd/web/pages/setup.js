@@ -18,7 +18,13 @@ function soundStep() {
       <div class="row"><button class="btn btn-outline btn-sm" data-cardtest="${esc(o.id)}">${ico('play')}${T('Test tone', 'Testton')}</button><button class="btn btn-outline btn-sm" data-wzcard="${esc(o.id)}" aria-pressed="${o.id === chosen}">${o.id === chosen ? T('Chosen', 'Gewählt') : T('Choose', 'Wählen')}</button></div></div>`).join('')}</div>`;
 }
 async function loadWizCards() {
-  try { const d = await api('/api/outputs'); if (wiz) { wiz.outs = d.outputs; render(); } }
+  try {
+    const d = await api('/api/outputs');
+    if (!wiz) return;
+    wiz.outs = d.outputs;
+    if (!d.outputs.some(o => o.id === wiz.card && o.available)) wiz.card = null; // gewählte Karte inzwischen abgezogen
+    render();
+  }
   catch (e) { toast(friendly(e.message), 'error'); }
 }
 function bindSound() {
@@ -75,10 +81,10 @@ function bindSetup() {
   };
   const done = async () => { await api('/api/settings/setup', 'PUT', { done: true }); await loadCfg(); };
   $('#wz-skip').onclick = () => act(async () => { await done(); wiz = null; location.hash = '#/'; });
-  const b = $('#wz-back'); if (b) b.onclick = () => { keep(); wiz.step--; render(); };
+  const b = $('#wz-back'); if (b) b.onclick = () => { keep(); wiz.step--; wiz.outs = null; render(); };
   $('#wz-next').onclick = () => {
     keep();
-    if (wiz.step < steps.length - 1) { wiz.step++; render(); if (steps[wiz.step][0] === 'radio' && !wiz.found) radioSearch(); return; }
+    if (wiz.step < steps.length - 1) { wiz.step++; wiz.outs = null; render(); if (steps[wiz.step][0] === 'radio' && !wiz.found) radioSearch(); return; }
     act(async () => {
       if (wiz.name && wiz.name !== CFG.device.name) { await api('/api/settings/device', 'PUT', { ...CFG.device, name: wiz.name }); needsRestart(['DEVICE_NAME']); }
       if (wiz.tz && wiz.tz !== CFG.settings.timezone) await api('/api/settings/timezone', 'PUT', { timezone: wiz.tz });
