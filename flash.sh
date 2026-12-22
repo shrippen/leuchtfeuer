@@ -105,7 +105,7 @@ make_backup(){
   before=$(ls backup 2>/dev/null || true)
   scripts/nand-backup.sh || die "the backup failed; nothing was changed on the speaker" "die Sicherung ist gescheitert; am Lautsprecher wurde nichts geändert"
   after=$(ls backup)
-  BACKUP=backup/$(comm -13 <(printf '%s\n' "$before" | sort) <(printf '%s\n' "$after" | sort) | tail -n 1)
+  BACKUP=$PWD/backup/$(comm -13 <(printf '%s\n' "$before" | sort) <(printf '%s\n' "$after" | sort) | tail -n 1)
 }
 
 # unchanged <partition>: the speaker holds what the backup holds. Only checksums, never contents.
