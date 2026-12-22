@@ -5,6 +5,7 @@
 ### English
 
 #### New
+- Groups: several Leuchtfeuer speakers play the same music at the same time. Choose them under Speakers > Group; volume, alarms and announcements stay per room. A Raspberry Pi needs `snapclient` and `snapserver` for it (see the installation guide).
 - Raspberry Pi and other Linux computers: the setup assistant and Settings show the sound cards by what they are (headphone jack, HDMI, USB, HAT) and play a short test tone on each before you choose one. A card in use by PipeWire or PulseAudio and a missing card are explained.
 
 #### Fixed
@@ -13,6 +14,7 @@
 ### Deutsch
 
 #### Neu
+- Gruppen: Mehrere Leuchtfeuer spielen gleichzeitig dieselbe Musik. Auswahl unter Lautsprecher > Gruppe; Lautstärke, Wecker und Durchsagen bleiben je Raum. Ein Raspberry Pi braucht dafür `snapclient` und `snapserver` (siehe Installationsanleitung).
 - Raspberry Pi und andere Linux-Rechner: Einrichtungsassistent und Einstellungen zeigen die Soundkarten verständlich (Kopfhörerbuchse, HDMI, USB, HAT) und spielen vor der Wahl auf jeder einen kurzen Testton. Eine von PipeWire oder PulseAudio belegte und eine fehlende Karte werden erklärt.
 
 #### Behoben

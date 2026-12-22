@@ -70,7 +70,7 @@ bekommen und trotzdem am WLAN hängen:
 | BusyBox / dhcpcd | 1.24.1 / 5.5.6 | EOL |
 
 Leuchtfeuer nutzt diese Teile so wenig wie möglich und bringt für alles Eigene aktuelle Bibliotheken mit
-(eigene curl mit mbedTLS, eigenes mbedTLS für AirPlay, eigenes OpenSSL 3.5 für Snapcast, aktueller
+(eigene curl mit mbedTLS, eigenes mbedTLS für AirPlay, aktueller
 CA-Bestand). Was bleibt, mildert die Einrichtung ab: Die Firewall endet auf `DROP` und lässt nur die
 nötigen Ports herein, adbd ist aus, IPv6 ist aus, SSH nimmt nur Schlüssel, und die Update-Server des
 Herstellers sind über `/etc/hosts` gesperrt.
@@ -230,6 +230,8 @@ Das Drehrad regelt alle Quellen; der Lautstärkeregler in Spotify, AirPlay, Cast
 
 ### Weboberfläche, Wecker, Home Assistant
 
+- **Gruppen:** Mehrere Leuchtfeuer spielen gleichzeitig dieselbe Musik (**Lautsprecher** > **Gruppe**). Wie es geht:
+  [INSTALL.de.md](INSTALL.de.md#gruppen-dieselbe-musik-in-mehreren-räumen); auf dem Invoke muss dafür nichts installiert werden.
 - **Wecker/Timer:** zuerst die Zeitzone einstellen (Reiter Wecker & Timer). Ein Wecker kann über N Sekunden auf eine Ziellautstärke
   ansteigen, Signaltöne oder einen Webradio-Sender spielen, schlummern und sich nach einer Grenze selbst stoppen. Timer
   nutzen die Timer-Animation des Leuchtrings. Die Mikrofon-Taste ist standardmäßig auf *smart* gelegt (Wecker schlummern /

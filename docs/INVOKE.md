@@ -66,7 +66,7 @@ your Wi-Fi:
 | BusyBox / dhcpcd | 1.24.1 / 5.5.6 | EOL |
 
 Leuchtfeuer uses these parts as little as it can and brings current libraries for everything of its own
-(its own curl with mbedTLS, its own mbedTLS for AirPlay, its own OpenSSL 3.5 for Snapcast, a current CA
+(its own curl with mbedTLS, its own mbedTLS for AirPlay, a current CA
 bundle). What remains is contained by the setup: the firewall ends in `DROP` and lets in only the ports
 that are needed, adbd is off, IPv6 is off, SSH takes keys only, and the vendor's update servers are
 blocked through `/etc/hosts`.
@@ -221,6 +221,8 @@ keeps its own software volume on top). Logs are in `/data/leuchtfeuer/log/` on t
 
 ### Web interface, alarms, Home Assistant
 
+- **Groups:** several Leuchtfeuer speakers play the same music at the same time (**Speakers** > **Group**). How it works:
+  [INSTALL.md](INSTALL.md#groups-the-same-music-in-several-rooms); on the Invoke nothing has to be installed for it.
 - **Alarms/timers:** set the time zone first (Alarms & timers tab). An alarm can fade in over N seconds to a target volume, play
   beeps or a web radio station, snooze and stop itself after a limit. The timer beeps use the light ring's timer animation.
   The mic button is mapped to *smart* (snooze an alarm / end a timer / mute) by default; see the Buttons tab, which also logs

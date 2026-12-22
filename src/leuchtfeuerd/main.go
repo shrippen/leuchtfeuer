@@ -132,10 +132,7 @@ func main() {
 	if tlsOn {
 		webPort, _ = strconv.Atoi(cfg.Get("WEB_TLS_PORT", "443"))
 	}
-	if webPort > 0 {
-		go a.peers.Announce(webPort, tlsOn)
-	}
-	go a.peers.Browse()
+	a.startPeers(webAddr{port: webPort, tls: tlsOn, fingerprint: https.selfFingerprint()})
 	a.voice = newVoice(a)
 	a.voice.zc = a.peers.WyomingZeroconf
 	a.voice.Apply()

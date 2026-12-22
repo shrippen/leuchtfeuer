@@ -84,6 +84,27 @@ HTTPS goes through a current curl with mbedTLS, its own TLS uses OpenSSL 1.0.2u 
 stays off), FFmpeg 3.4.13 is built without network and TLS. The program itself cannot be updated; it listens on port
 2019/tcp in your network.
 
+### Groups: the same music in several rooms
+
+Several Leuchtfeuer speakers can play the same music at the same time. Every speaker needs `snapclient`, the one that
+leads also `snapserver`. Their own system services are not needed and would occupy the sound card:
+
+```sh
+sudo apt install snapclient snapserver
+sudo systemctl disable --now snapclient snapserver
+```
+
+Add the other speakers under **Speakers**, choose them in the card **Group** and press **Play together**. A Raspberry Pi
+leads before an Invoke; between equals, the speaker you are using leads.
+
+- What plays on the leading speaker plays on all of them, about one second later. Web radio, Spotify, AirPlay and the
+  other sources go to the leading speaker.
+- Volume, alarms, announcements and the briefing stay per room. An alarm on the leading speaker ends its web radio, and
+  with it the group's.
+- The other speakers must reach the leading one on TCP port 1714 and on its web interface. The stream is not encrypted.
+- The group lasts until you dissolve it or the leading speaker restarts. If the leading speaker is unreachable for a
+  minute, the others play on their own again.
+
 ## 4. First start
 
 Open `http://<device>:8080/` and sign in. A fresh installation starts with the **setup assistant**: name, sound card (play a test tone on each and choose the one you hear; also later under Settings > Speaker & output), time zone and

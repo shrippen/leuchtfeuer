@@ -264,7 +264,7 @@ need=(build/dropbear/dropbearmulti build/librespot/librespot build/gmrender/gmed
       build/sendspin/sendspin-player build/castrecv/castrecv build/btagent/btagent
       build/bluez/bluetoothd build/bluez/bluealsa build/bluez/bluealsa-aplay build/bluez/hciconfig
       build/bluez/hcitool build/bluez/lib/libsbc.so.1 build/shim/avahi-user-shim.so build/leuchtfeuerd/leuchtfeuerd build/shairport/shairport-sync build/viztap/leuchtfeuer-viz-tap.so
-      build/viztap/leuchtfeuer-eq.so build/snapclient/snapclient)
+      build/viztap/leuchtfeuer-eq.so build/viztap/leuchtfeuer-pipe.so build/snapclient/snapclient build/snapclient/snapserver)
 if [ "$TIDAL" = 1 ]; then need+=(build/tidal/bin/tidal_connect_application build/tidal/cert/IfiAudio_ZenStream.dat); fi
 missing=(); [ -n "$PREBUILT" ] || for f in "${need[@]}"; do [ -e "$f" ] || missing+=("$f"); done
 if [ ${#missing[@]} -gt 0 ]; then

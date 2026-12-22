@@ -37,6 +37,7 @@ type target struct {
 	UpdateFiles  []string // Dateien der Hersteller-Software, die ein Update zusätzlich ersetzen darf
 	Link         string   // Verbindung zur Hersteller-Software für die Statusanzeige ("" = keine)
 	ButtonNames  []string // Namen der Tasten (Home Assistant: Ereignis-Typen)
+	GroupRank    int      // höher = leitet Gruppen lieber (Rechenzeit und WLAN für alle)
 	Package      string   // Endung des Release-Pakets (Updates): leuchtfeuer-<Version>-<Package>.tar.gz
 
 	newVolume func(a *app) audioCtl // Lautstärke (Pflicht)

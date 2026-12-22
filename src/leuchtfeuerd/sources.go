@@ -157,13 +157,22 @@ func (h *sourceHub) Update(name, state string, meta map[string]string) {
 		s.Since = h.a.clock()
 	}
 	h.mu.Unlock()
-	if prev != "playing" && state == "playing" {
-		h.onStart(name)
-	} else if prev == "playing" && state != "playing" {
-		h.onStop(name)
+	if was, is := prev == "playing", state == "playing"; was != is {
+		h.onChange(name, is)
 	}
 	if changed {
 		h.a.emit("source", map[string]any{"name": name, "state": state})
+	}
+}
+
+func (h *sourceHub) onChange(name string, playing bool) {
+	switch {
+	case localSources[name] && h.a.grp.Leading():
+		h.hushRoom()
+	case playing:
+		h.onStart(name)
+	default:
+		h.onStop(name)
 	}
 }
 
@@ -190,6 +199,38 @@ func (h *sourceHub) onStart(name string) {
 			h.yield(o)
 		}
 	}
+	go h.EnforceMax()
+}
+
+// Shared liefert, was die Leitung einer Gruppe verteilt: die vorrangige Quelle ohne die des Raums.
+func (h *sourceHub) Shared() sourceInfo {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	best := sourceInfo{State: "idle"}
+	for n, s := range h.s {
+		if s.State != "playing" || localSources[n] {
+			continue
+		}
+		if n == h.claimer {
+			return *s
+		}
+		if best.Name == "" || s.Since.After(best.Since) {
+			best = *s
+		}
+	}
+	return best
+}
+
+// hushRoom: Auf der Leitung einer Gruppe schweigt für Wecker oder Briefing nur der eigene Raum, die anderen spielen weiter.
+// Durchsagen senken wie sonst nur ab.
+func (h *sourceHub) hushRoom() {
+	h.mu.Lock()
+	busy := false
+	for n, s := range h.s {
+		busy = busy || (localSources[n] && n != "announce" && s.State == "playing")
+	}
+	h.mu.Unlock()
+	h.a.mix.SetMuted(groupSource, busy && h.settings().Policy != "mix")
 	go h.EnforceMax()
 }
 
@@ -372,7 +413,7 @@ func (h *sourceHub) pcmGroups() map[string]bool {
 		has := false
 		for _, fd := range fds {
 			t, err := os.Readlink(filepath.Join(h.procRoot, e.Name(), "fd", fd.Name()))
-			if err == nil && strings.HasPrefix(t, "/dev/snd/pcm") && strings.HasSuffix(t, "p") {
+			if err == nil && isPlayback(t) {
 				has = true
 				break
 			}
@@ -390,6 +431,11 @@ func (h *sourceHub) pcmGroups() map[string]bool {
 		}
 	}
 	return open
+}
+
+// isPlayback: Wiedergabegerät einer Karte oder, auf der Leitung einer Gruppe, die Pipe einer Quelle.
+func isPlayback(file string) bool {
+	return (strings.HasPrefix(file, "/dev/snd/pcm") && strings.HasSuffix(file, "p")) || strings.HasPrefix(file, groupPipe(runDir, ""))
 }
 
 func (h *sourceHub) ppid(pid int) int {
