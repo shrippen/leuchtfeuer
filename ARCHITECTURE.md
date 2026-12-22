@@ -30,7 +30,7 @@ Linux).
 | `targets/<id>/` | The device's part: its hook functions (`target.sh`), audio output, own services, packaging, optional modules (Tidal). |
 | `custom_components/leuchtfeuer/` | The Home Assistant integration (installed through HACS). |
 | `tools/`, `build.sh`, `scripts/` | Building each program (`build-*.sh`, Docker toolchains), the release package, Kante sync, the structure check (synced copy); assembling and checking an installation. The Invoke's tools for flashing and backup lie here too, beside the shared ones. |
-| `install.sh`, `uninstall.sh` | Installing on and removing from the Invoke over the network. An exception at the top level, where the guides point; `generic` has `targets/generic/setup.sh`. |
+| `install.sh`, `uninstall.sh` | Installing on and removing from the Invoke over the network. An exception at the top level, where the guides point; `generic` has `targets/generic/setup.sh`, and `docs/get.sh`, the public one-command installer that fetches and checks the package, installs the programs and starts `setup.sh`. |
 | `tests/` | Everything that runs without a speaker (`run.sh`); Go tests lie beside their file. |
 | `demo/`, `docs/` | The demo world for screenshots; guides, the API, the landing page. |
 

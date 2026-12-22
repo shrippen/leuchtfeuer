@@ -9,7 +9,9 @@ REPO=https://github.com/shrippen/leuchtfeuer
 DIR=/opt/leuchtfeuer
 PUBKEY=dtQQVKO7sjNFsOkvv/4LPvCdDJ3xEcSXTEJZ/EIu6NE=   # docs/release-key.pub (tests/get_test.sh compares them)
 ED25519_DER='\060\052\060\005\006\003\053\145\160\003\041\000'   # ASN.1 head of an Ed25519 public key (RFC 8410)
-RECEIVERS="shairport-sync gmediarender snapclient"
+UNIT=/etc/systemd/system/leuchtfeuer.service
+# receivers whose packages start a service of their own: <package>:<service>. It would hold the ports or the sound card.
+OWN_SERVICES="shairport-sync:shairport-sync gmediarender:gmediarender snapclient:snapclient bluez-alsa-utils:bluealsa-aplay"
 
 case ${LC_ALL:-${LC_MESSAGES:-${LANG:-}}} in de*) DE=1 ;; *) DE=0 ;; esac
 t(){ if [ $DE = 1 ]; then printf '%s\n' "$2"; else printf '%s\n' "$1"; fi; }
@@ -56,17 +58,33 @@ ask_card(){
   ask "Which one is the speaker connected to? (first word)" "An welcher hängt der Lautsprecher? (erstes Wort)" "${list%% *}"
 }
 
-# own playback and receivers; the packages of the receivers start services of their own, which would hold the ports
+# a card given by --card has to exist (id or number)
+check_card(){
+  list=$(cards)
+  [ -n "$1" ] && [ -n "$list" ] || return 0
+  case $1 in *[!0-9]*) printf '%s\n' "$list" | grep -q "^$1 " ;; *) grep -q "^ *$1 \[" "$ASOUND/cards" ;; esac && return 0
+  die "No sound card $1. There are:
+$list" "Keine Soundkarte $1. Vorhanden:
+$list"
+}
+
+# apt install; keeps configuration files the user changed, and never reads this script from stdin
+apt_install(){
+  apt-get install -y -qq -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold "$@" >/dev/null </dev/null
+}
+
+# playback and receivers
 install_programs(){
   fresh=
-  for p in $RECEIVERS; do dpkg -s "$p" >/dev/null 2>&1 || fresh="$fresh $p"; done
+  for s in $OWN_SERVICES; do dpkg -s "${s%:*}" >/dev/null 2>&1 || fresh="$fresh ${s#*:}"; done
   export DEBIAN_FRONTEND=noninteractive
   apt-get update -qq
-  # shellcheck disable=SC2086
-  apt-get install -y -qq alsa-utils avahi-daemon gstreamer1.0-tools gstreamer1.0-plugins-good gstreamer1.0-plugins-bad \
-    gstreamer1.0-alsa $RECEIVERS >/dev/null
+  # shellcheck disable=SC2046
+  apt_install alsa-utils avahi-daemon bluez gstreamer1.0-tools gstreamer1.0-plugins-good gstreamer1.0-plugins-bad \
+    gstreamer1.0-alsa $(for s in $OWN_SERVICES; do echo "${s%:*}"; done)
   for p in $fresh; do systemctl disable --now "$p" >/dev/null 2>&1 || true; done
-  for p in $RECEIVERS; do
+  for s in $OWN_SERVICES; do
+    p=${s#*:}
     if systemctl is-active -q "$p" 2>/dev/null; then
       t "Note: $p already runs as a service of its own. Switch it off, or it gets in Leuchtfeuer's way: sudo systemctl disable --now $p" \
         "Hinweis: $p läuft schon als eigener Dienst. Abschalten, sonst kommt es Leuchtfeuer in die Quere: sudo systemctl disable --now $p"
@@ -85,7 +103,10 @@ main(){
   done
   [ "$(id -u)" = 0 ] || die "Please run as root (sudo)." "Bitte als root ausführen (sudo)."
   for c in dpkg apt-get systemctl; do command -v $c >/dev/null || die "$c is missing: this script needs Debian or Raspberry Pi OS." "$c fehlt: Dieses Skript braucht Debian oder Raspberry Pi OS."; done
-  for c in curl openssl; do command -v $c >/dev/null || { apt-get update -qq; apt-get install -y -qq curl openssl ca-certificates >/dev/null; break; }; done
+  for c in curl openssl; do command -v $c >/dev/null || { apt-get update -qq; apt_install curl openssl ca-certificates; break; }; done
+  openssl pkeyutl -help 2>&1 | grep -q rawin || die "This system is too old: Debian 12 or Raspberry Pi OS 12 (bookworm) or newer is needed." \
+    "Dieses System ist zu alt, nötig ist Debian 12 oder Raspberry Pi OS 12 (bookworm) oder neuer."
+  check_card "$CARD"
   ARCH=$(arch)
   T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 
@@ -98,16 +119,21 @@ main(){
   verify "$T/$pkg" "$T/$pkg.sig" || die "The signature of the package is wrong, nothing was installed." "Die Signatur des Pakets stimmt nicht, nichts wurde installiert."
   mkdir "$T/lf"; tar -xzf "$T/$pkg" -C "$T/lf"
 
+  # an installation in another folder (setup.sh --dir) is updated there
+  other=$(sed -n 's/^Environment=LEUCHTFEUER_DIR=//p' "$UNIT" 2>/dev/null || true)
+  [ -z "$other" ] || DIR=$other
+
   # an update keeps the settings and asks nothing
   if [ ! -f "$DIR/config" ] && (: > "$TTY") 2>/dev/null; then
     [ -n "$NAME" ] || NAME=$(ask "Name of the speaker" "Name des Lautsprechers" Leuchtfeuer)
     [ -n "$CARD" ] || CARD=$(ask_card)
   fi
-  t "Installing the programs for playback and the receivers ..." "Installiere die Programme für Wiedergabe und Empfänger ..."
-  install_programs
   set -- --dir "$DIR"
   [ -z "$NAME" ] || set -- "$@" --name "$NAME"
   [ -z "$CARD" ] || set -- "$@" --card "$CARD"
+  sh "$T/lf/setup.sh" --check "$@" || exit 2   # before anything is installed
+  t "Installing the programs for playback and the receivers ..." "Installiere die Programme für Wiedergabe und Empfänger ..."
+  install_programs
   sh "$T/lf/setup.sh" "$@"
 }
 

@@ -16,7 +16,7 @@ For the **Harman Kardon Invoke** there is a separate guide, because it needs a h
 - **Receivers** come from your distribution (see step 3); Leuchtfeuer brings its web interface, Spotify, Sendspin and Cast receivers and
   Bluetooth agent.
 
-## The short way (Debian, Raspberry Pi OS)
+## The short way (Debian 12, Raspberry Pi OS 12 or newer)
 
 ```sh
 curl -fsSL https://shrippen.github.io/leuchtfeuer/get.sh | sudo sh

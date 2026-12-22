@@ -20,6 +20,7 @@ while [ $# -gt 0 ]; do
     --port) PORT=$2; shift 2 ;;
     --name) NAME=$2; shift 2 ;;
     --card) CARD=$2; shift 2 ;;
+    --check) MODE=check; shift ;;
     --uninstall) MODE=uninstall; shift ;;
     --purge) MODE=purge; shift ;;
     --module) MODE=module; MOD=$2; shift 2 ;;
@@ -29,8 +30,9 @@ while [ $# -gt 0 ]; do
   esac
 done
 # beide landen in config, das die Dienste als Shell-Datei einlesen
-case $NAME in *[\"\\\$\`\|\&]*) echo "im Namen sind diese Zeichen nicht erlaubt: \" \\ \$ \` | &" >&2; exit 2 ;; esac
-case $CARD in *[!A-Za-z0-9_]*) echo "Soundkarte: Name oder Nummer aus aplay -l" >&2; exit 2 ;; esac
+case $NAME in *[\"\\\$\`\|\&]*) echo "Name: \" \\ \$ \` | & sind nicht erlaubt / are not allowed" >&2; exit 2 ;; esac
+case $CARD in *[!A-Za-z0-9_]*) echo "Soundkarte: Name oder Nummer aus aplay -l / sound card: name or number from aplay -l" >&2; exit 2 ;; esac
+[ $MODE != check ] || exit 0   # nur die Angaben prüfen (docs/get.sh, bevor es etwas installiert)
 [ "$(id -u)" = 0 ] || { echo "bitte als root (sudo)" >&2; exit 1; }
 command -v systemctl >/dev/null || { echo "systemd fehlt (systemctl)" >&2; exit 1; }
 UNIT=/etc/systemd/system/leuchtfeuer.service

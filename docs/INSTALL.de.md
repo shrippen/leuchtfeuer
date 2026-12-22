@@ -16,7 +16,7 @@ Für den **Harman Kardon Invoke** gibt es eine eigene Anleitung, weil er vorher 
 - **Empfänger** kommen aus deiner Distribution (siehe Schritt 3); Leuchtfeuer bringt seine Weboberfläche, die Empfänger für Spotify, Sendspin und Cast
   und den Bluetooth-Agenten selbst mit.
 
-## Der kurze Weg (Debian, Raspberry Pi OS)
+## Der kurze Weg (Debian 12, Raspberry Pi OS 12 oder neuer)
 
 ```sh
 curl -fsSL https://shrippen.github.io/leuchtfeuer/get.sh | sudo sh
@@ -43,8 +43,8 @@ sha256sum -c leuchtfeuer-*-generic-arm64.tar.gz.sha256
 ### Oder selbst bauen
 
 Braucht einen 64-Bit-Rechner (x86-64 oder ARM) mit `git`, `curl`, `make`, `cmake`, `python3`, Docker (für
-librespot), Go ≥ 1.22 und einen C-Compiler für das Gerät (`cc` für den Rechner selbst oder ein Cross-Compiler: `aarch64-linux-gnu-gcc` für
-`arm64`, `arm-linux-gnueabihf-gcc` für `armv7`).
+librespot), Go ≥ 1.22 und einen C-Compiler für das Gerät (`cc` für den Rechner selbst oder ein Cross-Compiler:
+`aarch64-linux-gnu-gcc` für `arm64`, `arm-linux-gnueabihf-gcc` für `armv7`).
 
 ```sh
 git clone https://github.com/shrippen/leuchtfeuer.git && cd leuchtfeuer
