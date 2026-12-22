@@ -32,7 +32,8 @@ import (
 // Signatur: Ed25519 über die Zeichenkette "leuchtfeuer-release:" + SHA-256 (hex) des Pakets, Base64.
 
 type UpdateSettings struct {
-	URL string `json:"url"` // Release-API (GitHub .../releases/latest); leer = Standard
+	URL     string `json:"url"`     // Release-API (GitHub .../releases/latest); leer = Standard
+	NoCheck bool   `json:"noCheck"` // Update-Hinweis abgeschaltet (notice.go)
 }
 
 const defaultUpdateURL = "https://api.github.com/repos/shrippen/leuchtfeuer/releases/latest"
@@ -48,6 +49,10 @@ type updateInfo struct {
 	Message    string `json:"message"`
 	Pending    bool   `json:"pending"`    // läuft gerade die Beobachtung nach einem Update
 	RolledBack string `json:"rolledBack"` // Grund des letzten Rückfalls ("" = keiner)
+	NewVersion string `json:"newVersion"` // Update-Hinweis (notice.go): neueres Release, "" = keins oder ausgeblendet
+	NewURL     string `json:"newUrl"`     // dessen Release-Seite
+	OfferKey   string `json:"offerKey"`   // Schlüssel aus dem Paket, solange keiner gesetzt ist (updatekey.go)
+	OfferKeyID string `json:"offerKeyId"` // sein Fingerabdruck
 	asset      string
 	sig        string
 }
@@ -241,6 +246,10 @@ func (a *app) updateStatus() updateInfo {
 	info := updateInfo{Current: currentVersion(), Busy: upd.busy, Message: upd.msg}
 	upd.mu.Unlock()
 	info.KeySet = a.cfg.Get("UPDATE_PUBKEY", "") != ""
+	if !info.KeySet {
+		info.OfferKey, info.OfferKeyID = packageKey()
+	}
+	info.NewVersion, info.NewURL = a.notice.Hint()
 	_, err := os.Stat(filepath.Join(dataDir, "update-pending"))
 	info.Pending = err == nil
 	if b, err := os.ReadFile(filepath.Join(dataDir, "update-rolledback")); err == nil {

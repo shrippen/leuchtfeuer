@@ -10,6 +10,14 @@ const updHTML = () => {
     ${u.rolledBack ? `<div class="callout callout-warn">${T('The last update was rolled back', 'Das letzte Update wurde zurückgenommen')}: ${esc(u.rolledBack)}</div>` : ''}
     ${u.busy || u.message ? `<p class="mono small">${esc(u.message || '')}</p>` : ''}`;
 };
+// ohne Prüfschlüssel: den aus dem Paket zur Bestätigung anbieten (updatekey.go), sonst den Weg ohne ihn nennen
+const noKeyHTML = () => {
+  const u = S.update || {}, how = can('vendorVolume') ? ['./install.sh.', 'mit ./install.sh aktualisieren.'] : ['setup.sh from a newer package.', 'mit setup.sh aus einem neueren Paket aktualisieren.'];
+  if (!u.offerKey) return `<p>${T('Updates from here need the release signing key (UPDATE_PUBKEY in the config file, see README). Until then update with ' + how[0], 'Updates von hier brauchen den Signaturschlüssel der Releases (UPDATE_PUBKEY in der Datei config, siehe README). Bis dahin ' + how[1])}</p>`;
+  return `<p>${T('Updates from here need the release signing key. This installation brings one along; compare it with', 'Updates von hier brauchen den Signaturschlüssel der Releases. Diese Installation bringt einen mit; vergleiche ihn mit')} <a href="https://github.com/shrippen/leuchtfeuer/blob/main/docs/release-key.pub" target="_blank" rel="noopener noreferrer">docs/release-key.pub</a>.</p>
+    <div class="log" id="u-key">${esc(u.offerKey)}\n${esc(u.offerKeyId)}</div>
+    <div class="row"><button class="btn btn-accent btn-sm" id="u-trust">${T('Trust this key', 'Diesem Schlüssel vertrauen')}</button></div>`;
+};
 // ---- Ausgabe: Soundkarten und Bluetooth-Lautsprecher (output.go, btagent sink.go) ----
 let outData = null;
 const outName = o => o.kind === 'default' ? T('Built-in output', 'Eingebaute Ausgabe') : esc(o.name);
@@ -117,7 +125,9 @@ function viewSettings() {
     ${(S.update || {}).keySet ? `<div class="row"><button class="btn btn-outline btn-sm" id="u-check">${T('Check', 'Prüfen')}</button><button class="btn btn-accent btn-sm hidden" id="u-inst">${T('Install', 'Installieren')}</button></div>
       <p class="small">${T('Without internet on the speaker: upload the package and its .sig file.', 'Ohne Internet am Lautsprecher: Paket und .sig-Datei hochladen.')}</p>
       <div class="row"><input type="file" id="u-pkg" accept=".gz"><input type="file" id="u-sig" accept=".sig"><button class="btn btn-outline btn-sm" id="u-up">${ico('up')}${T('Upload', 'Hochladen')}</button></div>`
-      : `<p>${T('Updates from here need the release signing key (UPDATE_PUBKEY in the config file, see README). Until then update with ' + (can('vendorVolume') ? './install.sh.' : 'setup.sh from a newer package.'), 'Updates von hier brauchen den Signaturschlüssel der Releases (UPDATE_PUBKEY in der Datei config, siehe README). Bis dahin ' + (can('vendorVolume') ? 'mit ./install.sh aktualisieren.' : 'mit setup.sh aus einem neueren Paket aktualisieren.'))}</p>`}
+      : noKeyHTML()}
+    ${sw('u-notice', !(CFG.settings.update || {}).noCheck, 'Tell me about new versions', 'Auf neue Versionen hinweisen')}
+    <p class="small">${T('Asks shrippen.github.io at most once a day; nothing is sent along.', 'Fragt höchstens einmal am Tag bei shrippen.github.io nach; es wird nichts mitgeschickt.')}</p>
     <div class="row"><button class="btn btn-outline btn-sm" id="u-back">${ico('restart')}${T('Roll back last update', 'Letztes Update zurücknehmen')}</button></div></div>`,
   };
   return nav + `<div class="grid">${cards[setSub]()}</div>`;
@@ -350,6 +360,9 @@ function bindSettings() {
       $('#u-st').innerHTML = updHTML() + `<p class="mono small">${r.message ? esc(r.message) : r.available ? T('New version', 'Neue Version') + ': <b>' + esc(r.latest) + '</b>' : T('Up to date', 'Aktuell') + (r.latest ? ' (' + esc(r.latest) + ')' : '')}</p>${r.notes ? `<div class="log">${esc(r.notes)}</div>` : ''}`;
       $('#u-inst').classList.toggle('hidden', !r.available);
     });
+    const ut = $('#u-trust');
+    if (ut) ut.onclick = () => { if (confirm(tt('Trust this key for updates? Only packages signed with it can then be installed from here.', 'Diesem Schlüssel für Updates vertrauen? Von hier lassen sich dann nur damit signierte Pakete installieren.'))) act(async () => { await api('/api/update/trust-key', 'POST', {}); await refresh(); render(); }, tt('Key saved', 'Schlüssel gespeichert')); };
+    $('#u-notice').onchange = () => act(async () => { await api('/api/settings/update', 'PUT', { url: (CFG.settings.update || {}).url || '', noCheck: !swVal('u-notice') }); await loadCfg(); }, tt('Saved', 'Gespeichert'));
     const ui = $('#u-inst');
     if (ui) ui.onclick = () => { if (confirm(tt('Install the update now? All services restart; a failing update is rolled back automatically.', 'Update jetzt installieren? Alle Dienste starten neu; ein fehlerhaftes Update wird von selbst zurückgenommen.'))) act(() => api('/api/update/install', 'POST', {}), tt('Update is being installed', 'Update wird installiert')); };
     const uu = $('#u-up');

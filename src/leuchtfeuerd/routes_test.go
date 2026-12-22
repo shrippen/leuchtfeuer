@@ -87,6 +87,8 @@ var allRoutes = []routeCase{
 	{"/api/update/install", http.MethodGet, 405, "", false},
 	{"/api/update/upload", http.MethodGet, 405, "", false},
 	{"/api/update/rollback", http.MethodGet, 405, "", false},
+	{"/api/update/dismiss", http.MethodGet, 405, "", false},
+	{"/api/update/trust-key", "", 0, "", true},
 	{"/api/settings/device", http.MethodGet, 405, "/api/settings/", true},
 	{"/api/settings/https", http.MethodGet, 405, "/api/settings/", true},
 }

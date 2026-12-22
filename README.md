@@ -104,7 +104,11 @@ Everything is in **[docs/INVOKE.md](docs/INVOKE.md)**.
 - The Cast receiver is an **independent emulation** of the Cast protocol, no Google software.
 - Sendspin currently connects with the legacy (unencrypted) dialect; Music Assistant shows a notice.
 - Release packages contain no vendor firmware and no Tidal; updates from the web interface are accepted only with a valid
-  Ed25519 signature (`UPDATE_PUBKEY`), and a failing update is rolled back.
+  Ed25519 signature (`UPDATE_PUBKEY`), and a failing update is rolled back. New installations get the key from
+  `docs/release-key.pub`; existing ones offer it in Settings > Backup & update for you to confirm.
+- Update hint: at most once a day the speaker fetches `https://shrippen.github.io/versions.json` (a plain GET, no
+  parameters) and shows a hint when there is a newer release; nothing is installed. Off: Settings > Backup & update, or
+  `LEUCHTFEUER_UPDATE_CHECK="0"` in the file `config` (or in the service's environment).
 - Invoke: flashing can brick the speaker, and Tidal Connect is not licensed for it – see [INVOKE.md](docs/INVOKE.md#risks).
 
 ## License

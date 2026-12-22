@@ -262,4 +262,13 @@ function renderRestart() {
   $('#rs-go').onclick = () => act(async () => { for (const v of list) await api('/api/services/restart', 'POST', { name: v.name }); needRestart = []; renderRestart(); }, tt('Restarting, back within 30 s', 'Startet neu, in 30 s wieder da'));
   $('#rs-later').onclick = () => { needRestart = []; renderRestart(); };
 }
+// Update-Hinweis (notice.go): „Ausblenden“ merkt sich der Lautsprecher bis zur nächsten Version
+function renderUpdateHint() {
+  const box = $('#newver'), u = S.update || {}, v = u.newVersion || '';
+  if (box.dataset.v === v) return; // nicht bei jedem Status neu bauen (Fokus)
+  box.dataset.v = v;
+  box.innerHTML = v ? `<div class="callout has-x"><strong>${T('New version', 'Neue Version')} ${esc(v)}</strong> · <a href="${esc(u.newUrl)}" target="_blank" rel="noopener noreferrer">${T('Release notes', 'Zum Release')}</a>
+    <button type="button" class="callout-x" id="nv-x" aria-label="${tt('Hide until the next version', 'Bis zur nächsten Version ausblenden')}" title="${tt('Hide until the next version', 'Bis zur nächsten Version ausblenden')}">✕</button></div>` : '';
+  const x = $('#nv-x'); if (x) x.onclick = () => act(() => api('/api/update/dismiss', 'POST', {}));
+}
 function needsRestart(keys) { needRestart = [...new Set([...needRestart, ...keys])]; renderRestart(); }
