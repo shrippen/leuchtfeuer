@@ -108,9 +108,9 @@ sudo sh /opt/leuchtfeuer/setup.sh --remove-module airplay2                # back
 - The module brings [Shairport Sync](https://github.com/mikebrady/shairport-sync) with AirPlay 2 and its clock service
   [nqptp](https://github.com/mikebrady/nqptp). nqptp needs the UDP ports 319 and 320 for itself.
 - With `FIREWALL="on"`, AirPlay 2 also needs the ports Linux picks by itself: put `tcp 32768:60999` and `udp 32768:60999`
-  into `/opt/leuchtfeuer/ports.local`.
-- FFmpeg, OpenSSL and other libraries are built in, so the system's updates do not reach them. Build the module again from
-  time to time.
+  into `/opt/leuchtfeuer/ports.local`. That opens every program listening there; take the lines out again with the module.
+- FFmpeg, OpenSSL and other libraries are built in, so the system's updates do not reach them. To get them, run
+  `git pull` and build and add the module again from time to time.
 
 ### Tidal Connect (optional module, ARM only)
 

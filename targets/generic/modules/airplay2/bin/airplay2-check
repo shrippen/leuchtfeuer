@@ -12,6 +12,9 @@ if ! pidof avahi-daemon >/dev/null 2>&1; then
 fi
 other=$(pidof ptp4l timemaster 2>/dev/null)
 if [ -n "$other" ]; then
-  echo "Die UDP-Ports 319 und 320 belegt schon ein PTP-Dienst / are taken by a PTP service (PID $other)" >&2; rc=1
+  echo "Die UDP-Ports 319 und 320 belegt schon ein PTP-Dienst / are taken by a PTP service (PID $other)." >&2
+  echo "Den Dienst abschalten oder das Modul entfernen: Sonst bleibt es bei AirPlay 1, und Updates werden zurückgenommen." >&2
+  echo "Stop that service or remove the module: otherwise it stays AirPlay 1, and updates are rolled back." >&2
+  rc=1
 fi
 exit $rc

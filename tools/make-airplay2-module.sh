@@ -5,8 +5,9 @@
 # Inhalt: shairport-sync mit AirPlay 2 (liegt in bin/ und geht damit dem Paket des Systems vor), nqptp (Uhrenabgleich mit
 # den anderen AirPlay-2-Geräten) und dessen Dienst aus targets/generic/modules/airplay2.
 # Fest eingebunden ist, was sich zwischen den Debian-Ausgaben ändert (FFmpeg, OpenSSL, libplist, libgcrypt, …), FFmpeg nur
-# mit den beiden Dekodern, die AirPlay schickt. Vom System kommen glibc, ALSA und Avahi. Sicherheitsupdates der
-# eingebundenen Teile kommen nur mit einem neuen Modul.
+# mit den Dekodern, die AirPlay schickt. Vom System kommen glibc, ALSA und Avahi. Sicherheitsupdates der
+# eingebundenen Teile kommen nur mit einem neuen Modul: die von Debian bei jedem Bau, FFmpeg, libplist, shairport-sync und
+# nqptp mit den Fassungen hier.
 set -euo pipefail
 here=$(cd "$(dirname "$0")/.." && pwd)
 . "$here/tools/docker-run.sh"
@@ -29,8 +30,8 @@ out=$here/build/airplay2-$arch
 mkdir -p "$out"
 fetch_verified https://ffmpeg.org/releases/ffmpeg-$FFMPEG_VER.tar.xz $FFMPEG_SHA "$here/build/dl/ffmpeg-$FFMPEG_VER.tar.xz"
 img=leuchtfeuer-bookworm-$deb
-docker image inspect "$img" >/dev/null 2>&1 || \
-  docker build -q -t "$img" --build-arg ARCH=$deb -f "$here/tools/docker/bookworm-cross.Dockerfile" "$here/tools/docker"
+# jedes Mal frisch: Daraus kommen die eingebundenen Bibliotheken, ein altes Image brächte alte Lücken mit
+docker build -q --pull --no-cache -t "$img" --build-arg ARCH=$deb -f "$here/tools/docker/bookworm-cross.Dockerfile" "$here/tools/docker"
 
 drun -v "$here/build/dl:/dl:ro" -v "$out:/out" -e H=$triplet -e FFARCH=$ffarch -e FFMPEG_VER=$FFMPEG_VER \
   -e SHAIRPORT_TAG=$SHAIRPORT_TAG -e SHAIRPORT_COMMIT=$SHAIRPORT_COMMIT -e NQPTP_TAG=$NQPTP_TAG -e NQPTP_COMMIT=$NQPTP_COMMIT \
