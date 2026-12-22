@@ -35,6 +35,8 @@ BLUETOOTH_PAIRING="button"
 # Firewall (Kette LEUCHTFEUER, braucht iptables): meist regelt das System das selbst
 FIREWALL="off"
 
-# Updates aus der Weboberfläche: öffentlicher Release-Schlüssel (docs/release-key.pub)
+# Updates aus der Weboberfläche: öffentlicher Release-Schlüssel (docs/release-key.pub); im Paket schon eingetragen
 UPDATE_PUBKEY=""
+# Update-Hinweis in der Weboberfläche (einmal am Tag https://shrippen.github.io/versions.json): "0" schaltet ihn ab
+# LEUCHTFEUER_UPDATE_CHECK="0"
 WATCHDOG="off"

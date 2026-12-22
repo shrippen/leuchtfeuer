@@ -7,19 +7,26 @@ ROOT=$(cd "$(dirname "$0")/.." && pwd)
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 mkdir -p "$T/repo"
 cp -r "$ROOT/scripts" "$ROOT/device" "$ROOT/targets" "$T/repo/"
+mkdir "$T/repo/docs" && cp "$ROOT/docs/release-key.pub" "$T/repo/docs/"
 cd "$T/repo"
 touch_x(){ for f in "$@"; do mkdir -p "$(dirname "$f")"; echo x > "$f"; done; }
 touch_x build/dropbear/dropbearmulti build/librespot/librespot build/gmrender/gmediarender \
   build/sendspin/sendspin-player build/castrecv/castrecv build/btagent/btagent build/leuchtfeuerd/leuchtfeuerd \
-  build/shairport/shairport-sync build/snapclient/snapclient \
+  build/shairport/shairport-sync build/snapclient/snapclient build/snapclient/snapserver \
   build/bluez/bluetoothd build/bluez/bluealsa build/bluez/bluealsa-aplay build/bluez/hciconfig build/bluez/hcitool \
   build/bluez/lib/libsbc.so.1 build/bluez/libasound_module_pcm_bluealsa.so \
-  build/viztap/leuchtfeuer-viz-tap.so build/viztap/leuchtfeuer-eq.so \
+  build/viztap/leuchtfeuer-viz-tap.so build/viztap/leuchtfeuer-eq.so build/viztap/leuchtfeuer-pipe.so \
   build/generic-amd64/leuchtfeuerd build/generic-amd64/castrecv build/generic-amd64/btagent build/generic-amd64/sendspin-player \
-  build/generic-amd64/leuchtfeuer-viz-tap.so build/generic-amd64/leuchtfeuer-eq.so
+  build/generic-amd64/leuchtfeuer-viz-tap.so build/generic-amd64/leuchtfeuer-eq.so build/generic-amd64/leuchtfeuer-pipe.so
 chmod +x build/generic-amd64/*
 bash scripts/assemble.sh "$T/invoke" --target invoke >/dev/null
 bash scripts/assemble.sh "$T/generic" --target generic --arch amd64 >/dev/null
+# Prüfschlüssel: als Datei in beiden Paketen (für die Bestätigung in der Weboberfläche), in der Vorlage eingetragen
+KEY=$(grep -v '^#' docs/release-key.pub | head -n 1)
+for p in invoke generic; do
+  [ "$(cat "$T/$p/lib/release-key.pub")" = "$KEY" ] || { echo "FEHLER $p: lib/release-key.pub fehlt"; exit 1; }
+done
+grep -qx "UPDATE_PUBKEY=\"$KEY\"" "$T/generic/config.example" || { echo "FEHLER config.example ohne Prüfschlüssel"; exit 1; }
 : > "$T/list"
 for p in invoke generic; do (cd "$T/$p" && find . -type f) >> "$T/list"; done
 # Jede Zeile der .remove beider Pakete muss die Go-Prüfung und removelist (apply-update.sh) passieren

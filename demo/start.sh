@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Startet die Weboberfläche von leuchtfeuerd mit den gemeinsamen Demodaten (Studio Weber) – intern, nur für Screenshots.
 #   demo/start.sh [de|en]        Port: $PORT (Standard 8099), Adresse http://127.0.0.1:<Port>/
+#   LEUCHTFEUER_TARGET=generic demo/start.sh   zeigt einen Raspberry Pi mit Soundkarten-Hilfe (Standard: Invoke)
 # Baut dafür ein eigenes Programm mit dem Build-Tag "demo" nach build-demo/ (nie Teil eines Release-Builds).
 # Der Demo-Modus braucht kein Gerät: Wiedergabe, Wecker, Timer und Messwerte sind nachgebildet, nichts greift auf echte
 # Server, Konten oder Dateien zu. DEMO_TODAY=YYYY-MM-DD fixiert das Datum (sonst demo/world.json screenshot_today).

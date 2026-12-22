@@ -51,6 +51,7 @@ func init() {
 		newVolume: func(a *app) audioCtl { return newSoftVolume(a, filepath.Join(dataDir, "volume.json")) },
 		start:     func(a *app) { a.vol.(*softVolume).apply() },
 		// extensions:
+		soundCards:  false,                     // the user brings the sound cards: explained names and test tone
 		buttons:     true,                      // the driver calls a.onButton(name, value)
 		ButtonNames: []string{"play", "plus", "minus"},
 		ring:        &ringSpec{writer: newMyRing, led: newMyLED},

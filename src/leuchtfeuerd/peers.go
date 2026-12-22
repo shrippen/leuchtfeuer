@@ -120,17 +120,23 @@ func peerClient(fp string, seen *string) *http.Client {
 			}},
 		DialContext:         (&net.Dialer{Timeout: 4 * time.Second}).DialContext,
 		TLSHandshakeTimeout: 4 * time.Second,
+		DisableKeepAlives:   true, // jeder Aufruf baut einen eigenen Transport: die Verbindung bliebe sonst auf beiden Geräten offen
 	}
 	return &http.Client{Transport: tr, Timeout: 8 * time.Second}
 }
 
 func (h *peerHub) call(p Peer, method, path string, body any, out any) error {
+	return h.callCtx(context.Background(), p, method, path, body, out)
+}
+
+// callCtx: wie call, mit eigener (kürzerer) Frist über ctx.
+func (h *peerHub) callCtx(ctx context.Context, p Peer, method, path string, body any, out any) error {
 	var rd io.Reader
 	if body != nil {
 		b, _ := json.Marshal(body)
 		rd = bytes.NewReader(b)
 	}
-	req, err := http.NewRequest(method, p.URL+path, rd)
+	req, err := http.NewRequestWithContext(ctx, method, p.URL+path, rd)
 	if err != nil {
 		return err
 	}

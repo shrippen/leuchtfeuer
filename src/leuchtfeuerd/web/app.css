@@ -26,6 +26,9 @@
 .list{display:flex;flex-direction:column}
 .item{display:grid;grid-template-columns:1fr auto;gap:.6rem 1rem;align-items:center;padding:.7rem 0;border-bottom:1px solid var(--bg1)}
 .item:last-child{border-bottom:0}
+/* „Läuft gerade“ mit Titelbild (Kante .launch-icon): Bild, Text, Tasten */
+.item.has-cover{grid-template-columns:auto minmax(0,1fr) auto}
+.item .launch-icon{--icon:var(--h-l)}
 .item .t{color:var(--fg0);font-weight:500;overflow-wrap:anywhere}
 .item .s{color:var(--fg3);font-size:.78rem;font-family:var(--font-mono);overflow-wrap:anywhere}
 .chips{display:flex;flex-wrap:wrap;gap:.4rem}
