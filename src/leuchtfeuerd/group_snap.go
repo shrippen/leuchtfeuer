@@ -38,6 +38,10 @@ type snapServer struct {
 	pipes  []*os.File
 	groups map[string]string // Snapcast-Gruppe -> Quelle
 	online map[string]bool   // Kennung -> verbunden
+
+	ctlMu    sync.Mutex // eine Anfrage nach der anderen
+	ctl      net.Conn   // bleibt offen: Der Snapserver protokolliert jede neue Verbindung
+	ctlLines *bufio.Scanner
 }
 
 func newSnapServer(dir string) *snapServer {
@@ -99,6 +103,9 @@ func openPipe(path string) (*os.File, error) {
 }
 
 func (s *snapServer) Close() {
+	s.ctlMu.Lock()
+	s.hangUp()
+	s.ctlMu.Unlock()
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	for _, f := range s.pipes {
@@ -182,11 +189,33 @@ const rpcID = 1
 
 // rpc stellt eine Anfrage; Meldungen, die der Snapserver dazwischen schickt, haben keine id.
 func (s *snapServer) rpc(method string, params, out any) error {
-	c, err := net.DialTimeout("tcp", s.addr, time.Second)
-	if err != nil {
-		return err
+	s.ctlMu.Lock()
+	defer s.ctlMu.Unlock()
+	if s.ctl == nil {
+		c, err := net.DialTimeout("tcp", s.addr, time.Second)
+		if err != nil {
+			return err
+		}
+		s.ctl, s.ctlLines = c, bufio.NewScanner(c)
+		s.ctlLines.Buffer(nil, 1<<20)
 	}
-	defer c.Close()
+	err := s.ask(method, params, out)
+	if err != nil {
+		s.hangUp() // die nächste Anfrage verbindet neu
+	}
+	return err
+}
+
+func (s *snapServer) hangUp() {
+	if s.ctl != nil {
+		s.ctl.Close()
+	}
+	s.ctl, s.ctlLines = nil, nil
+}
+
+// ask: eine Anfrage auf der offenen Verbindung.
+func (s *snapServer) ask(method string, params, out any) error {
+	c, lines := s.ctl, s.ctlLines
 	c.SetDeadline(time.Now().Add(2 * time.Second))
 	req := map[string]any{"id": rpcID, "jsonrpc": "2.0", "method": method}
 	if params != nil {
@@ -199,8 +228,6 @@ func (s *snapServer) rpc(method string, params, out any) error {
 	if _, err := c.Write(append(b, "\r\n"...)); err != nil {
 		return err
 	}
-	lines := bufio.NewScanner(c)
-	lines.Buffer(nil, 1<<20)
 	for lines.Scan() {
 		var r struct {
 			ID     int             `json:"id"`

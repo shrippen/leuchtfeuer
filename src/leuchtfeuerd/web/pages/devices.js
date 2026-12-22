@@ -2,6 +2,7 @@
 // Seite „devices“ der Weboberfläche: Aufbau, Bedienung und laufende Aktualisierung; trägt sich unten in PAGES ein.
 
 let peersData = null, peersAt = 0, group = null;
+const groupPick = new Set(); // Adressen der gewählten Lautsprecher; bleibt, wenn die Seite neu zeichnet
 const SECTIONS = { radio: ['Stations', 'Sender'], alarms: ['Alarms', 'Wecker'], buttons: ['Buttons', 'Tasten'], viz: ['Light ring', 'Leuchtring'], sources: ['Sources', 'Quellen'], eq: ['Sound', 'Klang'], holidays: ['Holidays', 'Feiertage'], timezone: ['Time zone', 'Zeitzone'], briefing: ['Briefing', 'Briefing'], homeAssistant: ['Home Assistant (API)', 'Home Assistant (API)'], mqtt: ['MQTT', 'MQTT'], syslog: ['Syslog', 'Syslog'], wifi: ['Wi-Fi guard', 'WLAN-Wächter'] };
 function peersHTML() {
   if (!peersData) return `<p>${T('Loading …', 'Lädt …')}</p>`;
@@ -26,16 +27,20 @@ function groupHTML() {
   if (!group.canJoin) return `<p>${T('Groups need the program <code>snapclient</code>, which is not installed here.', 'Gruppen brauchen das Programm <code>snapclient</code>; es ist hier nicht installiert.')}</p>`;
   if (!peersData.peers.length) return `<p>${T('Add another speaker first.', 'Zuerst einen anderen Lautsprecher eintragen.')}</p>`;
   return `<p>${T('Play the same music on several speakers at the same time. Music that is playing stops; start it again on the leading speaker.', 'Auf mehreren Lautsprechern gleichzeitig dieselbe Musik. Laufende Musik endet dabei; danach auf dem leitenden Lautsprecher neu starten.')}</p>
-    <div class="chips">${peersData.peers.map((p, i) => `<button type="button" class="chip is-filter gr-peer" data-i="${i}" aria-pressed="false" ${p.online ? '' : 'disabled'}>${esc(p.name)}</button>`).join('')}</div>
+    <div class="chips">${peersData.peers.map((p, i) => `<button type="button" class="chip is-filter gr-peer" data-i="${i}" aria-pressed="${groupPick.has(p.url)}" ${p.online ? '' : 'disabled'}>${esc(p.name)}</button>`).join('')}</div>
     <div class="row"><button class="btn btn-accent btn-sm" id="gr-create">${ico('play')}${T('Play together', 'Gemeinsam spielen')}</button></div>`;
 }
 function bindGroup() {
   const again = () => loadPeers(true);
   if ($('#gr-leave')) $('#gr-leave').onclick = () => act(async () => { await api('/api/group/leave', 'POST', {}); await again(); }, tt('Group left', 'Gruppe beendet'));
-  $$('.gr-peer').forEach(b => b.onclick = () => b.setAttribute('aria-pressed', b.getAttribute('aria-pressed') !== 'true'));
+  $$('.gr-peer').forEach(b => b.onclick = () => {
+    const url = peersData.peers[+b.dataset.i].url;
+    if (!groupPick.delete(url)) groupPick.add(url);
+    b.setAttribute('aria-pressed', groupPick.has(url));
+  });
   if (!$('#gr-create')) return;
   $('#gr-create').onclick = () => {
-    const members = $$('.gr-peer[aria-pressed="true"]').map(b => peersData.peers[+b.dataset.i].url);
+    const members = peersData.peers.filter(p => p.online && groupPick.has(p.url)).map(p => p.url);
     if (!members.length) { toast(tt('Choose at least one speaker', 'Mindestens einen Lautsprecher wählen'), 'error'); return; }
     act(async () => { try { await api('/api/group/create', 'POST', { members }); } finally { await again(); } }, tt('Playing together', 'Spielen jetzt gemeinsam'));
   };

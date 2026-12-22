@@ -13,6 +13,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -101,19 +102,24 @@ func read(t *testing.T, path string) string {
 	return string(b)
 }
 
-// Ein Lautsprecher legt eine Gruppe an, die ein anderer (Raspberry Pi) leitet; dort laufen die Quellen in Pipes.
-func TestGroupLedByPeer(t *testing.T) {
-	ports := usePortsFile(t)
-	invoke, pi := newGroupApp(t, "Küche"), newGroupApp(t, "Wohnzimmer")
+// ledByPeer: Die Küche (Invoke, kann nicht leiten) legt eine Gruppe an, das Wohnzimmer (Raspberry Pi) leitet.
+func ledByPeer(t *testing.T) (invoke, pi *groupApp) {
+	t.Helper()
+	invoke, pi = newGroupApp(t, "Küche"), newGroupApp(t, "Wohnzimmer")
 	invoke.knows(t, pi)
-	invoke.grp.have = func(p string) bool { return p != snapserverBin } // kann nicht leiten
-
+	invoke.grp.have = func(p string) bool { return p != snapserverBin }
 	if err := invoke.grp.Create([]string{pi.url}, ""); err != nil {
 		t.Fatal(err)
 	}
 	if a, b := invoke.grp.Info(), pi.grp.Info(); a.Role != roleMember || b.Role != roleLead || a.Leader != "Wohnzimmer" || len(b.Members) != 2 {
 		t.Fatalf("Rollen: %+v / %+v", a, b)
 	}
+	return invoke, pi
+}
+
+func TestGroupPrograms(t *testing.T) {
+	usePortsFile(t)
+	invoke, pi := ledByPeer(t)
 	runs, _ := pi.progs.state()
 	if !strings.Contains(runs, "snapserver -c ") || !strings.Contains(runs, "snapclient --host 127.0.0.1") {
 		t.Fatalf("Leitung startet: %s", runs)
@@ -122,7 +128,17 @@ func TestGroupLedByPeer(t *testing.T) {
 	if runs, _ := invoke.progs.state(); !strings.Contains(runs, "snapclient --host "+host+" --port 1714") || strings.Contains(runs, "snapserver") {
 		t.Fatalf("Mitglied startet: %s", runs)
 	}
+	pi.grp.Leave()
+	invoke.grp.tick()
+	for _, g := range []*groupApp{pi, invoke} {
+		waitFor(t, "Programme beendet", func() bool { _, n := g.progs.state(); return n == 0 })
+	}
+}
 
+// Nur auf der Leitung laufen die Quellen in Pipes, nach dem Auflösen wieder auf die Karte.
+func TestGroupOutput(t *testing.T) {
+	ports := usePortsFile(t)
+	invoke, pi := ledByPeer(t)
 	conf := read(t, pi.conf)
 	if !strings.Contains(conf, "pcm.!leuchtfeuer_spotify_vol") || strings.Contains(conf, "pcm.!leuchtfeuer_group") {
 		t.Fatalf("Tonkette der Leitung: %s", conf)
@@ -134,14 +150,6 @@ func TestGroupLedByPeer(t *testing.T) {
 		t.Fatal("Firewall: Port der Gruppe zu")
 	}
 
-	// Titel der Leitung beim Mitglied
-	pi.src.Update("spotify", "playing", map[string]string{"title": "Lied", "artist": "Band"})
-	invoke.grp.tick()
-	if s := invoke.src.List(); len(s) != 1 || s[0].Name != groupSource || s[0].Title != "Lied" || s[0].Artist != "Band" {
-		t.Fatalf("Mitglied zeigt: %+v", s)
-	}
-
-	// Auflösen auf der Leitung: alles wie vorher, das Mitglied merkt es
 	pi.grp.Leave()
 	if c := read(t, pi.conf); strings.Contains(c, "leuchtfeuer_pipe") {
 		t.Fatalf("Tonkette nach dem Auflösen: %s", c)
@@ -149,12 +157,22 @@ func TestGroupLedByPeer(t *testing.T) {
 	if strings.Contains(read(t, ports), "1714") {
 		t.Fatal("Port der Gruppe noch offen")
 	}
+}
+
+// Das Mitglied zeigt, was die Leitung spielt, und merkt, wenn sie die Gruppe auflöst.
+func TestGroupMemberFollows(t *testing.T) {
+	usePortsFile(t)
+	invoke, pi := ledByPeer(t)
+	pi.src.Update("spotify", "playing", map[string]string{"title": "Lied", "artist": "Band"})
+	invoke.grp.tick()
+	if s := invoke.src.List(); len(s) != 1 || s[0].Name != groupSource || s[0].Title != "Lied" || s[0].Artist != "Band" {
+		t.Fatalf("Mitglied zeigt: %+v", s)
+	}
+
+	pi.grp.Leave()
 	invoke.grp.tick()
 	if i := invoke.grp.Info(); i.Role != "" || len(invoke.src.List()) != 0 {
 		t.Fatalf("Mitglied nach dem Auflösen: %+v %+v", i, invoke.src.List())
-	}
-	for _, g := range []*groupApp{pi, invoke} {
-		waitFor(t, "Programme beendet", func() bool { _, n := g.progs.state(); return n == 0 })
 	}
 }
 
@@ -299,6 +317,65 @@ func TestLeaderAlarmKeepsGroup(t *testing.T) {
 	a.grp.Leave()
 	if a.mix.target("upnp") != softvolForDB(20) {
 		t.Fatal("Absenken bleibt nach der Gruppe beschränkt")
+	}
+}
+
+// Der Wecker beendet das Webradio der Gruppe; der Raum bleibt stumm, bis auch der Wecker endet.
+func TestLeaderAlarmStaysAlone(t *testing.T) {
+	usePortsFile(t)
+	a := newGroupApp(t, "A")
+	if _, err := a.grp.Lead("192.0.2.1", []groupMember{{"b", "B"}}); err != nil {
+		t.Fatal(err)
+	}
+	a.src.Update("radio", "playing", nil)
+	a.src.Update("alarm", "playing", nil)
+	a.src.Update("radio", "idle", nil)
+	a.now = a.now.Add(6 * time.Second)
+	a.src.tick()
+	if !a.mix.Muted(groupSource) {
+		t.Fatal("Raum spielt über den Wecker")
+	}
+	a.src.Update("alarm", "idle", nil)
+	if a.mix.Muted(groupSource) {
+		t.Fatal("Raum bleibt nach dem Wecker stumm")
+	}
+}
+
+// Die Steuerung des Snapservers behält eine Verbindung: Er protokolliert jede neue.
+func TestSnapOneConnection(t *testing.T) {
+	l, err := net.Listen("tcp4", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer l.Close()
+	var conns atomic.Int32
+	go func() {
+		for {
+			c, err := l.Accept()
+			if err != nil {
+				return
+			}
+			n := conns.Add(1)
+			go func() {
+				in := bufio.NewScanner(c)
+				for i := 0; in.Scan(); i++ {
+					if n == 1 && i == 3 { // Snapserver startet neu
+						c.Close()
+						return
+					}
+					fmt.Fprint(c, "{\"method\":\"Client.OnConnect\"}\r\n{\"id\":1,\"result\":{\"server\":{\"groups\":[{\"id\":\"g\",\"clients\":[{\"id\":\"b\",\"connected\":true}]}]}}}\r\n")
+				}
+			}()
+		}
+	}()
+	s := newSnapServer(t.TempDir())
+	s.addr = l.Addr().String()
+	defer s.Close()
+	for i, want := range []int32{1, 1, 1, 1, 2, 2} {
+		s.Refresh()
+		if conns.Load() != want || s.Clients()["b"] != (i != 3) {
+			t.Fatalf("Abfrage %d: %d Verbindungen, erwartet %d, %v", i, conns.Load(), want, s.Clients())
+		}
 	}
 }
 

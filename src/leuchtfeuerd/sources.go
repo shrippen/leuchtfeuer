@@ -224,14 +224,20 @@ func (h *sourceHub) Shared() sourceInfo {
 // hushRoom: Auf der Leitung einer Gruppe schweigt für Wecker oder Briefing nur der eigene Raum, die anderen spielen weiter.
 // Durchsagen senken wie sonst nur ab.
 func (h *sourceHub) hushRoom() {
-	h.mu.Lock()
-	busy := false
-	for n, s := range h.s {
-		busy = busy || (localSources[n] && n != "announce" && s.State == "playing")
-	}
-	h.mu.Unlock()
-	h.a.mix.SetMuted(groupSource, busy && h.settings().Policy != "mix")
+	h.a.mix.SetMuted(groupSource, h.roomBusy() && h.settings().Policy != "mix")
 	go h.EnforceMax()
+}
+
+// roomBusy: Wecker, Briefing oder eine andere Quelle nur dieses Raums spielt.
+func (h *sourceHub) roomBusy() bool {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	for n, s := range h.s {
+		if localSources[n] && n != "announce" && s.State == "playing" {
+			return true
+		}
+	}
+	return false
 }
 
 // yield: Quelle o tritt zurück, weil eine andere begonnen hat.
@@ -273,6 +279,9 @@ func (h *sourceHub) tick() {
 	h.mu.Unlock()
 	if rel && h.a.mix != nil {
 		for _, n := range h.a.mix.MutedList() {
+			if n == groupSource && h.a.grp.Leading() && h.roomBusy() {
+				continue // hushRoom gibt den Raum frei
+			}
 			logf("Quelle %s wieder frei", n)
 			h.a.mix.SetMuted(n, false)
 		}

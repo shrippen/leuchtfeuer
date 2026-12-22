@@ -99,8 +99,8 @@ leads before an Invoke; between equals, the speaker you are using leads.
 
 - What plays on the leading speaker plays on all of them, about one second later. Web radio, Spotify, AirPlay and the
   other sources go to the leading speaker.
-- Volume, alarms, announcements and the briefing stay per room. An alarm on the leading speaker ends its web radio, and
-  with it the group's.
+- Volume, alarms, timers, announcements and the briefing stay per room. An alarm, a timer or the briefing on the leading
+  speaker ends its web radio, and with it the group's; a station that follows the briefing plays in all rooms.
 - The other speakers must reach the leading one on TCP port 1714 and on its web interface. The stream is not encrypted.
 - The group lasts until you dissolve it or the leading speaker restarts. If the leading speaker is unreachable for a
   minute, the others play on their own again.
