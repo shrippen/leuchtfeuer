@@ -98,7 +98,7 @@ function fillOverview() {
             'Nicht sichtbar. Hier oder in Home Assistant das Fenster öffnen; gekoppelte Handys verbinden sich selbst.')}</p>
     ${s.btMode === 'always' ? '' : `<button class="btn btn-outline btn-sm" id="bt-toggle">${ico('bt')}${bt.open ? T('Close pairing', 'Kopplung schließen') : T('Open pairing (2 min)', 'Kopplung öffnen (2 Min.)')}</button>`}`;
   $('#c-svc').innerHTML = (s.sys.services || []).filter(v => v.enabled).map(v => `<div class="status" data-state="${v.failing ? 'bad' : v.running ? 'ok' : 'off'}"><span class="name">${esc(v.title)}</span><span class="row">${v.missing ? T('not installed', 'nicht installiert') : v.failing ? T(`keeps failing, retry in ${v.waitSecs} s`, `fällt aus, neuer Versuch in ${v.waitSecs} s`) : v.running ? T('running', 'läuft') : T('not running', 'läuft nicht')}</span></div>`).join('') +
-    (s.device && !s.device.link ? '' : `<div class="status" data-state="${s.wamp ? 'ok' : 'bad'}"><span class="name">${esc((s.device && s.device.link) || 'audio-ui (WAMP)')}</span><span class="row">${s.wamp ? T('connected', 'verbunden') : T('not connected', 'nicht verbunden')}</span></div>`);
+    (!(s.device && s.device.link) ? '' : `<div class="status" data-state="${s.device.linkOK ? 'ok' : 'bad'}"><span class="name">${esc(s.device.link)}</span><span class="row">${s.device.linkOK ? T('connected', 'verbunden') : T('not connected', 'nicht verbunden')}</span></div>`);
   bindOverview();
 }
 function bindOverview() {

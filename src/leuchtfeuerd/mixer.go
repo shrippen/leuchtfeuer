@@ -11,10 +11,11 @@ import (
 
 // Lautstärke-Abgleich und Quellen-Regler (ersetzt volume-sync.sh, das amixer fünfmal je Sekunde aufrief).
 //
-// Das Drehrad setzt über audio-ui die ALSA-Regler "system"/"voice"; audio-ui dämpft dabei "music" bei jedem Rastschritt
-// kurz auf 0. Die Musikdienste spielen deshalb über einen eigenen Softvol-Regler "Leuchtfeuer Music" (asound-music.conf),
-// den audio-ui nicht kennt. leuchtfeuerd kopiert "system" dorthin, sobald audio-ui com.harman.volumeChanged meldet, und zur
-// Sicherheit alle 5 s (falls jemand den Regler ohne audio-ui ändert).
+// Auf dem Invoke setzt das Drehrad über die Hersteller-Software die ALSA-Regler "system"/"voice"; sie dämpft dabei
+// "music" bei jedem Rastschritt kurz auf 0. Die Musikdienste spielen deshalb über einen eigenen Softvol-Regler
+// "Leuchtfeuer Music" (asound-music.conf),
+// den sie nicht kennt. leuchtfeuerd kopiert "system" dorthin, sobald sie eine Änderung meldet, und zur Sicherheit alle
+// 5 s (falls jemand den Regler ohne sie ändert).
 //
 // Jede Quelle spielt über ein eigenes PCM "leuchtfeuer_<quelle>" mit eigenem Softvol-Regler "Quelle <quelle>"
 // (asound-music.conf). Darüber kann leuchtfeuerd eine Quelle stummschalten (Quellen-Regel: die neueste Quelle hat Vorrang)

@@ -103,7 +103,7 @@ func (w *webServer) writeMetrics(out io.Writer) {
 	m.gauge("leuchtfeuer_wifi_good", "WLAN-Verbindung gut", b2f(s.Wifi.Good))
 	m.gauge("leuchtfeuer_volume_percent", "Lautstärke", float64(s.Volume))
 	m.gauge("leuchtfeuer_muted", "Stumm", b2f(s.Muted))
-	m.gauge("leuchtfeuer_wamp_connected", "Verbindung zu audio-ui", b2f(s.WampOK))
+	m.gauge("leuchtfeuer_wamp_connected", "Verbindung zur Hersteller-Software (ohne sie immer 1)", b2f(s.WampOK))
 	m.gauge("leuchtfeuer_mqtt_connected", "Verbindung zum MQTT-Broker", b2f(s.MQTT))
 	if s.Clock.Checked.Unix() > 0 {
 		m.gauge("leuchtfeuer_clock_offset_seconds", "Abweichung der Uhr (Server minus Gerät)", float64(s.Clock.OffsetMs)/1000)

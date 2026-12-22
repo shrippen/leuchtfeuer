@@ -8,8 +8,8 @@
 # uses: DEVICE_NAME
 # Spotify Connect (librespot 0.8, statisch). Ausgabe: aplay des Geräts -> ALSA "leuchtfeuer_spotify" (Quellen-Regler) -> "leuchtfeuer_music"
 # (softvol "Leuchtfeuer Music" -> dmix -> DSP, 48 kHz; siehe asound-music.conf). Zugangsdaten nach der ersten Kopplung im Cache.
-# Lautstärke: "--volume-ctrl fixed" dämpft nicht (Patch beim Build); den Regler der Spotify-App setzt leuchtfeuerd über
-# audio-ui, so gelten Drehrad und App gemeinsam. --onevent meldet Wiedergabe, Titel und Lautstärke an leuchtfeuerd.
+# Lautstärke: "--volume-ctrl fixed" dämpft nicht (Patch beim Build); den Regler der Spotify-App setzt leuchtfeuerd als
+# Gerätelautstärke, so gelten Drehrad und App gemeinsam. --onevent meldet Wiedergabe, Titel und Lautstärke an leuchtfeuerd.
 D=${LEUCHTFEUER_DIR:-/data/leuchtfeuer}; PATH=$D/bin:$PATH
 export ALSA_CONFIG=$D/asound-music.conf
 . $D/config 2>/dev/null
