@@ -6,6 +6,8 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"syscall"
@@ -15,7 +17,7 @@ import (
 // Ausgabe: wohin die Tonkette am Ende spielt (asound-music.conf: leuchtfeuer_sink).
 //
 //	default      der Ausgang des Zielgeräts (Invoke: DSP, generic: ALSA_CARD)
-//	card:<n>     eine andere Soundkarte der Hardware (dmix, 48 kHz)
+//	card:<ID>    eine andere Soundkarte der Hardware (dmix, 48 kHz; soundcard.go)
 //	bt:<MAC>     ein Bluetooth-Lautsprecher (bluez-alsa als A2DP-Quelle; btagent koppelt und verbindet)
 //
 // Die Wahl steht in den Einstellungen (output) und als Definition "pcm.!leuchtfeuer_sink" in $LEUCHTFEUER_DIR/output.conf,
@@ -31,7 +33,8 @@ type outputInfo struct {
 	ID        string `json:"id"`
 	Kind      string `json:"kind"` // default | card | bluetooth
 	Name      string `json:"name"`
-	Available bool   `json:"available"` // Karte da / Lautsprecher verbunden
+	Type      string `json:"type,omitempty"` // Art der Karte (soundcard.go), nur bei Geräten mit Soundkarten-Hilfe
+	Available bool   `json:"available"`      // Karte da / Lautsprecher verbunden
 	Current   bool   `json:"current"`
 }
 
@@ -69,37 +72,31 @@ type outputMgr struct {
 	bt     btReport
 	btSeen time.Time
 	// für Tests ersetzbar
-	cardsFile string
-	confFile  func() string
-	restart   func() // Audiodienste neu starten
+	procDir  string // /proc/asound
+	confFile func() string
+	restart  func() // Audiodienste neu starten
+	play     func(dev string, env []string, pcm []byte) (string, error)
+	testMu   sync.Mutex // ein Testton zur Zeit
 }
 
 var macRe = regexp.MustCompile(`^[0-9A-Fa-f]{2}(:[0-9A-Fa-f]{2}){5}$`)
 
 func newOutputMgr(a *app) *outputMgr {
-	m := &outputMgr{a: a, cardsFile: "/proc/asound/cards"}
+	m := &outputMgr{a: a, procDir: "/proc/asound", play: aplayPCM}
 	m.confFile = func() string { return filepath.Join(dataDir, "output.conf") }
 	m.restart = m.restartAudio
 	return m
 }
 
-var cardRe = regexp.MustCompile(`^\s*(\d+)\s+\[([^\]]*?)\s*\]:\s*(.*)$`)
-
-// cards liest die Soundkarten der Hardware.
-func (m *outputMgr) cards() []outputInfo {
-	b, err := os.ReadFile(m.cardsFile)
-	if err != nil {
-		return nil
-	}
+// cardOutputs: die Soundkarten als wählbare Ausgaben.
+func (m *outputMgr) cardOutputs() []outputInfo {
 	var out []outputInfo
-	for _, l := range strings.Split(string(b), "\n") {
-		if g := cardRe.FindStringSubmatch(l); g != nil {
-			name := strings.TrimSpace(g[3])
-			if name == "" {
-				name = g[2]
-			}
-			out = append(out, outputInfo{ID: "card:" + g[1], Kind: "card", Name: name, Available: true})
+	for _, c := range m.soundCards() {
+		o := outputInfo{ID: "card:" + c.ID, Kind: "card", Name: c.Name, Available: true}
+		if hw.soundCards {
+			o.Type = cardType(c)
 		}
+		out = append(out, o)
 	}
 	return out
 }
@@ -134,7 +131,7 @@ func (m *outputMgr) List() outputResp {
 		r.Current = "default"
 	}
 	r.Outputs = append(r.Outputs, outputInfo{ID: "default", Kind: "default", Name: "Standard", Available: true})
-	r.Outputs = append(r.Outputs, m.cards()...)
+	r.Outputs = append(r.Outputs, m.cardOutputs()...)
 	m.mu.Lock()
 	bt := m.bt
 	m.mu.Unlock()
@@ -155,28 +152,26 @@ func (m *outputMgr) List() outputResp {
 	if strings.HasPrefix(cur.ID, "bt:") && !seen[cur.ID] { // gewählt, aber btagent meldet es nicht
 		r.Outputs = append(r.Outputs, outputInfo{ID: cur.ID, Kind: "bluetooth", Name: cur.Name})
 	}
+	listed := slices.ContainsFunc(r.Outputs, func(o outputInfo) bool { return o.ID == cur.ID })
+	if strings.HasPrefix(cur.ID, "card:") && !listed { // gewählt, aber abgezogen
+		r.Outputs = append(r.Outputs, outputInfo{ID: cur.ID, Kind: "card", Name: cur.Name})
+	}
 	for i := range r.Outputs {
 		r.Outputs[i].Current = r.Outputs[i].ID == r.Current
 	}
 	return r
 }
 
-// confFor: Inhalt von output.conf für eine Ausgabe.
-func confFor(id string) string {
-	const head = "# von leuchtfeuerd geschrieben (Weboberfläche > Einstellungen > Ausgabe), nicht von Hand ändern\n"
-	switch {
-	case id == "" || id == "default":
-		return head
-	case strings.HasPrefix(id, "card:"):
-		n := strings.TrimPrefix(id, "card:")
-		return head + fmt.Sprintf(`pcm.!leuchtfeuer_sink {
+// dmixPCM: Definition eines PCM, das sich über dmix die Karte teilt.
+func dmixPCM(name string, ipcKey int, card string, dev int) string {
+	return fmt.Sprintf(`pcm.!%s {
     type plug
     slave.pcm {
         type dmix
-        ipc_key 4731
+        ipc_key %d
         ipc_perm 0660
         slave {
-            pcm "hw:%s,0"
+            pcm "hw:%s,%d"
             rate 48000
             format S16_LE
             period_size 1024
@@ -184,8 +179,27 @@ func confFor(id string) string {
         }
     }
 }
-`, n)
+`, name, ipcKey, card, dev)
+}
+
+// confFor: Inhalt von output.conf für eine Ausgabe.
+func (m *outputMgr) confFor(id string) string {
+	const head = "# von leuchtfeuerd geschrieben (Weboberfläche > Einstellungen > Ausgabe), nicht von Hand ändern\n"
+	switch {
+	case id == "" || id == "default":
+		return head
+	case strings.HasPrefix(id, "card:"):
+		ref := strings.TrimPrefix(id, "card:")
+		if !cardRefRe.MatchString(ref) { // z. B. aus einer fremden Sicherung: nie ungeprüft in die ALSA-Konfiguration
+			return head
+		}
+		c, _ := m.findCard(ref) // abgezogene Karte: Gerät 0
+		return head + dmixPCM("leuchtfeuer_sink", 4731, ref, c.Dev)
 	case strings.HasPrefix(id, "bt:"):
+		addr := strings.TrimPrefix(id, "bt:")
+		if !macRe.MatchString(addr) { // wie bei der Karte: die Einstellung kann aus einer fremden Sicherung stammen
+			return head
+		}
 		return head + fmt.Sprintf(`pcm.!leuchtfeuer_sink {
     type plug
     slave.pcm {
@@ -194,51 +208,54 @@ func confFor(id string) string {
         profile "a2dp"
     }
 }
-`, strings.ToUpper(strings.TrimPrefix(id, "bt:")))
+`, strings.ToUpper(addr))
 	}
 	return head
 }
 
-// Set wählt die Ausgabe: schreibt output.conf, merkt sie, startet Audiodienste neu.
-func (m *outputMgr) Set(id string) error {
+// resolve prüft eine Wahl und liefert die ID zum Speichern samt Anzeigename; nur Vorhandenes wird angenommen.
+func (m *outputMgr) resolve(id string) (string, string, error) {
 	id = strings.TrimSpace(id)
-	name := ""
 	switch {
 	case id == "" || id == "default":
-		id = ""
+		return "", "", nil
 	case strings.HasPrefix(id, "card:"):
-		ok := false
-		for _, c := range m.cards() {
-			ok = ok || c.ID == id
-		}
+		c, ok := m.findCard(strings.TrimPrefix(id, "card:"))
 		if !ok {
-			return fmt.Errorf("Soundkarte nicht gefunden")
+			return "", "", fmt.Errorf("Soundkarte nicht gefunden")
 		}
+		return "card:" + c.ID, c.Name, nil
 	case strings.HasPrefix(id, "bt:"):
-		addr := strings.ToUpper(strings.TrimPrefix(id, "bt:"))
-		if !macRe.MatchString(addr) {
-			return fmt.Errorf("ungültige Bluetooth-Adresse")
+		return m.resolveBT(strings.ToUpper(strings.TrimPrefix(id, "bt:")))
+	}
+	return "", "", fmt.Errorf("unbekannte Ausgabe")
+}
+
+func (m *outputMgr) resolveBT(addr string) (string, string, error) {
+	if !macRe.MatchString(addr) {
+		return "", "", fmt.Errorf("ungültige Bluetooth-Adresse")
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	for _, d := range m.bt.Devices {
+		if strings.EqualFold(d.Addr, addr) && (d.Paired || d.Connected) {
+			return "bt:" + addr, d.Name, nil
 		}
-		id = "bt:" + addr
-		found := false
-		m.mu.Lock()
-		for _, d := range m.bt.Devices {
-			if strings.EqualFold(d.Addr, addr) && (d.Paired || d.Connected) {
-				found, name = true, d.Name
-			}
-		}
-		m.mu.Unlock()
-		if !found {
-			return fmt.Errorf("Lautsprecher nicht gekoppelt (erst suchen und koppeln)")
-		}
-	default:
-		return fmt.Errorf("unbekannte Ausgabe")
+	}
+	return "", "", fmt.Errorf("Lautsprecher nicht gekoppelt (erst suchen und koppeln)")
+}
+
+// Set wählt die Ausgabe: schreibt output.conf, merkt sie, startet Audiodienste neu.
+func (m *outputMgr) Set(id string) error {
+	id, name, err := m.resolve(id)
+	if err != nil {
+		return err
 	}
 	cur := m.a.st.Snapshot().Output
 	if cur.ID == id {
 		return nil
 	}
-	if err := writeFileAtomic(m.confFile(), []byte(confFor(id))); err != nil {
+	if err := writeFileAtomic(m.confFile(), []byte(m.confFor(id))); err != nil {
 		return err
 	}
 	if err := m.a.st.Update(func(s *Settings) { s.Output = OutputSettings{ID: id, Name: name} }); err != nil {
@@ -300,12 +317,42 @@ func (m *outputMgr) restartAudio() {
 
 // ensureConf legt output.conf an (leer oder passend zur gespeicherten Wahl); asound-music.conf bindet sie ein.
 func (m *outputMgr) ensureConf() {
-	want := confFor(m.a.st.Snapshot().Output.ID)
-	if b, err := os.ReadFile(m.confFile()); err != nil || string(b) != want {
+	m.migrateCard()
+	id := m.a.st.Snapshot().Output.ID
+	b, err := os.ReadFile(m.confFile())
+	if err == nil && m.keepConf(id, string(b)) {
+		return
+	}
+	want := m.confFor(id)
+	if err != nil || string(b) != want {
 		if err := writeFileAtomic(m.confFile(), []byte(want)); err != nil {
 			log.Printf("output.conf: %v", err)
 		}
 	}
+}
+
+// keepConf: Fehlt die gewählte Karte beim Start (USB noch nicht da), ist ihr Wiedergabegerät unbekannt; eine
+// vorhandene Definition dieser Karte bleibt dann stehen.
+func (m *outputMgr) keepConf(id, conf string) bool {
+	ref, ok := strings.CutPrefix(id, "card:")
+	if !ok {
+		return false
+	}
+	_, found := m.findCard(ref)
+	return !found && strings.Contains(conf, `"hw:`+ref+`,`)
+}
+
+// migrateCard: bis 1.0.4 stand die Kartennummer in den Einstellungen; sie wird zur ID, solange die Karte da ist.
+func (m *outputMgr) migrateCard() {
+	ref, ok := strings.CutPrefix(m.a.st.Snapshot().Output.ID, "card:")
+	if _, err := strconv.Atoi(ref); !ok || err != nil {
+		return
+	}
+	c, ok := m.findCard(ref)
+	if !ok {
+		return
+	}
+	logSave("Ausgabe", m.a.st.Update(func(s *Settings) { s.Output = OutputSettings{ID: "card:" + c.ID, Name: c.Name} }))
 }
 
 func writeFileAtomic(path string, b []byte) error {
@@ -318,7 +365,7 @@ func writeFileAtomic(path string, b []byte) error {
 
 // outputStatus: kurz für /api/status (Übersicht der Weboberfläche).
 type outputStatus struct {
-	ID   string `json:"id"` // default | card:<n> | bt:<MAC>
+	ID   string `json:"id"` // default | card:<ID> | bt:<MAC>
 	Name string `json:"name"`
 	OK   bool   `json:"ok"` // Karte da / Lautsprecher verbunden
 }

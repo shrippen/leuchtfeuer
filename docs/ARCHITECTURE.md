@@ -12,14 +12,14 @@ Leuchtfeuer is device-independent; what one device needs on top lives in one pla
 
 | Layer | Shared | Device-specific |
 |---|---|---|
-| leuchtfeuerd | everything; volume is the only thing a target must provide | `src/leuchtfeuerd/target_<id>.go`: volume driver, extensions **buttons** and **ring** (light ring), vendor sounds, mixer card, temperature, Wi-Fi interface. The status reports `device.capabilities`; the web interface, MQTT and the API show only what the device has. |
+| leuchtfeuerd | everything; volume is the only thing a target must provide | `src/leuchtfeuerd/target_<id>.go`: volume driver, extensions **buttons** and **ring** (light ring), vendor sounds, sound card help, mixer card, temperature, Wi-Fi interface. The status reports `device.capabilities`; the web interface, MQTT and the API show only what the device has. |
 | Hook | `device/leuchtfeuer/hook.sh`: services, firewall, NTP, logs, updates, watchdog | `targets/<id>/target.sh`: `target_init`, `target_tick`, `target_fw_rules`, `target_net` and defaults (name, firewall, interface) |
 | Audio | `device/leuchtfeuer/asound-music.conf`: sources, tap, EQ, volume | `targets/<id>/asound-target.conf` + `target.env` (`@OUT@` output, `@CARD@`, `@LEUCHTFEUER_DIR@`) |
 | Services | `device/leuchtfeuer/services/*.sh` (`# requires:` names the programs) | `targets/<id>/services/*.sh` (Invoke: BlueZ build, Tidal) |
 | Package | `scripts/assemble.sh --target <id>` | `targets/<id>/assemble.sh` (programs, system files) |
 
 Targets today: **invoke** (Harman Kardon Invoke; WAMP link to the vendor software, buttons, light ring, vendor sounds)
-and **generic** (any Linux with systemd and ALSA; no extensions, leuchtfeuerd owns the volume, music services come from
+and **generic** (any Linux with systemd and ALSA; one extension, the sound card help; leuchtfeuerd owns the volume, music services come from
 the distribution's packages, installed by `setup.sh` as `leuchtfeuer.service`).
 
 Own programs (btagent, castrecv) talk to leuchtfeuerd over the **local bus** (`src/lfbus`; HTTP + Server-Sent Events on
@@ -113,7 +113,7 @@ writing); the plugin maps the file read-only and picks up changes at once. Witho
 interface (Settings > Output, `output.go`) can point it elsewhere by writing `$LEUCHTFEUER_DIR/output.conf`, which the last
 line of `asound-music.conf` includes and which overrides the alias (`pcm.!leuchtfeuer_sink`):
 
-- `card:<n>`: dmix on `hw:<n>,0`, 48 kHz (other sound cards of the hardware, HDMI, USB),
+- `card:<ID>`: dmix on `hw:<ID>,<first playback device>`, 48 kHz (other sound cards of the hardware, HDMI, USB; `soundcard.go`),
 - `bt:<MAC>`: ALSA plugin `bluealsa` (`device`, `profile a2dp`), i.e. bluez-alsa as A2DP **source**.
 
 ALSA reads the configuration when a program starts, so after a switch leuchtfeuerd stops the speaker's own playback and
@@ -228,7 +228,8 @@ The core works against small interfaces (volume, player, LED) and an injectable 
 
 **Demo mode and release check.** `tools/build-leuchtfeuerd.sh` builds the release binary and aborts if the demo marker
 (`LEUCHTFEUER-DEMO-BUILD`) is inside. The demo (`-tags demo`, `demo/start.sh`) is a separate build for screenshots with the shared
-"Studio Weber" data; it has no command line switch or data in the normal build.
+"Studio Weber" data; it has no command line switch or data in the normal build. It shows an Invoke, with
+`LEUCHTFEUER_TARGET=generic` a Raspberry Pi.
 
 ### Light ring
 

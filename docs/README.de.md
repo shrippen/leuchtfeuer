@@ -32,7 +32,7 @@ Nach der Installation erscheint das Gerät unter seinem Namen in:
 | **Bluetooth-A2DP-Empfänger** | BlueZ + bluez-alsa + eigener Agent (`src/btagent`) | Kopplungsfenster aus der Weboberfläche, aus Home Assistant oder per Taste; merkt sich Kopplungen, Handy-Lautstärke bleibt synchron |
 | **Tidal Connect** (optional, nur ARM) | proprietäres iFi-Programm | **nicht für dein Gerät lizenziert**, kann gesperrt werden – nur auf Wunsch, nie in einem Paket: Invoke siehe [INVOKE.de.md](INVOKE.de.md#risiken), sonst als Modul, siehe [INSTALL.de.md](INSTALL.de.md) |
 
-Der Ton kann auch an eine andere Soundkarte (HDMI, USB) oder einen **Bluetooth-Lautsprecher** gehen (Einstellungen > Ausgabe).
+Der Ton kann auch an eine andere Soundkarte (HDMI, USB) oder einen **Bluetooth-Lautsprecher** gehen (Einstellungen > Ausgabe). Auf dem Raspberry Pi spielt der Einrichtungsassistent auf jeder Soundkarte einen Testton.
 
 ## Weboberfläche
 
@@ -96,7 +96,7 @@ Schritt). Alles steht in **[INVOKE.de.md](INVOKE.de.md)**.
 
 - Tests ohne Gerät: `tests/run.sh` (Go mit Race-Detector, Shell, Klang-Plugin, Weboberfläche, Home-Assistant-Integration;
   läuft auch in der CI). Auf einem Gerät: `scripts/smoke.sh`.
-- Demo-Modus für Screenshots (ohne Gerät, Demodaten „Studio Weber“): `demo/start.sh`.
+- Demo-Modus für Screenshots (ohne Gerät, Demodaten „Studio Weber“): `demo/start.sh`; `LEUCHTFEUER_TARGET=generic` zeigt statt des Invoke einen Raspberry Pi.
 - Releases: ein Paket je Zielgerät, signiert (`tools/make-release.sh`, `.github/workflows/release.yml`, auf GitHub).
 
 ## Rechtliches

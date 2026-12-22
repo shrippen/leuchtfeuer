@@ -38,10 +38,28 @@ const TABS = [
 ];
 
 let S = null;        // Status
-// Fähigkeiten des Zielgeräts (Status device.capabilities: buttons, ring, vendorSounds, vendorVolume). Ohne Angabe
+// Fähigkeiten des Zielgeräts (Status device.capabilities: buttons, ring, vendorSounds, vendorVolume, soundCards). Ohne Angabe
 // (ältere Version) gilt alles als vorhanden.
 const can = c => !S || !S.device || (S.device.capabilities || []).includes(c);
 let CFG = null;      // Einstellungen
+// Soundkarten-Hilfe (Einstellungen > Ausgabe und Einrichtungsassistent): erklärte Namen, Testton, Hinweis ohne Karte.
+const CARD_TYPES = { headphones: ['Headphone jack of the Pi', 'Kopfhörerbuchse des Pi'], hdmi: ['HDMI (monitor or TV)', 'HDMI (Monitor oder Fernseher)'],
+  usb: ['USB sound card', 'USB-Soundkarte'], hat: ['Sound board on the Pi (HAT)', 'Aufsteckplatine des Pi (HAT)'] };
+const cardTitle = o => CARD_TYPES[o.type] ? T(...CARD_TYPES[o.type]) : esc(o.name);
+const cardSub = o => (CARD_TYPES[o.type] ? esc(o.name) + ' · ' : T('sound card', 'Soundkarte') + ' ') + esc(o.id.slice(5));
+const noCardHint = () => `<div class="callout callout-warn">${T('No sound card found. Plug in a USB sound card; for a HAT add its dtoverlay line to /boot/firmware/config.txt. Then restart the device.', 'Keine Soundkarte gefunden. USB-Soundkarte einstecken; bei einer HAT-Platine ihre dtoverlay-Zeile in /boot/firmware/config.txt eintragen. Dann das Gerät neu starten.')}</div>`;
+const TONE_PROBLEMS = {
+  busy: ['The card is in use by a sound server (PipeWire, PulseAudio) or another program. Stop that program. For a sound server: switch the output to "Built-in output", set ALSA_OUTPUT="pipewire" (or "pulse") in the config file and restart Leuchtfeuer.', 'Die Karte ist von einem Sound-Server (PipeWire, PulseAudio) oder einem anderen Programm belegt. Das Programm beenden. Bei einem Sound-Server: die Ausgabe auf „Eingebaute Ausgabe“ stellen, ALSA_OUTPUT="pipewire" (bzw. "pulse") in die Datei config eintragen und Leuchtfeuer neu starten.'],
+  server: ['The card belongs to the sound server. The built-in output plays through it: use "Built-in output" and choose the card in the sound server.', 'Die Karte gehört dem Sound-Server. Die eingebaute Ausgabe spielt über ihn: „Eingebaute Ausgabe“ verwenden und die Karte im Sound-Server wählen.'],
+  failed: ['This card did not play the test tone. The log of leuchtfeuerd says why (Settings > Services).', 'Diese Karte hat den Testton nicht gespielt. Den Grund nennt das Protokoll von leuchtfeuerd (Einstellungen > Dienste).'],
+};
+async function testCard(id) {
+  try {
+    const { problem } = await api('/api/outputs/test', 'POST', { id });
+    if (problem) { toast(tt(...TONE_PROBLEMS[problem]), 'error'); return; }
+    toast(tt('Test tone played', 'Testton gespielt'), 'ok');
+  } catch (e) { toast(friendly(e.message), 'error'); }
+}
 let route = 'overview';
 let setSub = 'sound'; // Unterseite der Einstellungen (#/settings/<sub>); der Rahmen vergleicht sie beim Wechsel
 let draft = {};      // ungespeicherte Änderungen je Ansicht

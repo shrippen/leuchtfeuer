@@ -11,9 +11,11 @@ Announcements can go to all your speakers at once.
 - Update hint: the web interface tells you when a newer release exists, with a link. The speaker asks shrippen.github.io at most once a day; switch it off in Settings > Backup & update or with `LEUCHTFEUER_UPDATE_CHECK=0`.
 - Release signing key: installations without one now offer the key that came with their package in Settings > Backup & update; after you confirm it, updates from the web interface work.
 - Announcements everywhere: the web interface offers "Here / Everywhere" once other speakers are added, the Home Assistant action `leuchtfeuer.announce` has `everywhere`, the API and MQTT take `targets`. No synchronous playback; speakers that are off are named, the others still play.
+- Raspberry Pi and other Linux computers: the setup assistant and Settings show the sound cards by what they are (headphone jack, HDMI, USB, HAT) and play a short test tone on each before you choose one. A card in use by PipeWire or PulseAudio and a missing card are explained.
 
 #### Fixed
 - New installations had no release signing key, so the web interface refused every update. A first installation now sets it.
+- Output to another sound card: the choice was stored as the card number, which can change at a restart. It is now stored by the card's name; an existing choice is converted at start.
 
 ### Deutsch
 
@@ -24,9 +26,11 @@ Durchsagen gehen auf Wunsch an alle Lautsprecher zugleich.
 - Update-Hinweis: Die Weboberfläche weist mit Link auf ein neueres Release hin. Der Lautsprecher fragt höchstens einmal am Tag bei shrippen.github.io nach; abschalten unter Einstellungen > Sichern & Update oder mit `LEUCHTFEUER_UPDATE_CHECK=0`.
 - Signaturschlüssel: Installationen ohne Schlüssel bieten jetzt unter Einstellungen > Sichern & Update den aus ihrem Paket an; nach der Bestätigung gehen Updates aus der Weboberfläche.
 - Durchsagen überall: Die Weboberfläche bietet „Hier / Überall“, sobald andere Lautsprecher eingetragen sind, die Home-Assistant-Aktion `leuchtfeuer.announce` hat `everywhere`, API und MQTT nehmen `targets`. Ohne Gleichlauf; ausgeschaltete Lautsprecher werden genannt, die anderen spielen trotzdem.
+- Raspberry Pi und andere Linux-Rechner: Einrichtungsassistent und Einstellungen zeigen die Soundkarten verständlich (Kopfhörerbuchse, HDMI, USB, HAT) und spielen vor der Wahl auf jeder einen kurzen Testton. Eine von PipeWire oder PulseAudio belegte und eine fehlende Karte werden erklärt.
 
 #### Behoben
 - Neue Installationen hatten keinen Signaturschlüssel, deshalb lehnte die Weboberfläche jedes Update ab. Die Erstinstallation trägt ihn jetzt ein.
+- Ausgabe auf eine andere Soundkarte: Gespeichert wurde die Kartennummer, die beim Neustart wechseln kann. Jetzt wird der Name der Karte gespeichert; eine bestehende Wahl wird beim Start umgestellt.
 
 ## [1.0.4] — 2026-12-06
 
