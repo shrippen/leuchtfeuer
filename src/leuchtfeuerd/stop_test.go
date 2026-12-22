@@ -1,6 +1,9 @@
 package main
 
-import "testing"
+import (
+	"testing"
+	"time"
+)
 
 // "Alles stoppen" beendet auch den Ton des Briefings, nicht nur seine Abfolge (sonst spielt eine Podcast-Folge zu Ende).
 func TestStopAllEndsBriefingSound(t *testing.T) {
@@ -12,6 +15,17 @@ func TestStopAllEndsBriefingSound(t *testing.T) {
 	}
 	if k, _, _, _ := ta.pl.Info(); k != "" {
 		t.Fatalf("spielt noch: %q", k)
+	}
+}
+
+// Stopp, während das Briefing noch lädt und der Player schon frei ist: Danach darf nichts mehr beginnen.
+func TestBriefingStopWhileLoading(t *testing.T) {
+	ta := newTestApp(t, "2026-10-01 07:00:00")
+	b := newBriefing(ta.app)
+	stop := make(chan struct{})
+	close(stop)
+	if b.waitIdle(stop, time.Second) {
+		t.Fatal("nach dem Stopp freigegeben")
 	}
 }
 

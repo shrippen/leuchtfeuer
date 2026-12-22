@@ -389,6 +389,11 @@ func (b *briefing) thenStation(set BriefingSettings) (string, int) {
 func (b *briefing) waitIdle(stop chan struct{}, max time.Duration) bool {
 	deadline := time.Now().Add(max)
 	for time.Now().Before(deadline) {
+		select {
+		case <-stop: // zuerst prüfen: Stop leert auch den Player
+			return false
+		default:
+		}
 		k, _, _, _ := b.a.pl.Info()
 		if k == "" {
 			return true
@@ -396,11 +401,7 @@ func (b *briefing) waitIdle(stop chan struct{}, max time.Duration) bool {
 		if k != "briefing" {
 			return false
 		}
-		select {
-		case <-stop:
-			return false
-		case <-time.After(100 * time.Millisecond):
-		}
+		time.Sleep(100 * time.Millisecond)
 	}
 	return false
 }

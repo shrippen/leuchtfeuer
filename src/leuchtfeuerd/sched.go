@@ -294,7 +294,7 @@ func (s *scheduler) endRun(restore bool) *alarmRun {
 			close(r.rampStop)
 		}
 	}
-	if k, _, _, _ := s.app.pl.Info(); k == "alarm" || k == "briefing" {
+	if k, _, _, _ := s.app.pl.Info(); k == "alarm" {
 		s.app.pl.Stop()
 	}
 	s.app.led.Off()
