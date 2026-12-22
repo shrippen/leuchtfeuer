@@ -6,7 +6,7 @@ import (
 )
 
 // btagent schreibt seinen Zustand nach /run/leuchtfeuer-bt-state.json (Pairing-Fenster offen oder nicht) und nimmt
-// Befehle über das WAMP-Thema "leuchtfeuer.bt.pairing" entgegen ("toggle" | "open" | "close").
+// Befehle über das Ereignis "bt-pairing" des lokalen Busses entgegen ("toggle" | "open" | "close").
 
 type btState struct {
 	Open  bool  `json:"open"`

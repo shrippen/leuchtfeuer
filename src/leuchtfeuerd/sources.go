@@ -14,13 +14,13 @@ import (
 // Woher die Zustände kommen:
 //   - Spotify (librespot --onevent) und AirPlay (shairport-sync sessioncontrol): `leuchtfeuerd -source-event ...` schickt
 //     das Ereignis über /run/leuchtfeuer-events.sock (events.go); AirPlay-Titel kommen aus der Metadaten-Pipe (airplay.go).
-//   - Bluetooth (btagent, AVRCP) und Cast (castrecv): WAMP-Ereignis "leuchtfeuer.source.state".
+//   - Bluetooth (btagent, AVRCP) und Cast (castrecv): POST /source über den lokalen Bus (bus.go).
 //   - Webradio: der eigene Player.
 //   - UPnP, Sendspin, Tidal, Snapcast melden nichts: sie gelten als spielend, solange ihr Prozess das ALSA-Gerät offen
 //     hat (Suche in /proc/*/fd nach /dev/snd/pcm*p, Zuordnung über die Prozess-Eltern zum Dienst).
 //
 // Quellen-Regel "last" (Standard): Beginnt eine Quelle zu spielen, haben die anderen Pause. Bluetooth und Cast halten
-// selbst an ("leuchtfeuer.source.claim"), das Webradio stoppt, die übrigen werden über ihren Quellen-Regler stummgeschaltet
+// selbst an (Bus-Ereignis "claim"), das Webradio stoppt, die übrigen werden über ihren Quellen-Regler stummgeschaltet
 // (sie lassen sich von außen nicht anhalten). Endet die neue Quelle, kommen die stummgeschalteten nach 5 s wieder.
 // "mix": alle spielen gleichzeitig (altes Verhalten).
 //

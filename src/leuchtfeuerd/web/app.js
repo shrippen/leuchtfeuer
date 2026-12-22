@@ -23,8 +23,8 @@ function render() {
 // Kopfzeile und die laufende Aktualisierung der offenen Seite
 function tick() {
   if (!S) return;
-  const link = S.device ? S.device.link : 'audio-ui';
-  $('#conn').innerHTML = !link ? esc(S.device.model || '') : S.wamp ? T('connected', 'verbunden') : T(`${link} not reachable`, `${link} nicht erreichbar`);
+  const dev = S.device || {}, link = dev.link;
+  $('#conn').innerHTML = !link ? esc(dev.model || '') : dev.linkOK ? T('connected', 'verbunden') : T(`${link} not reachable`, `${link} nicht erreichbar`);
   $$('#tabs [data-r="buttons"]').forEach(b => b.classList.toggle('hidden', !can('buttons')));
   if (route === 'buttons' && !can('buttons')) location.hash = '#/';
   $('#brand').textContent = S.name;

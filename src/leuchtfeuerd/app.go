@@ -251,7 +251,7 @@ func (a *app) runButton(name, val string, set Settings) {
 	if action == "" && val != "double" && val != "triple" {
 		action = set.Buttons[name]["short"]
 	}
-	// Drehrad und Bluetooth-Knopf bearbeiten audio-ui bzw. btagent selbst
+	// Drehrad und Bluetooth-Knopf bearbeiten die Hersteller-Software bzw. btagent selbst
 	if name == "volumeup" || name == "volumedown" || name == "bluetooth" {
 		action = ""
 	}

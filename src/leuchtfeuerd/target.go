@@ -10,7 +10,7 @@ import (
 // Zielgeräte. Leuchtfeuer selbst (Wecker, Radio, Quellen, Klang, Briefing, Weboberfläche, Home Assistant ...) kennt
 // kein bestimmtes Gerät; ein Zielgerät liefert nur, was es hat:
 //
-//   - Pflicht: Lautstärke und Stumm (audioCtl). Entweder führt die Hersteller-Software sie (Invoke: audio-ui,
+//   - Pflicht: Lautstärke und Stumm (audioCtl). Entweder führt die Hersteller-Software sie (Invoke: mit
 //     Drehrad) und leuchtfeuerd spiegelt ihren Regler auf "Leuchtfeuer Music" (MirrorCtl), oder leuchtfeuerd führt
 //     sie selbst und schreibt "Leuchtfeuer Music" direkt (generic).
 //   - Erweiterung Tasten: Das Gerät meldet Tastendrücke (a.onButton); Tastenbelegung und Mehrfachdruck sind allgemein.
@@ -117,7 +117,7 @@ type deviceStatus struct {
 	ID           string   `json:"id"`
 	Model        string   `json:"model"`
 	Capabilities []string `json:"capabilities"`
-	Link         string   `json:"link"`   // z. B. "audio-ui (WAMP)"; leer = keine Hersteller-Software
+	Link         string   `json:"link"`   // Name der Verbindung zur Hersteller-Software; leer = keine
 	LinkOK       bool     `json:"linkOK"` // verbunden
 }
 
