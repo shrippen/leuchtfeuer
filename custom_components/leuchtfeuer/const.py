@@ -58,6 +58,7 @@ SOURCES: Final = [
     "tidal",
     "snapcast",
     "radio",
+    "group",
     "alarm",
     "announce",
     "briefing",
@@ -73,3 +74,4 @@ ATTR_URL: Final = "url"
 ATTR_TONE: Final = "tone"
 ATTR_VOLUME: Final = "volume"
 ATTR_ACTION: Final = "action"
+ATTR_EVERYWHERE: Final = "everywhere"

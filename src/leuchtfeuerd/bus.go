@@ -20,10 +20,11 @@ import (
 //	              claim {source}           eine Quelle beginnt zu spielen: die anderen halten an (Quellen-Regel)
 //	              bt-pairing {action}      open | close | toggle (Oberfläche, Home Assistant, Aktion)
 //	              bt-control {action}      play | pause | stop | next | previous
+//	              cast-control {action}    play | pause (Player-Tasten, control.go)
 //	              button {name, value}     Taste am Gerät (nur Geräte mit Tasten)
 //	GET  /state   {volume, muted, known}
 //	POST /volume  {volume} | {delta} | {muted}
-//	POST /source  {name, state, title, artist, album}   Zustand einer Quelle ("Läuft gerade")
+//	POST /source  {name, state, title, artist, album, controls}   Zustand einer Quelle ("Läuft gerade")
 //	POST /ring    {animation, repeat}  Animation mit eigenem Namen (bt_open, bt_closed ...); ohne Ring ohne Wirkung
 //	POST /bt      {devices, scanning, busy, error}  Bluetooth-Geräte für die Ausgabe an einen Lautsprecher (btagent);
 //	              Antwort {ok, want}: Adresse des Lautsprechers, mit dem verbunden sein soll ("" = keiner)
@@ -102,13 +103,17 @@ func (b *localBus) handler() http.Handler {
 		return fmt.Errorf("volume, delta oder muted nötig")
 	})
 	post("/source", func(r *http.Request) error {
-		var v struct{ Name, State, Title, Artist, Album string }
+		var v struct {
+			Name, State, Title, Artist, Album string
+			Controls                          []string
+		}
 		if err := decode(r, &v); err != nil {
 			return err
 		}
 		if v.Name == "" {
 			return fmt.Errorf("name nötig")
 		}
+		b.a.src.SetControls(v.Name, v.Controls)
 		b.a.src.Update(v.Name, v.State, map[string]string{"title": v.Title, "artist": v.Artist, "album": v.Album})
 		return nil
 	})

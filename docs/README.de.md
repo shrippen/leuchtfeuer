@@ -23,23 +23,25 @@ Nach der Installation erscheint das Gerät unter seinem Namen in:
 
 | Was | Wie | Hinweise |
 |---|---|---|
-| **Spotify Connect** | [librespot](https://github.com/librespot-org/librespot) | braucht ein Spotify-Premium-Konto |
 | **UPnP / DLNA-Renderer** | [gmrender-resurrect](https://github.com/hzeller/gmrender-resurrect) | z. B. mit Symfonium, BubbleUPnP, foobar2000 |
 | **Sendspin** (Music Assistant) | eigener Player auf [sendspin-cpp](https://github.com/Sendspin/sendspin-cpp) | verschlüsselt; Kopplung mit einem Code aus der Weboberfläche; braucht ein aktuelles Music Assistant |
-| **AirPlay** (AirPlay 1) | [shairport-sync](https://github.com/mikebrady/shairport-sync) | iPhone, iPad, Mac; AirPlay 2 wird nicht unterstützt (Multiroom: Snapcast oder Sendspin) |
+| **AirPlay** (AirPlay 1) | [shairport-sync](https://github.com/mikebrady/shairport-sync) | iPhone, iPad, Mac; AirPlay 2 nur auf Raspberry Pi oder PC, als [Modul](INSTALL.de.md#airplay-2-optionales-modul) (Multiroom sonst: Snapcast oder Sendspin) |
+| **Spotify Connect** | [librespot](https://github.com/librespot-org/librespot) | braucht ein Spotify-Premium-Konto. Manche Konten, vor allem neue, lehnt Spotify ab ([librespot #1649](https://github.com/librespot-org/librespot/issues/1649)); daran kann Leuchtfeuer nichts ändern |
 | **Google Cast** (Audio) | eigene Empfänger-Nachbildung (`src/castrecv`) | nur für Sender ohne Geräteprüfung durch Google: Music Assistant, Home Assistant, VLC, pychromecast. **Nicht** YouTube / Spotify-Cast / Chrome-Tab |
 | **Snapcast** (optional) | [snapclient](https://github.com/badaix/snapcast) | Multiroom synchron mit anderen Snapcast-Lautsprechern; anfangs aus, braucht deinen snapserver |
+| **Gruppen** | [Snapcast](https://github.com/badaix/snapcast), eingebaut | mehrere Leuchtfeuer spielen synchron dieselbe Musik, eingerichtet in der Weboberfläche |
 | **Bluetooth-A2DP-Empfänger** | BlueZ + bluez-alsa + eigener Agent (`src/btagent`) | Kopplungsfenster aus der Weboberfläche, aus Home Assistant oder per Taste; merkt sich Kopplungen, Handy-Lautstärke bleibt synchron |
 | **Tidal Connect** (optional, nur ARM) | proprietäres iFi-Programm | **nicht für dein Gerät lizenziert**, kann gesperrt werden – nur auf Wunsch, nie in einem Paket: Invoke siehe [INVOKE.de.md](INVOKE.de.md#risiken), sonst als Modul, siehe [INSTALL.de.md](INSTALL.de.md) |
 
-Der Ton kann auch an eine andere Soundkarte (HDMI, USB) oder einen **Bluetooth-Lautsprecher** gehen (Einstellungen > Ausgabe).
+Der Ton kann auch an eine andere Soundkarte (HDMI, USB) oder einen **Bluetooth-Lautsprecher** gehen (Einstellungen > Ausgabe). Auf dem Raspberry Pi spielt der Einrichtungsassistent auf jeder Soundkarte einen Testton.
 
 ## Weboberfläche
 
 Port 80 auf dem Invoke, sonst 8080; optional HTTPS, Design [Kante](https://github.com/shrippen/Kante), Englisch/Deutsch, live
 aktualisiert. Beim ersten Start fragt ein **Einrichtungsassistent** nach Name, Zeitzone, Ort, Sendern und Home Assistant.
 
-- **Läuft gerade** (Titel und Interpret von Spotify, AirPlay, Bluetooth, Cast, Webradio) und Lautstärke
+- **Läuft gerade** (Titel und Interpret von Spotify, AirPlay, Bluetooth, Cast, Webradio; Titelbild bei AirPlay und Spotify),
+  Pause, Weiter und Springen, wo die Quelle es kann (Bluetooth, Webradio; Cast: Pause und Weiter), und Lautstärke
 - **Webradio** mit **Sendersuche** (radio-browser.info) und Lieblingssendern auf Tasten
 - **Wecker** (Anstieg, Schlummern, Radio, Signalton oder jede Stream-Adresse, nicht an Feiertagen, einmal aussetzen,
   Ausblenden), **Timer** und ein **Schlummertimer**
@@ -49,10 +51,10 @@ aktualisiert. Beim ersten Start fragt ein **Einrichtungsassistent** nach Name, Z
 - **Klang** (Bass, Höhen, Loudness, Nachtmodus, wirkt sofort) und eine **Raumkorrektur**, mit dem Handy gemessen
 - eine **Quellen-Regel** (die neueste Quelle spielt, die anderen blenden aus und pausieren), **Lautstärkegrenzen** und ein
   **Pegelausgleich** je Quelle
-- **Durchsagen** über die Musik (Sprachausgabe, Türklingel)
+- **Durchsagen** über die Musik (Sprachausgabe, Türklingel), auf diesem oder allen eingetragenen Lautsprechern
 - **Home Assistant**: MQTT-Erkennung (Lautstärke, Stumm, Webradio, Bluetooth-Kopplung, Timer, Wecker-Tasten, Durchsagen,
   Läuft gerade, Sensoren), eine [eigene Integration](HOMEASSISTANT.md) mit echtem Mediaplayer und ein **Sprach-Satellit**
-  für Assist (Wyoming, optional, mit Mikrofon)
+  für Assist (Wyoming, optional, mit Mikrofon); per Sprache gestellte Timer klingeln am Lautsprecher
 - der **WLAN-Wächter** (misst die echte Verbindungsqualität und wechselt zu einem besseren Access Point desselben Netzes)
 - **Dienste an/aus**, **Sichern und Wiederherstellen**, ein **Diagnosepaket**, **signierte Updates mit automatischem Rückfall**
 - eine Übersicht **anderer Leuchtfeuer** (Einstellungen kopieren, Updates anstoßen)
@@ -95,7 +97,7 @@ Schritt). Alles steht in **[INVOKE.de.md](INVOKE.de.md)**.
 
 - Tests ohne Gerät: `tests/run.sh` (Go mit Race-Detector, Shell, Klang-Plugin, Weboberfläche, Home-Assistant-Integration;
   läuft auch in der CI). Auf einem Gerät: `scripts/smoke.sh`.
-- Demo-Modus für Screenshots (ohne Gerät, Demodaten „Studio Weber“): `demo/start.sh`.
+- Demo-Modus für Screenshots (ohne Gerät, Demodaten „Studio Weber“): `demo/start.sh`; `LEUCHTFEUER_TARGET=generic` zeigt statt des Invoke einen Raspberry Pi.
 - Releases: ein Paket je Zielgerät, signiert (`tools/make-release.sh`, `.github/workflows/release.yml`, auf GitHub).
 
 ## Rechtliches
@@ -105,7 +107,12 @@ Schritt). Alles steht in **[INVOKE.de.md](INVOKE.de.md)**.
   deiner Distribution.
 - Der Cast-Empfänger ist eine **eigenständige Nachbildung** des Cast-Protokolls, keine Google-Software.
 - Release-Pakete enthalten keine Hersteller-Firmware und kein Tidal; Updates aus der Weboberfläche werden nur mit gültiger
-  Ed25519-Signatur (`UPDATE_PUBKEY`) angenommen, ein fehlerhaftes Update wird zurückgenommen.
+  Ed25519-Signatur (`UPDATE_PUBKEY`) angenommen, ein fehlerhaftes Update wird zurückgenommen. Neue Installationen
+  bekommen den Schlüssel aus `docs/release-key.pub`; bestehende bieten ihn unter Einstellungen > Sichern & Update zur
+  Bestätigung an.
+- Update-Hinweis: Der Lautsprecher ruft höchstens einmal am Tag `https://shrippen.github.io/versions.json` ab (einfaches
+  GET ohne Parameter) und weist auf ein neueres Release hin; installiert wird nichts. Abschalten: Einstellungen >
+  Sichern & Update, oder `LEUCHTFEUER_UPDATE_CHECK="0"` in der Datei `config` (oder in der Umgebung des Dienstes).
 - Invoke: Flashen kann den Lautsprecher unbrauchbar machen, und Tidal Connect ist für ihn nicht lizenziert – siehe
   [INVOKE.de.md](INVOKE.de.md#risiken).
 

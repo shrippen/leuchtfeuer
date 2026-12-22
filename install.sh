@@ -54,8 +54,8 @@ while [ $# -gt 0 ]; do
   esac
 done
 run(){ if [ $DRY = 1 ]; then echo "[dry-run] $*"; else "$@"; fi; }
-# value of KEY="value" from a settings text (never executes anything)
-cfgval(){ printf '%s\n' "$2" | sed -n "s/^$1=\"\(.*\)\"\$/\1/p" | head -1; }
+# value of KEY="value" or KEY='value' from a settings text (never executes anything)
+cfgval(){ printf '%s\n' "$2" | sed -n "s/^$1=\([\"']\)\(.*\)\1\$/\2/p" | head -1; }
 
 STAGE=$(mktemp -d); trap 'rm -rf "$STAGE"' EXIT
 
@@ -221,13 +221,18 @@ scripts/set-web-password.sh ändern."
 fi
 WEBPASS_SHOW=0
 if [ -z "$WEBPASS" ] && [ "$MODE" = first ]; then WEBPASS=$(head -c 12 /dev/urandom | od -An -tx1 | tr -d ' \n'); WEBPASS_SHOW=1; fi
-# a replaced settings file would lose the existing hash: carry it over
+# a replaced settings file would lose the existing hash and update key: carry them over (the template has empty lines)
 if [ "$MODE" = update ] && [ -n "$CONFIG" ]; then
-  oldhash=$(cfgval WEB_PASSWORD_HASH "$(sshd 'cat /data/leuchtfeuer/config' 2>/dev/null || true)")
-  if [ -n "$oldhash" ] && ! grep -q '^WEB_PASSWORD_HASH=' "$CONFIG"; then
+  cur=$(sshd 'cat /data/leuchtfeuer/config' 2>/dev/null || true)
+  for k in WEB_PASSWORD_HASH UPDATE_PUBKEY; do
+    old=$(cfgval $k "$cur")
+    # only a missing or really empty line is replaced, whatever the quotes
+    if [ -z "$old" ] || grep -Eq "^[[:space:]]*(export[[:space:]]+)?$k=" <(grep -Ev "^[[:space:]]*(export[[:space:]]+)?$k=(\"\"|'')?([[:space:]]+#.*)?[[:space:]]*\$" "$CONFIG"); then continue; fi
     [ "$CONFIG" = "$STAGE/config.chosen" ] || { cp "$CONFIG" "$STAGE/config.chosen"; CONFIG="$STAGE/config.chosen"; }
-    printf 'WEB_PASSWORD_HASH="%s"\n' "$oldhash" >> "$CONFIG"
-  fi
+    sed -i "/^$k=/d" "$CONFIG"
+    [ -z "$(tail -c 1 "$CONFIG")" ] || echo >> "$CONFIG"   # the file may end without a line break
+    printf '%s="%s"\n' $k "$old" >> "$CONFIG"
+  done
 fi
 
 # ====================================================================== Tidal
@@ -264,7 +269,7 @@ need=(build/dropbear/dropbearmulti build/librespot/librespot build/gmrender/gmed
       build/sendspin/sendspin-player build/sendspin/sendspin-player.commit build/castrecv/castrecv build/btagent/btagent
       build/bluez/bluetoothd build/bluez/bluealsa build/bluez/bluealsa-aplay build/bluez/hciconfig
       build/bluez/hcitool build/bluez/lib/libsbc.so.1 build/shim/avahi-user-shim.so build/leuchtfeuerd/leuchtfeuerd build/shairport/shairport-sync build/viztap/leuchtfeuer-viz-tap.so
-      build/viztap/leuchtfeuer-eq.so build/snapclient/snapclient)
+      build/viztap/leuchtfeuer-eq.so build/viztap/leuchtfeuer-pipe.so build/snapclient/snapclient build/snapclient/snapserver)
 if [ "$TIDAL" = 1 ]; then need+=(build/tidal/bin/tidal_connect_application build/tidal/cert/IfiAudio_ZenStream.dat); fi
 missing=(); [ -n "$PREBUILT" ] || for f in "${need[@]}"; do [ -e "$f" ] || missing+=("$f"); done
 if [ ${#missing[@]} -gt 0 ]; then
@@ -330,16 +335,13 @@ assemble(){
   # eigene Firewall-Ports: nur bei der Erstinstallation die (leere) Vorlage, sonst bleibt die Datei des Nutzers
   [ "$MODE" = first ] && cp "$d/ports.local" "$S/ports.local"
   [ "$MODE" = first ] && cp "$KEY" "$S/authorized_keys"
-  # Updates aus der Weboberfläche: öffentlicher Release-Schlüssel, falls einer im Repo steht und die config neu ist
-  local pub; pub=$(grep -v '^#' docs/release-key.pub 2>/dev/null | head -n 1 || true)
-  if [ -n "$pub" ] && [ -f "$S/config" ] && ! grep -q '^UPDATE_PUBKEY=' "$S/config"; then
-    printf 'UPDATE_PUBKEY="%s"\n' "$pub" >> "$S/config"
-  fi
   return 0
 }
 assemble
 if [ "$MODE" = first ]; then
   [ -n "$CONFIG" ] || { CONFIG=device/leuchtfeuer/config.example; cp "$CONFIG" "$STAGE/data/config"; }
+  # Updates aus der Weboberfläche: nur eine Erstinstallation bekommt den Prüfschlüssel der Releases still
+  scripts/set-update-key.sh "$STAGE/data/config"
 fi
 
 # ====================================================================== summary and confirmation

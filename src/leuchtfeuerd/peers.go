@@ -15,7 +15,6 @@ import (
 	"net/http"
 	"net/url"
 	"os"
-	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -67,7 +66,7 @@ type peerHub struct {
 	mu    sync.Mutex
 	found map[string]foundPeer
 	id    string
-	stopZ []func()
+	mdns  *mdnsHub // Anmeldungen (mdns.go)
 
 	statusFn func() []peerStatus // Demo-Modus
 }
@@ -78,7 +77,7 @@ func newPeerHub(a *app) *peerHub {
 	if id == "" {
 		id = "leuchtfeuer"
 	}
-	return &peerHub{a: a, found: map[string]foundPeer{}, id: id}
+	return &peerHub{a: a, found: map[string]foundPeer{}, id: id, mdns: newMdnsHub()}
 }
 
 func normPeerURL(u string) (string, error) {
@@ -121,17 +120,23 @@ func peerClient(fp string, seen *string) *http.Client {
 			}},
 		DialContext:         (&net.Dialer{Timeout: 4 * time.Second}).DialContext,
 		TLSHandshakeTimeout: 4 * time.Second,
+		DisableKeepAlives:   true, // jeder Aufruf baut einen eigenen Transport: die Verbindung bliebe sonst auf beiden Geräten offen
 	}
 	return &http.Client{Transport: tr, Timeout: 8 * time.Second}
 }
 
 func (h *peerHub) call(p Peer, method, path string, body any, out any) error {
+	return h.callCtx(context.Background(), p, method, path, body, out)
+}
+
+// callCtx: wie call, mit eigener (kürzerer) Frist über ctx.
+func (h *peerHub) callCtx(ctx context.Context, p Peer, method, path string, body any, out any) error {
 	var rd io.Reader
 	if body != nil {
 		b, _ := json.Marshal(body)
 		rd = bytes.NewReader(b)
 	}
-	req, err := http.NewRequest(method, p.URL+path, rd)
+	req, err := http.NewRequestWithContext(ctx, method, p.URL+path, rd)
 	if err != nil {
 		return err
 	}
@@ -324,46 +329,18 @@ func (h *peerHub) Announce(port int, tlsOn bool) {
 		scheme = "https"
 	}
 	txt := []string{"name=" + name, "version=" + h.a.version, "id=" + h.id, "scheme=" + scheme}
-	ifs := mdnsIfaces()
-	srv, err := zeroconf.Register("Leuchtfeuer-"+h.id, "_leuchtfeuer._tcp", "local.", port, txt, ifs)
-	if err != nil {
-		log.Printf("mDNS (_leuchtfeuer._tcp): %v", err)
-		return
-	}
-	h.mu.Lock()
-	h.stopZ = append(h.stopZ, srv.Shutdown)
-	h.mu.Unlock()
+	h.mdns.Announce(mdnsService{Instance: "Leuchtfeuer-" + h.id, Type: "_leuchtfeuer._tcp", Port: port, Text: txt})
 }
 
-// WyomingZeroconf: Anmeldung des Sprachassistenten (für voiceSat.zc).
-func (h *peerHub) WyomingZeroconf(port int) func() {
-	srv, err := zeroconf.Register(h.id, "_wyoming._tcp", "local.", port, nil, mdnsIfaces())
-	if err != nil {
-		log.Printf("mDNS (_wyoming._tcp): %v", err)
-		return func() {}
-	}
-	return srv.Shutdown
+// AnnounceWyoming meldet den Sprachassistenten an (für voiceSat.zc).
+func (h *peerHub) AnnounceWyoming(port int) func() {
+	return h.mdns.Announce(mdnsService{Instance: h.id, Type: "_wyoming._tcp", Port: port})
 }
 
-func hasIPv4(addrs []net.Addr) bool {
-	for _, a := range addrs {
-		if n, ok := a.(*net.IPNet); ok && n.IP.To4() != nil {
-			return true
-		}
-	}
-	return false
-}
-
-// mdnsIfaces: das WLAN, wenn es verbunden ist, sonst alle Schnittstellen (Kabel).
-func mdnsIfaces() []net.Interface {
-	ni, err := net.InterfaceByName(hw.WifiIface)
-	if err != nil {
-		return nil
-	}
-	if addrs, err := ni.Addrs(); err != nil || !hasIPv4(addrs) {
-		return nil
-	}
-	return []net.Interface{*ni}
+// AnnounceSendspin lädt Sendspin-Server ein, sich mit dem Empfänger zu verbinden (für sendspinHub.announce).
+func (h *peerHub) AnnounceSendspin(port int) func() {
+	txt := []string{"path=/sendspin", "name=" + h.a.cfg.Get("DEVICE_NAME", hw.DefaultName)}
+	return h.mdns.Announce(mdnsService{Instance: "Leuchtfeuer-" + h.id, Type: "_sendspin._tcp", Port: port, Text: txt})
 }
 
 // Browse sucht alle 2 Minuten 4 s lang nach anderen Leuchtfeuern.
@@ -432,27 +409,4 @@ func (h *peerHub) Found() []foundPeer {
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].Name < out[j].Name })
 	return out
-}
-
-// mdnsAddrs: die IPv4-Adressen dieser Schnittstellen. zeroconf legt sie beim Anmelden fest; ändern sie sich, muss man
-// neu anmelden.
-func mdnsAddrs() string {
-	ifs := mdnsIfaces()
-	if ifs == nil {
-		ifs, _ = net.Interfaces()
-	}
-	var out []string
-	for _, ni := range ifs {
-		if ni.Flags&net.FlagUp == 0 || ni.Flags&net.FlagLoopback != 0 {
-			continue
-		}
-		addrs, _ := ni.Addrs()
-		for _, a := range addrs {
-			if n, ok := a.(*net.IPNet); ok && n.IP.To4() != nil {
-				out = append(out, n.IP.String())
-			}
-		}
-	}
-	slices.Sort(out)
-	return strings.Join(out, " ")
 }

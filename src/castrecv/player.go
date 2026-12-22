@@ -145,6 +145,16 @@ func (p *player) resume() {
 	p.onChange()
 }
 
+// control führt eine Player-Taste von leuchtfeuerd aus (Ereignis "cast-control").
+func (p *player) control(action string) {
+	switch action {
+	case "pause":
+		p.pause()
+	case "play":
+		p.resume()
+	}
+}
+
 // status liefert das Element für MEDIA_STATUS (nil, wenn noch nie etwas geladen wurde).
 func (p *player) status(vol float64, muted bool) map[string]any {
 	p.mu.Lock()
@@ -189,7 +199,8 @@ func splitLines(data []byte, atEOF bool) (int, []byte, error) {
 	return 0, nil, nil
 }
 
-// report liefert Zustand und Titel für leuchtfeuerd: state playing | paused | buffering | idle.
+// report liefert Zustand, Titel und Tasten für leuchtfeuerd: state playing | paused | buffering | idle. Springen
+// zum nächsten Stück kann nur der Sender, daher nur Pause bzw. Weiter.
 func (p *player) report() map[string]any {
 	p.mu.Lock()
 	defer p.mu.Unlock()
@@ -197,6 +208,7 @@ func (p *player) report() map[string]any {
 	if st["state"] == "" {
 		st["state"] = "idle"
 	}
+	st["controls"] = map[string][]string{"PLAYING": {"pause"}, "PAUSED": {"play"}}[p.state]
 	if md, ok := p.media["metadata"].(map[string]any); ok {
 		for from, to := range map[string]string{"title": "title", "artist": "artist", "albumName": "album"} {
 			if v, ok := md[from].(string); ok {

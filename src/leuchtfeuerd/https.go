@@ -308,6 +308,18 @@ func (m *httpsMgr) onEvent(_ context.Context, event string, data map[string]any)
 	return nil
 }
 
+// selfFingerprint: Fingerabdruck des eigenen Zertifikats ("" = nur HTTP).
+func (m *httpsMgr) selfFingerprint() string {
+	if m == nil {
+		return ""
+	}
+	c, err := x509.ParseCertificate(m.self.Certificate[0])
+	if err != nil {
+		return ""
+	}
+	return certFP(c)
+}
+
 // GetCertificate: für den Let's-Encrypt-Namen dessen Zertifikat, sonst (IP-Adresse, .lan, noch nicht abgeholt) das eigene.
 func (m *httpsMgr) GetCertificate(hello *tls.ClientHelloInfo) (*tls.Certificate, error) {
 	// ohne Verbindung (nur in Tests denkbar) nicht an certmagic: das greift bei fehlendem Zertifikat auf hello.Conn zu

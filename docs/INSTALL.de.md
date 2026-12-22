@@ -108,12 +108,32 @@ sudo systemctl disable --now shairport-sync gmediarender snapclient
 | Empfänger | Programm | Hinweise |
 |---|---|---|
 | Spotify Connect | `librespot`, im Paket enthalten | braucht Spotify Premium |
-| AirPlay 1 | `shairport-sync` | |
+| AirPlay 1 | `shairport-sync` | AirPlay 2 als Modul, siehe unten |
 | UPnP / DLNA | `gmediarender` (gmrender-resurrect) | |
 | Snapcast | `snapclient` | anfangs aus; `SNAPCAST_SERVER` setzen |
 | Sendspin (Music Assistant) | `sendspin-player`, im Paket enthalten | Music Assistant findet den Lautsprecher von selbst; sonst `SENDSPIN_SERVER` setzen |
 | Cast (für Music Assistant, Home Assistant, VLC) | `castrecv`, im Paket enthalten | |
 | Bluetooth A2DP | `bluetoothd` und bluez-alsa des Systems (`sudo apt install bluez bluez-alsa-utils`) | dessen eigene Wiedergabe abschalten (`sudo systemctl disable --now bluealsa-aplay`), dann Bluetooth unter Einstellungen > Dienste einschalten; Leuchtfeuer ergänzt seinen Agenten |
+
+### AirPlay 2 (optionales Modul)
+
+Der Empfänger von Debian und Raspberry Pi OS spricht AirPlay 1: ein Lautsprecher zur Zeit. Mit dem Modul gruppieren iPhone
+und Mac Leuchtfeuer mit HomePods, Apple TVs und anderen AirPlay-2-Lautsprechern. Es läuft ab Debian 12, nicht auf dem Invoke.
+Du baust es selbst, auf einem PC mit Docker:
+
+```sh
+tools/make-airplay2-module.sh arm64      # oder armv7 (32-Bit-System), amd64 -> dist/leuchtfeuer-airplay2-<version>-arm64.tar.gz
+# auf dem Gerät:
+sudo sh /opt/leuchtfeuer/setup.sh --module leuchtfeuer-airplay2-<version>-arm64.tar.gz
+sudo sh /opt/leuchtfeuer/setup.sh --remove-module airplay2                # zurück zu AirPlay 1
+```
+
+- Das Modul bringt [Shairport Sync](https://github.com/mikebrady/shairport-sync) mit AirPlay 2 und dessen Uhrendienst
+  [nqptp](https://github.com/mikebrady/nqptp). nqptp braucht die UDP-Ports 319 und 320 für sich allein.
+- Mit `FIREWALL="on"` braucht AirPlay 2 auch die Ports, die Linux selbst wählt: `tcp 32768:60999` und `udp 32768:60999` in
+  `/opt/leuchtfeuer/ports.local` eintragen. Das öffnet jedes Programm, das dort lauscht; mit dem Modul auch die Zeilen entfernen.
+- FFmpeg, OpenSSL und andere Bibliotheken sind fest eingebaut, Updates des Systems erreichen sie nicht. Dafür ab und zu
+  `git pull`, das Modul neu bauen und wieder einrichten.
 
 ### Tidal Connect (optionales Modul, nur ARM)
 
@@ -140,9 +160,30 @@ geht: HTTPS läuft über eine aktuelle curl mit mbedTLS, sein eigenes TLS über 
 Debian-Sicherheitsupdates (SSLv3 bleibt aus), FFmpeg 3.4.13 ist ohne Netzwerk und TLS gebaut. Das Programm selbst lässt
 sich nicht aktualisieren; es lauscht im Netz auf Port 2019/tcp.
 
+### Gruppen: dieselbe Musik in mehreren Räumen
+
+Mehrere Leuchtfeuer können gleichzeitig dieselbe Musik spielen. Jeder Lautsprecher braucht `snapclient`, der leitende
+auch `snapserver`. Deren eigene Systemdienste braucht es nicht, sie würden die Soundkarte belegen:
+
+```sh
+sudo apt install snapclient snapserver
+sudo systemctl disable --now snapclient snapserver
+```
+
+Die anderen Lautsprecher unter **Lautsprecher** eintragen, in der Karte **Gruppe** wählen und **Gemeinsam spielen**
+drücken. Ein Raspberry Pi leitet vor einem Invoke; unter Gleichen leitet der, den du gerade bedienst.
+
+- Was auf dem leitenden Lautsprecher spielt, spielt auf allen, rund eine Sekunde später. Webradio, Spotify, AirPlay und
+  die anderen Quellen gehen an den leitenden Lautsprecher.
+- Lautstärke, Wecker, Timer, Durchsagen und Briefing bleiben je Raum. Wecker, Timer und Briefing auf dem leitenden
+  Lautsprecher beenden dessen Webradio und damit das der Gruppe; ein Sender nach einem von Hand gestarteten Briefing spielt in allen Räumen.
+- Die anderen müssen den leitenden über TCP-Port 1714 und seine Weboberfläche erreichen. Der Ton ist nicht verschlüsselt.
+- Die Gruppe gilt, bis du sie auflöst oder der leitende Lautsprecher neu startet. Ist er eine Minute lang nicht
+  erreichbar, spielen die anderen wieder für sich.
+
 ## 4. Erster Start
 
-`http://<gerät>:8080/` öffnen und anmelden. Eine frische Installation beginnt mit dem **Einrichtungsassistenten**: Name,
+`http://<gerät>:8080/` öffnen und anmelden. Eine frische Installation beginnt mit dem **Einrichtungsassistenten**: Name, Soundkarte (auf jeder einen Testton abspielen und die hörbare wählen; später auch unter Einstellungen > Lautsprecher & Ausgabe),
 Zeitzone und Feiertage, Ort für das Wetter, ein paar Webradio-Sender und ob du Home Assistant nutzt. Danach erscheint das
 Gerät unter seinem Namen in Spotify, AirPlay, UPnP-Apps und Music Assistant.
 
@@ -154,13 +195,14 @@ Weboberfläche gebraucht wird:
 | Einstellung | Bedeutung |
 |---|---|
 | `ALSA_CARD` | Soundkarte für Ausgabe und Lautstärke (Nummer oder Name aus `aplay -l`) |
-| `ALSA_OUTPUT` | `"pipewire"` oder `"pulse"`, wenn ein Sound-Server die Karte belegt (Desktop-Systeme) |
+| `ALSA_OUTPUT` | `"pipewire"` oder `"pulse"`, wenn ein Sound-Server die Karte belegt (Desktop-Systeme); wirkt nur bei „Eingebaute Ausgabe“, nach einem Neustart |
 | `WEB_PORT`, `WEB_TLS` | Port der Weboberfläche; HTTPS: `on` (eigenes Zertifikat) oder `acme` (Let's Encrypt, `ACME_*`, siehe `config.example`; auch System > HTTPS) |
 | `WIFI_IFACE` | Netzwerk-Schnittstelle (leer = die der Standardroute) |
 | `SERVICE_<NAME>` | welche Empfänger laufen (auch unter Einstellungen > Dienste) |
 | `SNAPCAST_SERVER`, `SENDSPIN_SERVER` | Server, wenn sie nicht von selbst gefunden werden |
 | `FIREWALL` | `on` baut eine iptables-Kette für die eingeschalteten Dienste (anfangs aus) |
-| `UPDATE_PUBKEY` | Signaturschlüssel der Releases für Updates aus der Weboberfläche |
+| `UPDATE_PUBKEY` | Signaturschlüssel der Releases für Updates aus der Weboberfläche (bei der Erstinstallation gesetzt) |
+| `LEUCHTFEUER_UPDATE_CHECK` | `0` schaltet den Update-Hinweis ab (auch unter Einstellungen > Sichern & Update) |
 
 Nach einer Änderung an der Datei: `sudo systemctl restart leuchtfeuer`.
 
@@ -171,7 +213,8 @@ Home-Assistant-Integration in [HOMEASSISTANT.md](HOMEASSISTANT.md).
 
 - **Aktualisieren:** ein neueres Paket laden und dessen `setup.sh` erneut ausführen; Einstellungen, Schlüssel und
   Kopplungen bleiben. Mit einem Signaturschlüssel (`UPDATE_PUBKEY`) installiert Einstellungen > Sichern & Update signierte
-  Pakete und nimmt ein fehlerhaftes Update von selbst zurück.
+  Pakete und nimmt ein fehlerhaftes Update von selbst zurück. Eine Installation ohne Schlüssel bietet dort den aus ihrem
+  Paket mit Fingerabdruck zur Bestätigung an.
 - **Entfernen:** `sudo sh /opt/leuchtfeuer/setup.sh --uninstall` (Einstellungen bleiben), `--purge` löscht auch die.
 
 ## Fehlersuche
@@ -180,8 +223,9 @@ Home-Assistant-Integration in [HOMEASSISTANT.md](HOMEASSISTANT.md).
 |---|---|
 | Weboberfläche geht nicht auf | `systemctl status leuchtfeuer`; ist der Port (`WEB_PORT`) belegt oder von einer Firewall gesperrt? |
 | Ein Empfänger ist „nicht installiert“ | sein Programm fehlt (Tabelle in Schritt 3); installieren, er startet binnen 30 s |
-| Kein Ton | `aplay -l` zeigt die Karte; steht `ALSA_CARD` darauf? Belegt ein Sound-Server die Karte: `ALSA_OUTPUT="pipewire"` |
+| Kein Ton | Einstellungen > Lautsprecher & Ausgabe: Testton abspielen und die hörbare Karte wählen. Keine Karte gelistet: Eine HAT-Platine braucht ihre `dtoverlay`-Zeile in `/boot/firmware/config.txt`, dann neu starten. `ALSA_CARD` legt die Karte für Standard-Ausgang und Lautstärke fest. Belegt ein Sound-Server die Karte: Ausgabe auf „Eingebaute Ausgabe“ stellen, `ALSA_OUTPUT="pipewire"` (bzw. `"pulse"`) in `config` eintragen und Leuchtfeuer neu starten; ist es schon gesetzt, die Karte im Sound-Server wählen |
 | Protokolle | `/opt/leuchtfeuer/log/` und `/opt/leuchtfeuer/hook.log`, oder Einstellungen > Dienste > Protokoll, oder `journalctl -u leuchtfeuer` |
+| Spotify bleibt stumm, die Weboberfläche sagt, das Konto sei nicht zugelassen | Manche Konten, vor allem neue, lehnt Spotify ab ([librespot #1649](https://github.com/librespot-org/librespot/issues/1649)). Daran kann Leuchtfeuer nichts ändern; AirPlay oder Bluetooth nutzen |
 | In Apps nicht zu finden | mDNS zwischen WLAN und LAN (siehe [INVOKE.de.md](INVOKE.de.md#erkennung-zwischen-wlan--lan), gilt für jedes Gerät) |
 
 ## Ein Gerät mit eigener Hardware

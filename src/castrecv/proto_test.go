@@ -39,3 +39,15 @@ func TestReportState(t *testing.T) {
 		t.Fatal(st)
 	}
 }
+
+// Cast meldet nur Pause bzw. Weiter.
+func TestReportControls(t *testing.T) {
+	p := newPlayer("null", func() {})
+	for state, want := range map[string]string{"PLAYING": "pause", "PAUSED": "play", "BUFFERING": "", "IDLE": ""} {
+		p.state = state
+		got, _ := p.report()["controls"].([]string)
+		if strings.Join(got, ",") != want {
+			t.Errorf("%s: %v", state, got)
+		}
+	}
+}
