@@ -98,8 +98,7 @@ einmal an einem Gerät durchgeführt; der Software-Teil (4) ist mit `build.sh` u
 
 ## 0. Vorbereitung (PC)
 
-Linux-PC. Nötig: `adb`, `docker`, `go` (≥ 1.22), `curl`, `git`, `unzip`, `python3`, `socat`, `telnet`, `gh`
-(GitHub-CLI, nur für `scripts/fetch.sh`; alternativ die drei Dateien von Hand laden, siehe unten).
+Linux-PC. Nötig: `adb`, `docker`, `go` (≥ 1.22), `curl`, `git`, `unzip`, `python3`, `socat`, `telnet`.
 
 ```sh
 git clone <dieses Repo> leuchtfeuer && cd leuchtfeuer
@@ -108,7 +107,7 @@ git clone <dieses Repo> leuchtfeuer && cd leuchtfeuer
 sudo cp tools/99-invoke-marvell.rules /etc/udev/rules.d/ && sudo udevadm control --reload && sudo udevadm trigger
 ```
 
-Ohne `gh`: `Harman.Kardon.INVOKE.Flashing.zip` (Release *HarmanFlash*), `83_IMAGE` (Release *StockRoot*) und
+Von Hand: `Harman.Kardon.INVOKE.Flashing.zip` (Release *HarmanFlash*), `83_IMAGE` (Release *StockRoot*) und
 `Harman.Kardon.INVOKE.Driver.OTA2.zip` (Release *FinalOTA*) nach `firmware/` legen, dann
 `unzip firmware/Harman.Kardon.INVOKE.Flashing.zip -d firmware/extracted/flashing`. Das StockRoot-Abbild muss die
 SHA-256 `f59d0a56f5d3d4cc90b146e2433ec32da36239e6c4373813d57fe92e19326cc7` haben.
@@ -123,6 +122,19 @@ Im Normalbetrieb meldet sich der Invoke nicht am USB. So kommt man ins Marvell-B
 4. Reset loslassen, sobald Konsole/U-Boot in der Skriptausgabe erscheint.
 
 Das kann mehrere Anläufe brauchen (das Boot-ROM setzt sich manchmal 2-3× zurück, bevor die Kette durchläuft).
+
+## Geführt: Teil 1 und 2 in einem Zug
+
+```sh
+./flash.sh
+```
+
+Es liest den Flash, prüft die Sicherung, kopiert sie an einen zweiten Ort, fragt nach, flasht und vergleicht das Ergebnis
+mit der Sicherung. Ohne vollständige Sicherung genau dieses Lautsprechers schreibt es nichts. Mit einer früheren Sicherung:
+`./flash.sh --backup backup/<zeit>`. Weiter mit Teil 3. Teil 1 und 2 sind dasselbe von Hand.
+
+> `flash.sh` ruft die Werkzeuge unten auf, die einmal an einem Gerät benutzt wurden. Der geführte Ablauf selbst ist nur mit
+> Attrappen getestet, **noch nicht an einem Lautsprecher**.
 
 ## 1. NAND sichern (Pflicht)
 

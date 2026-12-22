@@ -6,19 +6,23 @@
 
 #### New
 - Update hint: the web interface tells you when a newer release exists, with a link. The speaker asks shrippen.github.io at most once a day; switch it off in Settings > Backup & update or with `LEUCHTFEUER_UPDATE_CHECK=0`.
+- Harman Kardon Invoke: `flash.sh` guides through backup and flashing. It writes only with a complete, checked backup of this very speaker and compares the result with it. Not yet run on a real speaker.
 - Release signing key: installations without one now offer the key that came with their package in Settings > Backup & update; after you confirm it, updates from the web interface work.
 
 #### Fixed
 - New installations had no release signing key, so the web interface refused every update. A first installation now sets it.
+- `install.sh --config`: with a settings file that did not end in a line break, the web password was lost in an update; an own signing key in single quotes was overwritten.
 
 ### Deutsch
 
 #### Neu
 - Update-Hinweis: Die Weboberfläche weist mit Link auf ein neueres Release hin. Der Lautsprecher fragt höchstens einmal am Tag bei shrippen.github.io nach; abschalten unter Einstellungen > Sichern & Update oder mit `LEUCHTFEUER_UPDATE_CHECK=0`.
+- Harman Kardon Invoke: `flash.sh` führt durch Sicherung und Flashen. Geschrieben wird nur mit vollständiger, geprüfter Sicherung genau dieses Lautsprechers, danach wird das Ergebnis mit ihr verglichen. Noch nicht an einem echten Lautsprecher gelaufen.
 - Signaturschlüssel: Installationen ohne Schlüssel bieten jetzt unter Einstellungen > Sichern & Update den aus ihrem Paket an; nach der Bestätigung gehen Updates aus der Weboberfläche.
 
 #### Behoben
 - Neue Installationen hatten keinen Signaturschlüssel, deshalb lehnte die Weboberfläche jedes Update ab. Die Erstinstallation trägt ihn jetzt ein.
+- `install.sh --config`: Mit einer Einstellungsdatei ohne Zeilenumbruch am Ende ging beim Update das Web-Passwort verloren; ein eigener Signaturschlüssel in einfachen Anführungszeichen wurde überschrieben.
 
 ## [1.0.4] — 2026-12-06
 

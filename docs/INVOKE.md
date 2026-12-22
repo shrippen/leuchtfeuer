@@ -92,8 +92,7 @@ software part (4) is automated by `build.sh` and `install.sh`.
 
 ## 0. Preparation (PC)
 
-Linux PC. Needed: `adb`, `docker`, `go` (≥ 1.22), `curl`, `git`, `unzip`, `python3`, `socat`, `telnet`, `gh`
-(GitHub CLI, only for `scripts/fetch.sh`; alternatively download the three files by hand, see below).
+Linux PC. Needed: `adb`, `docker`, `go` (≥ 1.22), `curl`, `git`, `unzip`, `python3`, `socat`, `telnet`.
 
 ```sh
 git clone <this repo> leuchtfeuer && cd leuchtfeuer
@@ -102,7 +101,7 @@ git clone <this repo> leuchtfeuer && cd leuchtfeuer
 sudo cp tools/99-invoke-marvell.rules /etc/udev/rules.d/ && sudo udevadm control --reload && sudo udevadm trigger
 ```
 
-Without `gh`: download `Harman.Kardon.INVOKE.Flashing.zip` (release *HarmanFlash*), `83_IMAGE` (release *StockRoot*)
+By hand: download `Harman.Kardon.INVOKE.Flashing.zip` (release *HarmanFlash*), `83_IMAGE` (release *StockRoot*)
 and `Harman.Kardon.INVOKE.Driver.OTA2.zip` (release *FinalOTA*) into `firmware/`, then
 `unzip firmware/Harman.Kardon.INVOKE.Flashing.zip -d firmware/extracted/flashing`. The StockRoot image must have
 the SHA-256 `f59d0a56f5d3d4cc90b146e2433ec32da36239e6c4373813d57fe92e19326cc7`.
@@ -117,6 +116,19 @@ The Invoke does not show up on USB in normal operation. To enter the Marvell boo
 4. Release reset when the console/U-Boot appears in the script output.
 
 It can take several attempts (the boot ROM sometimes resets 2-3 times before the chain runs through).
+
+## Guided: parts 1 and 2 in one go
+
+```sh
+./flash.sh
+```
+
+It reads the flash, checks the backup, copies it to a second place, asks, flashes, and compares the result with the backup.
+Without a complete backup of this very speaker it writes nothing. If you have a backup from earlier:
+`./flash.sh --backup backup/<time>`. Continue with part 3. Parts 1 and 2 are the same by hand.
+
+> `flash.sh` calls the tools below, which were used once on one device. The guided run itself has been tested only with
+> stand-ins, **not yet on a speaker**.
 
 ## 1. Back up the NAND (mandatory)
 
