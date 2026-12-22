@@ -217,6 +217,15 @@ const unsaved = () => [...dirtySavers].some(id => SAVERS.some(s => s.id === id))
 window.addEventListener('beforeunload', e => { if (unsaved()) { e.preventDefault(); e.returnValue = ''; } });
 
 const SRC = { spotify: 'Spotify', upnp: 'UPnP/DLNA', cast: 'Cast', airplay: 'AirPlay', bluetooth: 'Bluetooth', sendspin: 'Sendspin', tidal: 'Tidal', snapcast: 'Snapcast', radio: ['Web radio', 'Webradio'], alarm: ['Alarm', 'Wecker'], announce: ['Announcement', 'Durchsage'], briefing: 'Briefing', measure: ['Room measurement', 'Raummessung'] };
+// einmal verschobener Wecker (alarm.move): gilt das Verschieben für den Termin at (ohne at: überhaupt)?
+const isMoved = (a, at) => !!(a && a.move && a.move.from === a.time && (!at || Date.parse(a.move.to) === Date.parse(at)));
+function bindMove(done) {
+  $$('[data-amove]').forEach(b => b.onclick = () => act(async () => { await api('/api/alarms/move', 'POST', { id: b.dataset.id, minutes: +b.dataset.amove }); await loadCfg(); if (done) done(); }));
+}
+// Verweis eines Weckers oder des Briefings auf einen Sender: gibt es ihn noch?
+const stationGone = ref => (ref || '').startsWith('radio:') && !CFG.settings.radio.some(r => 'radio:' + r.id === ref);
+const goneOption = ref => stationGone(ref) ? `<option value="${esc(ref)}" selected>${tt('Station no longer in the list', 'Sender nicht mehr in der Liste')}</option>` : '';
+const goneHint = (ref, en, de) => stationGone(ref) ? `<p class="small wide">${T(en, de)}</p>` : '';
 const srcName = n => { const v = SRC[n]; return Array.isArray(v) ? T(v[0], v[1]) : esc(v || n); };
 const srcNameT = n => { const v = SRC[n]; return Array.isArray(v) ? tt(v[0], v[1]) : (v || n); };
 

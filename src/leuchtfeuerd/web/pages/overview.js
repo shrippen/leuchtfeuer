@@ -44,8 +44,25 @@ function warnHTML() {
   if (u.rolledBack) w.push(T('The last update was rolled back because a service kept failing. See Settings > Update.', 'Das letzte Update wurde zurückgenommen, weil ein Dienst wiederholt ausfiel. Siehe Einstellungen > Update.'));
   const bad = (S.sys.services || []).filter(v => v.failing);
   if (bad.length) w.push(T('Keeps failing: ', 'Fällt wiederholt aus: ') + bad.map(v => esc(v.title)).join(', '));
+  (CFG.settings.alarms || []).filter(a => a.enabled && stationGone(a.source)).forEach(a => w.push(T(`The station of the alarm “${esc(a.name)}” was deleted; it rings with the beeps. See Alarms & timers.`, `Der Sender des Weckers „${esc(a.name)}“ wurde gelöscht; er klingelt mit dem Signalton. Siehe Wecker & Timer.`)));
   return w.map(x => `<div class="callout callout-warn" style="margin-bottom:1rem">${x}</div>`).join('');
 }
+// nächster Wecker: Zeit und einmaliges Verschieben, ohne den Wochenplan zu ändern
+function nextAlarmHTML(s) {
+  const list = CFG.settings.alarms || [], head = T('Next alarm', 'Nächster Wecker');
+  if (!s.nextAlarm) return `<p class="mono">${head}: <b class="muted">–</b> <a href="#/alarms">${list.length ? T('Alarms', 'Wecker') : T('Set an alarm', 'Wecker anlegen')}</a></p>`;
+  const a = list.find(x => x.id === s.nextAlarmId), chip = (m, en, de) => `<button class="chip is-filter" data-amove="${m}" data-id="${esc(s.nextAlarmId)}">${T(en, de)}</button>`;
+  return `<p class="mono">${head}: <b class="muted">${esc(s.nextAlarmName)} · ${fmtTime(s.nextAlarm)}</b></p>
+    <p class="small">${isMoved(a, s.nextAlarm) ? T(`Moved once, usually ${esc(a.time)}.`, `Einmal verschoben, sonst ${esc(a.time)}.`) : T('Move just this once:', 'Nur dieses eine Mal verschieben:')}</p>
+    <div class="chips">${chip(-30, '30 min earlier', '30 min früher')}${chip(30, '30 min later', '30 min später')}${chip(60, '1 h later', '1 h später')}${isMoved(a, s.nextAlarm) ? chip(0, 'Undo', 'Zurücknehmen') : ''}</div>`;
+}
+// warum statt des gewählten Tons der Signalton klingelt (alarm.reason)
+const ALARMWHY = {
+  station_gone: ['Beeps, because the chosen station was deleted.', 'Signalton, weil der gewählte Sender gelöscht wurde.'],
+  stream_failed: ['Beeps, because the station or file could not be played.', 'Signalton, weil der Sender oder die Datei nicht spielte.'],
+  briefing_empty: ['Beeps, because the briefing had nothing to play.', 'Signalton, weil das Briefing nichts abzuspielen hatte.'],
+};
+const alarmWhy = r => ALARMWHY[r] ? `<br><span class="small">${T(...ALARMWHY[r])}</span>` : '';
 function fillOverview() {
   const s = S;
   const pl = s.player, al = s.alarm;
@@ -57,7 +74,7 @@ function fillOverview() {
       ${sw('mute', s.muted, 'Mute', 'Stumm')}
       <button class="btn btn-outline btn-sm" id="vm">−5</button><button class="btn btn-outline btn-sm" id="vp">+5</button>
     </div>
-    ${al.active ? `<div class="callout callout-warn"><b>${al.state === 'ringing' ? T('Alarm ringing', 'Wecker klingelt') : T('Alarm snoozed', 'Wecker geschlummert')}:</b> ${esc(al.name)}</div>
+    ${al.active ? `<div class="callout callout-warn"><b>${al.state === 'ringing' ? T('Alarm ringing', 'Wecker klingelt') : T('Alarm snoozed', 'Wecker geschlummert')}:</b> ${esc(al.name)}${alarmWhy(al.reason)}</div>
       <div class="row"><button class="btn btn-accent btn-sm" id="a-stop">${ico('stop')}${T('Stop', 'Stopp')}</button>
       ${al.state === 'ringing' ? `<button class="btn btn-outline btn-sm" id="a-snooze">${ico('snooze')}${T('Snooze', 'Schlummern')}</button>` : ''}</div>` : ''}
     ${pl.kind ? `<p class="mono">${T('Now playing', 'Läuft')}: <b class="muted">${esc(pl.name)}</b> ${pl.title ? '— ' + esc(pl.title) : ''}<br><span class="small">${stateLabel(pl.state)}</span></p>
@@ -79,7 +96,7 @@ function fillOverview() {
       <button class="btn btn-outline btn-sm" data-tcancel="${t.id}">${ico('trash')}</button></div>`).join('');
   $('#c-time').innerHTML = `
     <h3>${T('Alarms & timers', 'Wecker & Timer')}</h3>
-    <p class="mono">${T('Next alarm', 'Nächster Wecker')}: <b class="muted">${s.nextAlarm ? esc(s.nextAlarmName) + ' · ' + fmtTime(s.nextAlarm) : '–'}</b>${s.nextAlarm ? '' : ` <a href="#/alarms">${(CFG.settings.alarms || []).length ? T('Alarms', 'Wecker') : T('Set an alarm', 'Wecker anlegen')}</a>`}</p>
+    ${nextAlarmHTML(s)}
     <div class="list">${timers || `<p>${T('No timer running.', 'Kein Timer läuft.')}</p>`}</div>
     <div class="chips">${[1, 5, 10, 15, 30, 60].map(m => `<button class="chip is-filter" data-quick="${m}">${m} min</button>`).join('')}</div>
     <p class="mono">${T('Sleep timer', 'Schlummertimer')}: <b class="muted">${s.sleepSecs ? fmtDur(s.sleepSecs) : T('off', 'aus')}</b></p>
@@ -121,6 +138,7 @@ function bindOverview() {
   f('#bt-toggle', () => act(() => api('/api/bluetooth/pairing', 'POST', { action: 'toggle' })));
   $$('[data-quick]').forEach(b => b.onclick = () => act(() => api('/api/timers', 'POST', { seconds: b.dataset.quick * 60 }), tt('Timer started', 'Timer gestartet')));
   $$('[data-tcancel]').forEach(b => b.onclick = () => act(() => api('/api/timers/cancel', 'POST', { id: b.dataset.tcancel })));
+  bindMove();
   bindNow();
   $$('[data-sleep]').forEach(b => b.onclick = () => act(() => api('/api/sleep', 'POST', { minutes: +b.dataset.sleep }), +b.dataset.sleep ? tt('Sleep timer set', 'Schlummertimer gesetzt') : tt('Sleep timer off', 'Schlummertimer aus')));
   $$('[data-ann]').forEach(b => b.onclick = () => act(() => api('/api/announce', 'POST', { tone: b.dataset.ann })));

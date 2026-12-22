@@ -16,6 +16,7 @@ import (
 // Shell-Konfiguration, siehe cfg.go.
 
 type Preset struct {
+	ID   string `json:"id,omitempty"` // Ziel der Verweise von Wecker und Briefing (stations.go)
 	Name string `json:"name"`
 	URL  string `json:"url"`
 	UUID string `json:"uuid,omitempty"` // aus der Sendersuche (radio-browser.info)
@@ -27,7 +28,7 @@ type Alarm struct {
 	Time     string `json:"time"` // "07:30"
 	Days     []int  `json:"days"` // 0 = Sonntag ... 6 = Samstag; leer = täglich
 	Enabled  bool   `json:"enabled"`
-	Source   string `json:"source"` // "tone", "radio:<Index>" oder "url:<Adresse>" (Stream oder Datei, z. B. vom Musikserver)
+	Source   string `json:"source"` // "tone", "briefing", "radio:<Kennung>" (stations.go) oder "url:<Adresse>" (Stream oder Datei, z. B. vom Musikserver)
 	Volume   int    `json:"volume"` // Ziel-Lautstärke in %, 0 = unverändert
 	RampSecs int    `json:"rampSecs"`
 	Snooze   int    `json:"snoozeMin"`
@@ -40,6 +41,8 @@ type Alarm struct {
 	SkipHolidays bool `json:"skipHolidays"`
 	// Einmal aussetzen: an diesem Tag (JJJJ-MM-TT, Zeitzone des Weckers) nicht klingeln
 	SkipDate string `json:"skipDate"`
+	// Einmal verschieben (alarm_move.go)
+	Move *AlarmMove `json:"move,omitempty"`
 }
 
 type Timer struct {
@@ -75,6 +78,7 @@ type Settings struct {
 	Timezone  string                       `json:"timezone"`
 	Radio     []Preset                     `json:"radio"`
 	Alarms    []Alarm                      `json:"alarms"`
+	Rung      map[string]time.Time         `json:"rung"` // Wecker-Id -> zuletzt beendeter Weckzeitpunkt (alarm_due.go)
 	Timers    []Timer                      `json:"timers"`
 	Buttons   map[string]map[string]string `json:"buttons"` // Taste -> Druckart -> Aktion
 	MQTT      MQTTSettings                 `json:"mqtt"`
@@ -130,6 +134,7 @@ func loadStore(path string) *store {
 			st.S = mergeDefaults(s)
 		}
 	}
+	linkStations(&st.S)
 	return st
 }
 
@@ -181,6 +186,7 @@ func (st *store) Update(f func(s *Settings)) error {
 	st.mu.Lock()
 	defer st.mu.Unlock()
 	f(&st.S)
+	linkStations(&st.S)
 	b, err := json.MarshalIndent(st.S, "", "  ")
 	if err != nil {
 		return err

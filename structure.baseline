@@ -26,7 +26,7 @@ src/leuchtfeuerd/output.go	Set	ccn=18
 src/leuchtfeuerd/output_test.go	TestOutputBluetooth	ccn=22
 src/leuchtfeuerd/output_test.go	TestOutputCardsAndConf	ccn=18
 src/leuchtfeuerd/peers_test.go	TestPeers	ccn=36
-src/leuchtfeuerd/sched.go	tick	ccn=22
+src/leuchtfeuerd/sched.go	tick	ccn=18
 src/leuchtfeuerd/secrets_test.go	TestSecretsSealOpen	ccn=17
 src/leuchtfeuerd/sounds.go	parseWAV	ccn=29
 src/leuchtfeuerd/sounds_test.go	TestReplaceVendorAndTones	ccn=35 length=101

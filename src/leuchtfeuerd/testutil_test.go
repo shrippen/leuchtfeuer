@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/json"
 	"path/filepath"
 	"sync"
 	"testing"
@@ -132,4 +133,13 @@ func newTestApp(t *testing.T, start string) *testApp {
 func (ta *testApp) at(s string) {
 	loc, _ := time.LoadLocation("Europe/Berlin")
 	ta.now, _ = time.ParseInLocation("2006-01-02 15:04:05", s, loc)
+}
+
+func toJSON(t *testing.T, v any) string {
+	t.Helper()
+	b, err := json.Marshal(v)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(b)
 }

@@ -31,7 +31,7 @@ function viewRadio() {
     <div class="list" id="rs-list"></div></div></div>`;
 }
 function collectRadio() {
-  return $$('#view .item[data-i]').map(it => { const old = draft.radio[+it.dataset.i] || {}; return { name: $('.r-name', it).value, url: $('.r-url', it).value, uuid: old.url === $('.r-url', it).value ? old.uuid : undefined }; });
+  return $$('#view .item[data-i]').map(it => { const old = draft.radio[+it.dataset.i] || {}; return { id: old.id, name: $('.r-name', it).value, url: $('.r-url', it).value, uuid: old.url === $('.r-url', it).value ? old.uuid : undefined }; });
 }
 let rsResults = [], rsQ = null;
 function bindRadio() {
