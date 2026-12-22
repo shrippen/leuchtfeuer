@@ -13,8 +13,21 @@ For the **Harman Kardon Invoke** there is a separate guide, because it needs a h
   `armv7`, with a speaker or amplifier on a sound card (3.5 mm, HDMI, USB DAC, I²S HAT). Network, preferably wired or good
   Wi-Fi.
 - **The package:** from the [releases](https://github.com/shrippen/leuchtfeuer/releases); nothing to build.
-- **Receivers** come from your distribution (see step 3); Leuchtfeuer brings its own web interface, Cast receiver and
+- **Receivers** come from your distribution (see step 3); Leuchtfeuer brings its web interface, Spotify, Sendspin and Cast receivers and
   Bluetooth agent.
+
+## The short way (Debian, Raspberry Pi OS)
+
+```sh
+curl -fsSL https://shrippen.github.io/leuchtfeuer/get.sh | sudo sh
+```
+
+The script picks the package for your device, checks its signature, asks for the name and the sound card, installs the programs
+for playback and the receivers, and starts Leuchtfeuer. Run it again to update; settings stay. Then go to
+[First start](#4-first-start). To read it first: [get.sh](get.sh). Without questions:
+`… | sudo sh -s -- --name Kitchen --card Headphones`.
+
+Steps 1 to 3 are the same by hand, for other distributions too.
 
 ## 1. Get the package
 
@@ -28,7 +41,7 @@ sha256sum -c leuchtfeuer-*-generic-arm64.tar.gz.sha256
 
 ### Or build it yourself
 
-Needs `git`, Go ≥ 1.22 and a C compiler for the device (`cc` on the device itself, or a cross compiler:
+Needs `git`, Go ≥ 1.22, CMake, Docker (for librespot) and a C compiler for the device (`cc` on the device itself, or a cross compiler:
 `aarch64-linux-gnu-gcc` for `arm64`, `arm-linux-gnueabihf-gcc` for `armv7`).
 
 ```sh
@@ -70,29 +83,13 @@ sudo systemctl disable --now shairport-sync gmediarender snapclient
 
 | Receiver | Program | Notes |
 |---|---|---|
-| Spotify Connect | `librespot` | needs Spotify Premium; no package in Debian and Raspberry Pi OS, see below |
+| Spotify Connect | `librespot`, part of the package | needs Spotify Premium |
 | AirPlay 1 | `shairport-sync` | |
 | UPnP / DLNA | `gmediarender` (gmrender-resurrect) | |
 | Snapcast | `snapclient` | off by default; set `SNAPCAST_SERVER` |
 | Sendspin (Music Assistant) | `sendspin-player`, part of the package | Music Assistant finds the speaker by itself; if not, set `SENDSPIN_SERVER` |
 | Cast (for Music Assistant, Home Assistant, VLC) | `castrecv`, part of the package | |
 | Bluetooth A2DP | the system's `bluetoothd` and bluez-alsa (`sudo apt install bluez bluez-alsa-utils`) | switch on in Settings > Services; Leuchtfeuer adds its agent |
-
-#### Spotify Connect
-
-Debian and Raspberry Pi OS have no `librespot` package. Until Leuchtfeuer brings it, build it yourself. This needs Rust ≥ 1.85,
-so Debian 13 (trixie) or newer; on older systems install Rust with [rustup](https://rustup.rs) instead of the `cargo` package:
-
-```sh
-sudo apt install git cargo build-essential
-git clone --depth 1 --branch v0.8.0 https://github.com/librespot-org/librespot.git && cd librespot
-curl -fsSL https://raw.githubusercontent.com/shrippen/leuchtfeuer/main/tools/patches/librespot-fixed-volume.patch | git apply
-cargo build --release --locked --no-default-features --features "rustls-tls-webpki-roots,with-libmdns"
-sudo install target/release/librespot /opt/leuchtfeuer/bin/
-```
-
-The patch keeps the volume from being applied twice. On a small device the build takes long; a stronger computer of the
-same architecture works too.
 
 ### Tidal Connect (optional module, ARM only)
 

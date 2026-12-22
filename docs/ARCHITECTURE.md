@@ -138,7 +138,7 @@ interface shows "not connected" and switching back to the built-in output restor
 | `sendspin.sh` | own player on sendspin-cpp 0.9.5 (`src/sendspin`) | TCP 8928, or outgoing 8927 | encrypted (Noise). The server connects to the speaker (`leuchtfeuerd` announces `_sendspin._tcp`); with `SENDSPIN_SERVER` the speaker connects itself. Keys and pairings in `sendspin/state.json` (0600, not in the backup) |
 | `castrecv.sh` | `src/castrecv` (Go) | 8009/tcp (TLS), 8008, 8443 | Cast receiver emulation, plays with `gst-launch-1.0` |
 | `tidal-2/3-*.sh` | iFi `tidal_connect_application` + bundled libs, avahi 0.6.32 (LD_PRELOAD shim for the missing `avahi` user) | 2019/tcp | optional |
-| `shairport.sh` | shairport-sync 5.6.3 (AirPlay 1, Apple ALAC decoder), tinysvcmdns | 5000/tcp, 6001-6011/udp | does not attenuate; volume, play begin/end and metadata pipe go to leuchtfeuerd |
+| `shairport.sh` | shairport-sync 5.6.3 (AirPlay 1, Apple ALAC decoder), tinysvcmdns; on `generic` the system package, with Avahi | 5000/tcp, 6001-6011/udp | does not attenuate; volume, play begin/end and metadata pipe go to leuchtfeuerd |
 | `snapclient.sh` | snapclient 0.35 (static musl, file player) + `aplay -D leuchtfeuer_snapcast` | outgoing 1704 | off by default; `SNAPCAST_SERVER` |
 | `leuchtfeuerd.sh` | `src/leuchtfeuerd` | 80/tcp (443 with `WEB_TLS`, `on` or `acme`) | see below |
 | `dbus.sh` (Invoke) | system bus: `dbus-daemon` of the device with `dbus-system.conf` (the firmware has none) | – | always on (group `core`); needed by Bluetooth and Tidal |
@@ -291,7 +291,7 @@ reconnecting `Hub`) only by leuchtfeuerd's Invoke target; both through `replace`
 
 `build.sh` runs `tools/build-*.sh`. Toolchains are Docker images: `tools/docker/xenial-armhf*.Dockerfile` (Ubuntu
 16.04 cross, glibc 2.23 like the speaker; GStreamer/GLib headers), `armv7-musl.Dockerfile` (static dropbear and
-librespot), `rust-armv7.Dockerfile`. The Go programs are pure Go (`CGO_ENABLED=0`). `sendspin-player` is C++ and needs no container: `tools/build-sendspin.sh` compiles it with Zig against glibc 2.23 (armv7) or 2.31.
+librespot), `rust-musl.Dockerfile` (one image per architecture). The Go programs are pure Go (`CGO_ENABLED=0`). `sendspin-player` is C++ and needs no container: `tools/build-sendspin.sh` compiles it with Zig against glibc 2.23 (armv7) or 2.31.
 Outputs go to `build/` (not in git). `tools/build-generic.sh <arch>` builds the own programs and the LADSPA plugins for
 `generic` (amd64, arm64, armv7) into `build/generic-<arch>/`.
 
@@ -315,4 +315,4 @@ Outputs go to `build/` (not in git). `tools/build-generic.sh <arch>` builds the 
 - Updates from the web interface need a valid Ed25519 signature (`UPDATE_PUBKEY`); without a key the feature is off.
 - Bluetooth pairing needs no PIN, but is only possible during the 2-minute window after a press on the speaker's
   Bluetooth button (default). `BLUETOOTH_PAIRING="always"` makes it permanently open to anyone in range.
-- mDNS announcements come from avahi (Tidal), librespot (libmdns) and castrecv.
+- mDNS announcements come from avahi (Tidal, AirPlay with the system package), shairport-sync, librespot (libmdns), castrecv and leuchtfeuerd.

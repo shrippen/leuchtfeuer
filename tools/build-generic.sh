@@ -1,12 +1,14 @@
 #!/usr/bin/env bash
-# Baut die eigenen Programme für das Zielgerät "generic" (beliebiges Linux): leuchtfeuerd, castrecv, btagent, sendspin-player
-# und die beiden LADSPA-Plugins der Tonkette. Musikdienste anderer Projekte (librespot, shairport-sync, gmediarender,
+# Baut die eigenen Programme für das Zielgerät "generic" (beliebiges Linux): leuchtfeuerd, castrecv, btagent, sendspin-player,
+# librespot (Debian hat kein Paket) und die beiden LADSPA-Plugins der Tonkette. Musikdienste anderer Projekte (shairport-sync, gmediarender,
 # snapclient) kommen dort aus den Paketen des Systems (Kopfzeile "# requires:" der Dienste).
 #   tools/build-generic.sh [amd64|arm64|armv7]   -> build/generic-<arch>/   (Vorgabe: Architektur dieses Rechners)
 # C-Compiler: CC, sonst cc (amd64), aarch64-linux-gnu-gcc (arm64), arm-linux-gnueabihf-gcc (armv7).
 set -euo pipefail
 here=$(cd "$(dirname "$0")/.." && pwd)
-arch=${1:-$(case $(uname -m) in x86_64) echo amd64 ;; aarch64) echo arm64 ;; armv7l) echo armv7 ;; *) uname -m ;; esac)}
+# Vorgabe nach dem System, nicht nach dem Kernel: 32-Bit-Raspberry-Pi-OS läuft mit 64-Bit-Kernel
+host=$(dpkg --print-architecture 2>/dev/null || uname -m)
+arch=${1:-$(case $host in amd64|x86_64) echo amd64 ;; arm64|aarch64) echo arm64 ;; armhf|armv7l) echo armv7 ;; *) echo "$host" ;; esac)}
 case $arch in
   amd64) goarch=amd64; cc=${CC:-cc}; cflags="" ;;
   arm64) goarch=arm64; cc=${CC:-aarch64-linux-gnu-gcc}; cflags="" ;;
@@ -27,5 +29,5 @@ fi
 # shellcheck disable=SC2086
 "$cc" -shared -fPIC -O2 $cflags -Wall -Wextra -o "$out/leuchtfeuer-eq.so" "$here/device/src/leuchtfeuer-eq.c" -lm
 # Empfänger (dauert Minuten); NO_RECEIVERS=1 lässt sie weg, nur für Tests (auch targets/generic/assemble.sh)
-[ "${NO_RECEIVERS:-0}" = 1 ] || "$here/tools/build-sendspin.sh" "$arch" "$out"
+[ "${NO_RECEIVERS:-0}" = 1 ] || { "$here/tools/build-sendspin.sh" "$arch" "$out"; "$here/tools/build-librespot.sh" "$arch" "$out"; }
 file "$out"/* 2>/dev/null || ls -la "$out"

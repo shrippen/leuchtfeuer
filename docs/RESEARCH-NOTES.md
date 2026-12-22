@@ -223,7 +223,7 @@ Alle als Dienste unter `/data/leuchtfeuer/services/*.sh` (Quelle `device/leuchtf
   Standardgerät `default` zeigt ins Loopback (stumm) -> für miniaudio-Programme
   `ALSA_CONFIG=/data/leuchtfeuer/asound-music.conf` (bindet asound-product.conf ein, default=music).
 - **Spotify Connect:** librespot 0.8.0 statisch (armv7 musl, rustls, libmdns),
-  `tools/build-librespot.sh` (`tools/docker/rust-armv7.Dockerfile`). Ausgabe über
+  `tools/build-librespot.sh` (`tools/docker/rust-musl.Dockerfile`). Ausgabe über
   subprocess-Backend an `aplay -D music` (Geräte-alsa-lib, kein zweites dmix-Layout).
   Zeroconf 57500/tcp. Das Harman-`spotify` (eSDK) läuft weiter, ist aber tot
   (esdk-ffl.spotify.com gibt es nicht mehr). **Nicht anhalten:** SIGSTOP -> fehlender Heartbeat

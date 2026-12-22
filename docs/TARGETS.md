@@ -18,12 +18,12 @@ ring has no ring card, no sunrise light and no ring entity in Home Assistant; a 
 Step by step for users: [INSTALL.md](INSTALL.md). In short:
 
 ```sh
-tools/build-generic.sh arm64                       # or amd64, armv7; needs Go and a C (cross) compiler. Ready packages: releases
+tools/build-generic.sh arm64                       # or amd64, armv7; needs Go, a C (cross) compiler, CMake and Docker. Ready packages: releases
 tools/make-release.sh --target generic --arch arm64
 # on the device:
 mkdir lf && tar -xzf leuchtfeuer-*-generic-arm64.tar.gz -C lf
 sudo sh lf/setup.sh --password 'secret' --name Küche
-# programs for playback and receivers: step 3 of INSTALL.md
+# programs for playback and receivers: step 3 of INSTALL.md; docs/get.sh does all of this
 ```
 
 `setup.sh` installs to `/opt/leuchtfeuer` (`--dir`), writes `config` (port 8080, `ALSA_CARD="0"`), and enables

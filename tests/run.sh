@@ -21,6 +21,7 @@ step "Hook" sh tests/hook_test.sh
 step "apply-update.sh" sh tests/apply_update_test.sh
 step "Umzug älterer Installationen" sh tests/migrate_test.sh
 step "Module (setup.sh --module)" sh tests/module_test.sh
+step "Installationsskript (generic)" bash tests/get_test.sh
 step "AirPlay-Dienst (mDNS-Verfahren)" sh tests/shairport_test.sh
 step "Paketdateien für Updates erlaubt" sh tests/update_paths_test.sh
 step "Build: Quellen vom Host laden und prüfen" bash tests/build_fetch_test.sh
@@ -30,7 +31,7 @@ if command -v curl >/dev/null && command -v cc >/dev/null; then
 fi
 step "Shell-Syntax" sh -c 'for f in device/leuchtfeuer/*.sh device/leuchtfeuer/services/*.sh targets/*/*.sh targets/*/services/*.sh targets/*/modules/*/services/*.sh targets/*/modules/*/bin/*; do sh -n "$f" || exit 1; done; for f in *.sh scripts/*.sh tools/*.sh tests/*.sh; do bash -n "$f" || exit 1; done'
 if command -v shellcheck >/dev/null; then
-  step "shellcheck (Gerät, POSIX sh)" shellcheck -s sh -S warning -e SC3043 device/leuchtfeuer/*.sh device/leuchtfeuer/services/*.sh targets/*/target.sh targets/*/boot.sh targets/*/setup.sh targets/*/services/*.sh targets/*/modules/*/services/*.sh targets/*/modules/*/bin/*
+  step "shellcheck (Gerät, POSIX sh)" shellcheck -s sh -S warning -e SC3043 device/leuchtfeuer/*.sh device/leuchtfeuer/services/*.sh targets/*/target.sh targets/*/boot.sh targets/*/setup.sh docs/get.sh targets/*/services/*.sh targets/*/modules/*/services/*.sh targets/*/modules/*/bin/*
 fi
 step "Weboberfläche (Syntax)" sh -c "node --check src/leuchtfeuerd/web/app.js && node --check src/leuchtfeuerd/web/core.js && for f in src/leuchtfeuerd/web/pages/*.js; do node --check \$f || exit 1; done && node --check src/leuchtfeuerd/web/roomeq.js && node --check src/leuchtfeuerd/web/dnsfields.js && node --check src/leuchtfeuerd/web/login.js"
 step "Raum einmessen (Auswertung)" node tests/roomeq_test.js

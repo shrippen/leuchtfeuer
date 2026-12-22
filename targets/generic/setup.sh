@@ -2,23 +2,24 @@
 # Installiert Leuchtfeuer auf einem beliebigen Linux mit systemd und ALSA (Zielgerät "generic"), aus dem entpackten
 # Paket leuchtfeuer-<Version>-generic-<arch>.tar.gz:
 #   mkdir lf && tar -xzf leuchtfeuer-*-generic-*.tar.gz -C lf && sudo sh lf/setup.sh
-#   sudo sh lf/setup.sh --dir /opt/leuchtfeuer --password geheim --port 8080 --name Küche
+#   sudo sh lf/setup.sh --dir /opt/leuchtfeuer --password geheim --port 8080 --name Küche --card Headphones
 #   sudo sh @DIR@/setup.sh --uninstall          (Einstellungen bleiben; mit --purge auch die)
 #   sudo sh @DIR@/setup.sh --module leuchtfeuer-tidal-*.tar.gz     Modul nachrüsten (z. B. Tidal Connect)
 #   sudo sh @DIR@/setup.sh --remove-module tidal                    Modul wieder entfernen
 # Ein zweiter Aufruf mit einem neueren Paket aktualisiert (Einstellungen, Schlüssel und Kopplungen bleiben).
 # Musikdienste anderer Projekte kommen aus den Paketen des Systems, z. B. Debian/Raspberry Pi OS:
-#   apt install alsa-utils shairport-sync gmediarender snapclient bluez-alsa-utils     (librespot: docs/INSTALL.md)
+#   apt install alsa-utils shairport-sync gmediarender snapclient bluez-alsa-utils     (alles in einem Zug: docs/get.sh)
 # Fehlt eines, zeigt die Oberfläche den Dienst als "nicht installiert".
 set -eu
 src=$(cd "$(dirname "$0")" && pwd)
-DIR=@DIR@ PW="" PORT="" NAME="" MODE=install MOD=
+DIR=@DIR@ PW="" PORT="" NAME="" CARD="" MODE=install MOD=
 while [ $# -gt 0 ]; do
   case $1 in
     --dir) DIR=$2; shift 2 ;;
     --password) PW=$2; shift 2 ;;
     --port) PORT=$2; shift 2 ;;
     --name) NAME=$2; shift 2 ;;
+    --card) CARD=$2; shift 2 ;;
     --uninstall) MODE=uninstall; shift ;;
     --purge) MODE=purge; shift ;;
     --module) MODE=module; MOD=$2; shift 2 ;;
@@ -27,6 +28,9 @@ while [ $# -gt 0 ]; do
     *) echo "unbekannte Option: $1" >&2; exit 2 ;;
   esac
 done
+# beide landen in config, das die Dienste als Shell-Datei einlesen
+case $NAME in *[\"\\\$\`\|\&]*) echo "im Namen sind diese Zeichen nicht erlaubt: \" \\ \$ \` | &" >&2; exit 2 ;; esac
+case $CARD in *[!A-Za-z0-9_]*) echo "Soundkarte: Name oder Nummer aus aplay -l" >&2; exit 2 ;; esac
 [ "$(id -u)" = 0 ] || { echo "bitte als root (sudo)" >&2; exit 1; }
 command -v systemctl >/dev/null || { echo "systemd fehlt (systemctl)" >&2; exit 1; }
 UNIT=/etc/systemd/system/leuchtfeuer.service
@@ -109,6 +113,7 @@ else
   [ -n "$NAME" ] && sed -i "s|^DEVICE_NAME=.*|DEVICE_NAME=\"$NAME\"|" "$DIR/config"
   [ -n "$PORT" ] && sed -i "s|^WEB_PORT=.*|WEB_PORT=\"$PORT\"|" "$DIR/config"
 fi
+[ -n "$CARD" ] && sed -i "s|^ALSA_CARD=.*|ALSA_CARD=\"$CARD\"|" "$DIR/config"
 if [ -n "$PW" ]; then
   printf '%s\n' "$PW" | LEUCHTFEUER_DIR="$DIR" "$DIR/bin/leuchtfeuerd" -set-password -config "$DIR/config"
 elif [ $first = 1 ]; then
