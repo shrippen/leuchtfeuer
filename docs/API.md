@@ -46,7 +46,7 @@ curl -H "Authorization: Bearer $KEY" -H 'Content-Type: application/json' -d '{"v
 | `output` | chosen output of the sound chain: `{id: "default"\|"card:<n>"\|"bt:<MAC>", name, ok}`; `ok` is false while a Bluetooth speaker is not connected |
 | `player` | the speaker's own player: `{kind, name, state, title}`; `kind` is `radio`, `alarm`, `timer`, `briefing` or `""`; `state` is `idle`, `buffering`, `playing` or `reconnecting` |
 | `sources` | sources that are playing or paused, playing first: `[{name, state, title, artist, album, since, muted}]`. Names: `spotify upnp cast airplay bluetooth sendspin tidal snapcast radio alarm announce briefing measure`. `muted` means paused because another source took over |
-| `spotify` | problem found in the librespot log: `""` (none), `account` (Spotify refused the key for three tracks in a row: this account is not allowed), `service` (503 at sign-in). Cleared once a track plays |
+| `spotify` | problem found in the librespot log: `""` (none), `account` (Spotify refused the key for three tracks in a row: this account is probably not allowed), `service` (503 at sign-in). Cleared once a track plays, `service` also after a sign-in that works |
 | `activeSource` | the source in front (`""` = none) |
 | `alarm` | `{active, name, state: ringing\|snoozed\|idle, snoozeUntil}` |
 | `nextAlarm`, `nextAlarmName` | next alarm (RFC 3339) |

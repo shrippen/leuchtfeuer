@@ -21,6 +21,7 @@ const (
 
 	spotifyRefusedMax = 3 // so viele Titel nacheinander, erst dann gilt das Konto als abgelehnt
 
+	spotifySignedIn   = "Authenticated as "
 	spotifyKeyRefused = "continuing without decryption: Service unavailable { audio key error }"
 	spotifyInitFailed = "could not initialize spirc: Service unavailable"
 	spotify503        = "503 Service Unavailable"
@@ -49,6 +50,11 @@ func (s *spotifyTracker) line(text string) {
 	}
 	if strings.Contains(text, spotifyKeyRefused) {
 		s.refuse()
+		return
+	}
+	// Die Anmeldung geht wieder: Störung vorbei, auch wenn noch niemand etwas abspielt.
+	if s.problem == spotifyService && strings.Contains(text, spotifySignedIn) {
+		s.problem = ""
 		return
 	}
 	// Eine Ablehnung des Kontos bleibt bestehen, auch wenn später die Anmeldung stockt.

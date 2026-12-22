@@ -11,6 +11,7 @@ const (
 	lsKeyTimeout = "[2026-12-22T10:00:00Z WARN  librespot_playback::player] Unable to load key, continuing without decryption: The operation was aborted { audio key error }"
 	lsBadCache   = "[2026-12-22T10:00:00Z WARN  librespot_playback::player] Unable to read cached audio file: end of stream. Trying to download it."
 	lsLoaded     = "[2026-12-22T10:00:00Z INFO  librespot_playback::player] <Lied> (201000 ms) loaded"
+	lsSignedIn   = "[2026-12-22T10:00:00Z INFO  librespot_core::session] Authenticated as 'demo' !"
 	ls503        = "[2026-12-22T10:00:00Z ERROR librespot] could not initialize spirc: Service unavailable { Response status code: 503 Service Unavailable }"
 )
 
@@ -43,6 +44,8 @@ func TestSpotifyProblem(t *testing.T) {
 		{"spielt wieder", join(three, []string{lsLoading("x"), lsLoaded}), ""},
 		{"Zeitüberschreitung ist keine Ablehnung", []string{lsLoading("a"), lsKeyTimeout, lsLoading("b"), lsKeyTimeout, lsLoading("c"), lsKeyTimeout}, ""},
 		{"503 beim Anmelden", []string{ls503}, "service"},
+		{"503, dann gelingt die Anmeldung", []string{ls503, lsSignedIn}, ""},
+		{"Anmeldung hebt die Ablehnung nicht auf", join(three, []string{lsSignedIn}), "account"},
 		{"503, dann spielt es", []string{ls503, lsLoading("x"), lsLoaded}, ""},
 		{"Konto bleibt trotz 503", join(three, []string{ls503}), "account"},
 	} {
