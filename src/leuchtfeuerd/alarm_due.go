@@ -56,9 +56,9 @@ func clockOn(day time.Time, hm string) (time.Time, bool) {
 
 // nextRing liefert den nächsten Weckzeitpunkt nach now und den Tag, zu dem er gehört (Nullwert: keiner in 2 Wochen).
 func (s *scheduler) nextRing(a Alarm, now time.Time) (day, at time.Time) {
-	for d := 0; d < 15; d++ {
+	for d := -1; d < 15; d++ { // ab gestern: kann über Mitternacht verschoben sein
 		day = noon(now, d)
-		at, ok := clockOn(day, a.Time)
+		at, ok := a.ringAt(day)
 		if ok && at.After(now) && s.ringsOn(a, day) {
 			return day, at
 		}
@@ -68,9 +68,9 @@ func (s *scheduler) nextRing(a Alarm, now time.Time) (day, at time.Time) {
 
 // lastRing liefert den Weckzeitpunkt in (from, now] (Nullwert: keiner).
 func (s *scheduler) lastRing(a Alarm, from, now time.Time) time.Time {
-	for d := 0; d >= -1; d-- { // gestern: kurz nach Mitternacht
+	for d := 1; d >= -1; d-- { // gestern: kurz nach Mitternacht; morgen: vorgezogen
 		day := noon(now, d)
-		at, ok := clockOn(day, a.Time)
+		at, ok := a.ringAt(day)
 		if ok && at.After(from) && !at.After(now) && s.ringsOn(a, day) {
 			return at
 		}

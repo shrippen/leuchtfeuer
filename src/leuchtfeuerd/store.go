@@ -41,6 +41,8 @@ type Alarm struct {
 	SkipHolidays bool `json:"skipHolidays"`
 	// Einmal aussetzen: an diesem Tag (JJJJ-MM-TT, Zeitzone des Weckers) nicht klingeln
 	SkipDate string `json:"skipDate"`
+	// Einmal verschieben (alarm_move.go)
+	Move *AlarmMove `json:"move,omitempty"`
 }
 
 type Timer struct {

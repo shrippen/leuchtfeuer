@@ -97,19 +97,7 @@ func (s *scheduler) tick() {
 			s.ring(run.Alarm, run.due, true)
 		}
 	}
-	today := now.Format("2006-01-02")
-	for _, a := range set.Alarms {
-		if a.SkipDate != "" && a.SkipDate < today { // "einmal aussetzen" ist vorbei
-			id := a.ID
-			logSave("Wecker-Aussetzen", s.app.st.Update(func(st *Settings) {
-				for i := range st.Alarms {
-					if st.Alarms[i].ID == id {
-						st.Alarms[i].SkipDate = ""
-					}
-				}
-			}))
-		}
-	}
+	s.forgetPast(set.Alarms, now)
 	s.ringDue(set, now)
 	// Schlummertimer
 	s.mu.Lock()
@@ -427,20 +415,20 @@ func (s *scheduler) nextOccurrence(a Alarm, now time.Time) time.Time {
 	return at
 }
 
-// NextAlarm liefert den nächsten Weckzeitpunkt (Nullwert, wenn keiner aktiv ist).
-func (s *scheduler) NextAlarm() (time.Time, string) {
+// NextAlarm liefert den nächsten Weckzeitpunkt und den Wecker (Nullwert, wenn keiner aktiv ist).
+func (s *scheduler) NextAlarm() (time.Time, Alarm) {
 	now := s.Now()
 	var best time.Time
-	var name string
+	var next Alarm
 	for _, a := range s.app.st.Snapshot().Alarms {
 		if !a.Enabled {
 			continue
 		}
 		if t := s.nextOccurrence(a, now); !t.IsZero() && (best.IsZero() || t.Before(best)) {
-			best, name = t, a.Name
+			best, next = t, a
 		}
 	}
-	return best, name
+	return best, next
 }
 
 // SkipNext lässt den nächsten Termin eines Weckers einmal ausfallen (oder hebt das wieder auf).
@@ -628,6 +616,9 @@ func checkAlarms(list *[]Alarm) error {
 			if _, err := time.Parse("2006-01-02", v[i].SkipDate); err != nil {
 				v[i].SkipDate = ""
 			}
+		}
+		if v[i].Move != nil && !v[i].Move.valid() {
+			v[i].Move = nil
 		}
 		if u, ok := strings.CutPrefix(v[i].Source, "url:"); ok && !isHTTPURL(u) {
 			return fmt.Errorf("Wecker %d: Adresse muss mit http:// oder https:// beginnen", i+1)

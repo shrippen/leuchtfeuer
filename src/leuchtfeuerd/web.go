@@ -65,6 +65,7 @@ type statusResp struct {
 	Alarm      alarmState      `json:"alarm"`
 	NextAlarm  string          `json:"nextAlarm"`
 	NextName   string          `json:"nextAlarmName"`
+	NextID     string          `json:"nextAlarmId"`
 	Timers     []timerView     `json:"timers"`
 	Wifi       wifiStatus      `json:"wifi"`
 	Sys        sysStatus       `json:"sys"`
@@ -124,7 +125,7 @@ func (w *webServer) status() statusResp {
 		s.Viz = a.viz.Status()
 	}
 	if t, n := a.sch.NextAlarm(); !t.IsZero() {
-		s.NextAlarm, s.NextName = t.Format(time.RFC3339), n
+		s.NextAlarm, s.NextName, s.NextID = t.Format(time.RFC3339), n.Name, n.ID
 	}
 	s.Timers = []timerView{} // nie null ausliefern: die Oberfläche geht von Listen aus
 	for _, t := range set.Timers {
@@ -472,6 +473,16 @@ func (w *webServer) cmdRoutes(mux *http.ServeMux) {
 		}
 		_, err := a.sch.SkipNext(v.ID, v.Skip)
 		return err
+	})
+	post("/api/alarms/move", func(r *http.Request) error {
+		var v struct {
+			ID      string `json:"id"`
+			Minutes int    `json:"minutes"`
+		}
+		if err := decode(r, &v); err != nil {
+			return err
+		}
+		return a.sch.MoveNext(v.ID, v.Minutes)
 	})
 	post("/api/bluetooth/control", func(r *http.Request) error {
 		var v struct {
