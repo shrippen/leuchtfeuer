@@ -82,11 +82,9 @@ Einzelheiten: [ARCHITECTURE.md](ARCHITECTURE.md) (englisch).
 **Jedes Linux** (Raspberry Pi, Mini-PC), siehe [INSTALL.de.md](INSTALL.de.md):
 
 ```sh
-git clone https://github.com/shrippen/leuchtfeuer.git && cd leuchtfeuer
-tools/build-generic.sh arm64 && tools/make-release.sh --target generic --arch arm64
-# auf dem Gerät, mit dem Paket aus dist/:
+# auf dem Gerät, mit dem passenden Paket von https://github.com/shrippen/leuchtfeuer/releases:
 mkdir lf && tar -xzf leuchtfeuer-*-generic-arm64.tar.gz -C lf && sudo sh lf/setup.sh --name Küche
-sudo apt install alsa-utils librespot shairport-sync gmediarender     # die gewünschten Empfänger
+sudo apt install alsa-utils shairport-sync gmediarender     # die gewünschten Empfänger; Spotify: siehe Anleitung
 ```
 
 Danach `http://<gerät>:8080/` öffnen.

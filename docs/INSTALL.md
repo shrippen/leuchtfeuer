@@ -12,14 +12,24 @@ For the **Harman Kardon Invoke** there is a separate guide, because it needs a h
 - **The device:** Linux with systemd and ALSA (Raspberry Pi OS, Debian, Ubuntu, Fedora, Arch, …) on `amd64`, `arm64` or
   `armv7`, with a speaker or amplifier on a sound card (3.5 mm, HDMI, USB DAC, I²S HAT). Network, preferably wired or good
   Wi-Fi.
-- **To build the package:** `git`, Go ≥ 1.22 and a C compiler for the device (`cc` on the device itself, or a cross compiler:
-  `aarch64-linux-gnu-gcc` for `arm64`, `arm-linux-gnueabihf-gcc` for `armv7`). There are no ready-made release packages yet.
+- **The package:** from the [releases](https://github.com/shrippen/leuchtfeuer/releases); nothing to build.
 - **Receivers** come from your distribution (see step 3); Leuchtfeuer brings its own web interface, Cast receiver and
   Bluetooth agent.
 
-## 1. Build the package
+## 1. Get the package
 
-On your computer or directly on the device:
+On the device, download the newest `leuchtfeuer-<version>-generic-<arch>.tar.gz` and its `.sha256` from the
+[releases](https://github.com/shrippen/leuchtfeuer/releases). `uname -m` says which one: `aarch64` = `arm64`, `armv7l` = `armv7`,
+`x86_64` = `amd64`. Check the download:
+
+```sh
+sha256sum -c leuchtfeuer-*-generic-arm64.tar.gz.sha256
+```
+
+### Or build it yourself
+
+Needs `git`, Go ≥ 1.22 and a C compiler for the device (`cc` on the device itself, or a cross compiler:
+`aarch64-linux-gnu-gcc` for `arm64`, `arm-linux-gnueabihf-gcc` for `armv7`).
 
 ```sh
 git clone https://github.com/shrippen/leuchtfeuer.git && cd leuchtfeuer
@@ -29,7 +39,7 @@ tools/make-release.sh --target generic --arch arm64  # -> dist/leuchtfeuer-<vers
 
 ## 2. Install
 
-Copy the package to the device and run `setup.sh` from it:
+Unpack the package on the device and run its `setup.sh`:
 
 ```sh
 mkdir lf && tar -xzf leuchtfeuer-*-generic-arm64.tar.gz -C lf
@@ -46,18 +56,42 @@ Leuchtfeuer starts every receiver whose program is installed; the others show up
 Raspberry Pi OS:
 
 ```sh
-sudo apt install alsa-utils librespot shairport-sync gmediarender snapclient
+sudo apt install alsa-utils gstreamer1.0-tools gstreamer1.0-plugins-good gstreamer1.0-plugins-bad gstreamer1.0-alsa
+sudo apt install shairport-sync gmediarender snapclient
+```
+
+The first line is for Leuchtfeuer's own playback (web radio, alarms, announcements), the second for the receivers. The
+packages of `shairport-sync`, `gmediarender` and `snapclient` start a service of their own; switch it off, Leuchtfeuer
+starts the programs itself:
+
+```sh
+sudo systemctl disable --now shairport-sync gmediarender snapclient
 ```
 
 | Receiver | Program | Notes |
 |---|---|---|
-| Spotify Connect | `librespot` | needs Spotify Premium |
+| Spotify Connect | `librespot` | needs Spotify Premium; no package in Debian and Raspberry Pi OS, see below |
 | AirPlay 1 | `shairport-sync` | |
 | UPnP / DLNA | `gmediarender` (gmrender-resurrect) | |
 | Snapcast | `snapclient` | off by default; set `SNAPCAST_SERVER` |
 | Sendspin (Music Assistant) | `sendspin-player` from [sendspin-go](https://github.com/Sendspin/sendspin-go/releases) | put it into `/opt/leuchtfeuer/bin/` |
 | Cast (for Music Assistant, Home Assistant, VLC) | `castrecv`, part of the package | |
 | Bluetooth A2DP | the system's `bluetoothd` and bluez-alsa (`sudo apt install bluez bluez-alsa-utils`) | switch on in Settings > Services; Leuchtfeuer adds its agent |
+
+#### Spotify Connect
+
+Debian and Raspberry Pi OS have no `librespot` package. Until Leuchtfeuer brings it, build it yourself:
+
+```sh
+sudo apt install git cargo build-essential
+git clone --depth 1 --branch v0.8.0 https://github.com/librespot-org/librespot.git && cd librespot
+curl -fsSL https://raw.githubusercontent.com/shrippen/leuchtfeuer/main/tools/patches/librespot-fixed-volume.patch | git apply
+cargo build --release --locked --no-default-features --features "rustls-tls-webpki-roots,with-libmdns"
+sudo install target/release/librespot /opt/leuchtfeuer/bin/
+```
+
+The patch keeps the volume from being applied twice. On a small device the build takes long; a stronger computer of the
+same architecture works too.
 
 ### Tidal Connect (optional module, ARM only)
 
@@ -113,7 +147,7 @@ Assistant integration in [HOMEASSISTANT.md](HOMEASSISTANT.md).
 
 ## Update and uninstall
 
-- **Update:** build a newer package and run its `setup.sh` again; settings, keys and pairings stay. With a release signing
+- **Update:** download a newer package and run its `setup.sh` again; settings, keys and pairings stay. With a release signing
   key (`UPDATE_PUBKEY`) Settings > Backup & update can install signed packages and rolls a failing update back by itself.
 - **Uninstall:** `sudo sh /opt/leuchtfeuer/setup.sh --uninstall` (settings stay), `--purge` deletes them too.
 
