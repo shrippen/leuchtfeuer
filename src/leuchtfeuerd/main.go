@@ -126,10 +126,11 @@ func main() {
 	if webPort > 0 {
 		go a.peers.Announce(webPort, tlsOn)
 	}
+	go a.peers.mdns.Run()
 	go a.peers.Browse()
 	go a.spin.Run(a.peers)
 	a.voice = newVoice(a)
-	a.voice.zc = a.peers.WyomingZeroconf
+	a.voice.zc = a.peers.AnnounceWyoming
 	a.voice.Apply()
 	go a.voice.Run()
 	w := &webServer{app: a, login: newLoginState(hash), tokens: loadTokens(filepath.Join(dataDir, "tokens.json")), https: https}
