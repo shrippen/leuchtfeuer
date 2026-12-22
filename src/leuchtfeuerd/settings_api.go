@@ -30,7 +30,10 @@ func section[T any](check func(*T) error, set func(s *Settings, v T)) sectionFn 
 }
 
 var sections = map[string]sectionFn{
-	"radio":   section(checkRadio, func(s *Settings, v []Preset) { s.Radio = v }),
+	"radio": section(checkRadio, func(s *Settings, v []Preset) {
+		keepStationIDs(s.Radio, v)
+		s.Radio = v
+	}),
 	"alarms":  section(checkAlarms, func(s *Settings, v []Alarm) { s.Alarms = v }),
 	"buttons": section(checkButtons, func(s *Settings, v map[string]map[string]string) { s.Buttons = v }),
 	"mqtt": section((*MQTTSettings).check, func(s *Settings, v MQTTSettings) {

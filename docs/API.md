@@ -47,7 +47,7 @@ curl -H "Authorization: Bearer $KEY" -H 'Content-Type: application/json' -d '{"v
 | `player` | the speaker's own player: `{kind, name, state, title}`; `kind` is `radio`, `alarm`, `timer`, `briefing` or `""`; `state` is `idle`, `buffering`, `playing` or `reconnecting` |
 | `sources` | sources that are playing or paused, playing first: `[{name, state, title, artist, album, since, muted}]`. Names: `spotify upnp cast airplay bluetooth sendspin tidal snapcast radio alarm announce briefing measure`. `muted` means paused because another source took over |
 | `activeSource` | the source in front (`""` = none) |
-| `alarm` | `{active, name, state: ringing\|snoozed\|idle, snoozeUntil}` |
+| `alarm` | `{active, name, state: ringing\|snoozed\|idle, snoozeUntil, reason?}`. `reason`: why the built-in tone rings instead of the chosen sound: `station_gone`, `stream_failed`, `briefing_empty` |
 | `nextAlarm`, `nextAlarmName` | next alarm (RFC 3339) |
 | `timers` | `[{id, name, remaining, total}]` (seconds) |
 | `sleepSecs` | time left on the sleep timer, 0 = off |
@@ -173,13 +173,13 @@ speakers.
 
 | Section | Content |
 |---|---|
-| `radio` | `[{name, url, uuid?}]` |
-| `alarms` | `[{id, name, time "07:30", days [0-6], enabled, source "tone"\|"radio:<n>"\|"url:<address>"\|"briefing", volume, rampSecs, snoozeMin, maxMins, sunriseMin, fadeOutSecs, skipHolidays, skipDate}]`. If a stream does not start within 15 s or ends early, the built-in alarm tone rings. |
+| `radio` | `[{id, name, url, uuid?}]`. `id` is what alarms and the briefing point to; send it back unchanged. Without it, a station keeps its `id` by address, else by name |
+| `alarms` | `[{id, name, time "07:30", days [0-6], enabled, source "tone"\|"radio:<station id>"\|"url:<address>"\|"briefing", volume, rampSecs, snoozeMin, maxMins, sunriseMin, fadeOutSecs, skipHolidays, skipDate}]`. If a stream does not start within 15 s or ends early, the built-in alarm tone rings; also if the station was deleted. `radio:<n>` (position in the list, up to 1.0.4) is still accepted and stored as the station's id |
 | `buttons` | `{"<button>": {"short\|long\|double\|triple\|<value>": "<action>"}}` |
 | `sources` | `{policy "last"\|"mix", max, duckDB, limits {"<source>": {max, start, trimDB}}}`. `trimDB` (0-20) permanently lowers a source to even out loudness. |
 | `eq` | `{bass, treble, loudness, night, roomOn, room [{hz, db, q}]}`, room filters: up to 6, -15…+6 dB, Q 0.3…10 |
 | `viz` | light ring `{mode, color, rgb, brightness, rotate, timerRing}` (only meaningful with capability `ring`) |
-| `briefing` | `{lang "de"\|"en", place, lat, lon, items [{type, on, name, url, days, text, region}], then ""\|"radio:<n>", tts ""\|"ha"\|"url", ttsUrl}`. Item types: `greeting weather warnings pollen calendar podcast ha text` |
+| `briefing` | `{lang "de"\|"en", place, lat, lon, items [{type, on, name, url, days, text, region}], then ""\|"radio:<station id>" (or `radio:<n>` as in `alarms`), tts ""\|"ha"\|"url", ttsUrl}`. Item types: `greeting weather warnings pollen calendar podcast ha text` |
 | `homeAssistant` | `{url, token, ttsEngine}`. Used by the briefing for speech (`/api/tts_get_url`) and templates (`/api/template`, admin token). |
 | `voice` | `{enabled, port 10700, mic "leuchtfeuer_mic" (or "plughw:X,Y"), mode "wake"\|"button", area, duckDB, muted}` |
 | `mqtt` | `{enabled, host, port, user, pass, discovery, tls, insecure}` |

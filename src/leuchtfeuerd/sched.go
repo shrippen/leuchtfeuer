@@ -21,6 +21,7 @@ type alarmRun struct {
 	stream    bool      // spielt einen Stream (Sender oder Adresse)
 	streamAt  time.Time // Start des Streams
 	fallback  bool      // klingelt mit dem Ersatzton
+	reason    string    // warum (reasonStationGone ...)
 }
 
 // Wecker-Ersatz: Startet der Stream nicht binnen alarmStreamWait oder endet er, bevor der Wecker gestoppt wurde
@@ -165,12 +166,16 @@ func (s *scheduler) ring(a Alarm, resume bool) {
 	s.app.src.Update("alarm", "playing", map[string]string{"title": a.Name})
 	url := ""
 	switch {
-	case strings.HasPrefix(a.Source, "radio:"):
-		idx, _ := strconv.Atoi(strings.TrimPrefix(a.Source, "radio:"))
+	case strings.HasPrefix(a.Source, stationRef):
 		set := s.app.st.Snapshot()
-		if idx >= 0 && idx < len(set.Radio) {
-			url = set.Radio[idx].URL
+		if i, ok := set.station(a.Source); ok {
+			url = set.Radio[i].URL
+			break
 		}
+		log.Printf("Wecker %q: Sender nicht mehr in der Liste, Weckton", a.Name)
+		s.mu.Lock()
+		r.reason = reasonStationGone
+		s.mu.Unlock()
 	case strings.HasPrefix(a.Source, "url:"):
 		url = strings.TrimPrefix(a.Source, "url:")
 	case a.Source == "briefing":
@@ -214,7 +219,7 @@ func (s *scheduler) checkAlarmStream(r *alarmRun) {
 		return
 	}
 	s.mu.Lock()
-	r.fallback = true
+	r.fallback, r.reason = true, reasonStreamFailed
 	s.mu.Unlock()
 	log.Printf("Wecker %q: %s, Ersatzton", r.Name, why)
 	s.app.pl.PlayTone("alarm", r.Name, toneAlarm, true)
@@ -222,8 +227,8 @@ func (s *scheduler) checkAlarmStream(r *alarmRun) {
 }
 
 // BriefingDone: Das Weck-Briefing ist zu Ende. Mit einem Anschluss-Sender spielt der als Weckton weiter (mit Ersatz),
-// sonst ist der Wecker erledigt. Konnte nichts gespielt werden (kein Netz), klingelt der Weckton.
-func (s *scheduler) BriefingDone(played bool, thenURL string) {
+// sonst ist der Wecker erledigt. Mit einem Grund (nichts gespielt, Sender danach fehlt) klingelt der Weckton.
+func (s *scheduler) BriefingDone(why, thenURL string) {
 	s.mu.Lock()
 	r := s.run
 	ok := r != nil && r.Ringing
@@ -232,10 +237,10 @@ func (s *scheduler) BriefingDone(played bool, thenURL string) {
 		return
 	}
 	switch {
-	case !played:
-		log.Printf("Wecker %q: Briefing ohne Inhalt, Ersatzton", r.Name)
+	case why != "":
+		log.Printf("Wecker %q: Briefing: %s, Ersatzton", r.Name, why)
 		s.mu.Lock()
-		r.fallback = true
+		r.fallback, r.reason = true, why
 		s.mu.Unlock()
 		s.app.pl.PlayTone("alarm", r.Name, toneAlarm, true)
 	case thenURL != "":
@@ -391,6 +396,7 @@ type alarmState struct {
 	Name    string    `json:"name"`
 	State   string    `json:"state"` // ringing | snoozed | idle
 	SnoozeT time.Time `json:"snoozeUntil,omitempty"`
+	Reason  string    `json:"reason,omitempty"` // warum der Weckton statt des gewählten Tons klingelt
 }
 
 func (s *scheduler) State() alarmState {
@@ -403,7 +409,7 @@ func (s *scheduler) State() alarmState {
 	if !s.run.Ringing {
 		st = "snoozed"
 	}
-	return alarmState{Active: true, Name: s.run.Name, State: st, SnoozeT: s.run.SnoozedTo}
+	return alarmState{Active: true, Name: s.run.Name, State: st, SnoozeT: s.run.SnoozedTo, Reason: s.run.reason}
 }
 
 // ringsOn: klingelt der Wecker am Tag von t (Wochentag, einmal aussetzen, Feiertage)?

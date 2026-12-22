@@ -7,7 +7,6 @@ import (
 	"log"
 	"net/http"
 	"net/url"
-	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -41,7 +40,7 @@ type BriefingSettings struct {
 	Lat    float64     `json:"lat"`
 	Lon    float64     `json:"lon"`
 	Items  []BriefItem `json:"items"`
-	Then   string      `json:"then"`   // danach: "" oder "radio:<Index>"
+	Then   string      `json:"then"`   // danach: "" oder "radio:<Kennung>" (stations.go)
 	TTS    string      `json:"tts"`    // "" (keine) | ha | url
 	TTSURL string      `json:"ttsUrl"` // Adresse mit {text} (und {lang})
 }
@@ -360,7 +359,14 @@ func (b *briefing) play(segs []briefSegment, forAlarm bool) {
 	}
 	thenURL, thenIdx := b.thenStation(set)
 	if forAlarm {
-		go a.sch.BriefingDone(played, thenURL)
+		why := ""
+		switch {
+		case !played:
+			why = reasonBriefingEmpty
+		case set.Then != "" && thenIdx < 0:
+			why = reasonStationGone
+		}
+		go a.sch.BriefingDone(why, thenURL)
 		return
 	}
 	if thenIdx >= 0 {
@@ -370,15 +376,12 @@ func (b *briefing) play(segs []briefSegment, forAlarm bool) {
 
 // thenStation liefert den Sender, der nach dem Briefing folgt (Adresse und Index; "", -1 = keiner).
 func (b *briefing) thenStation(set BriefingSettings) (string, int) {
-	i, err := strconv.Atoi(strings.TrimPrefix(set.Then, "radio:"))
-	if err != nil || !strings.HasPrefix(set.Then, "radio:") {
+	s := b.a.st.Snapshot()
+	i, ok := s.station(set.Then)
+	if !ok {
 		return "", -1
 	}
-	r := b.a.st.Snapshot().Radio
-	if i < 0 || i >= len(r) {
-		return "", -1
-	}
-	return r[i].URL, i
+	return s.Radio[i].URL, i
 }
 
 // waitIdle wartet, bis der Player frei ist (Gong zu Ende); false = abgebrochen oder andere Wiedergabe.
