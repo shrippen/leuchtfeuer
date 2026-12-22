@@ -154,8 +154,9 @@ class LeuchtfeuerClient:
         tone: str | None = None,
         volume: int | None = None,
         name: str | None = None,
+        everywhere: bool = False,
     ) -> None:
-        """Durchsage über der Musik."""
+        """Durchsage über der Musik, mit everywhere auf allen Lautsprechern."""
         body: dict[str, Any] = {}
         if url:
             body["url"] = url
@@ -165,6 +166,8 @@ class LeuchtfeuerClient:
             body["volume"] = int(volume)
         if name:
             body["name"] = name
+        if everywhere:
+            body["targets"] = ["*"]
         await self.post("/api/announce", body)
 
     async def briefing_start(self) -> None:
