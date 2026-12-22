@@ -7,6 +7,7 @@ ROOT=$(cd "$(dirname "$0")/.." && pwd)
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 mkdir -p "$T/repo"
 cp -r "$ROOT/scripts" "$ROOT/device" "$ROOT/targets" "$T/repo/"
+mkdir "$T/repo/docs" && cp "$ROOT/docs/release-key.pub" "$T/repo/docs/"
 cd "$T/repo"
 touch_x(){ for f in "$@"; do mkdir -p "$(dirname "$f")"; echo x > "$f"; done; }
 touch_x build/dropbear/dropbearmulti build/librespot/librespot build/gmrender/gmediarender \
@@ -20,6 +21,12 @@ touch_x build/dropbear/dropbearmulti build/librespot/librespot build/gmrender/gm
 chmod +x build/generic-amd64/*
 bash scripts/assemble.sh "$T/invoke" --target invoke >/dev/null
 bash scripts/assemble.sh "$T/generic" --target generic --arch amd64 >/dev/null
+# Prüfschlüssel: als Datei in beiden Paketen (für die Bestätigung in der Weboberfläche), in der Vorlage eingetragen
+KEY=$(grep -v '^#' docs/release-key.pub | head -n 1)
+for p in invoke generic; do
+  [ "$(cat "$T/$p/lib/release-key.pub")" = "$KEY" ] || { echo "FEHLER $p: lib/release-key.pub fehlt"; exit 1; }
+done
+grep -qx "UPDATE_PUBKEY=\"$KEY\"" "$T/generic/config.example" || { echo "FEHLER config.example ohne Prüfschlüssel"; exit 1; }
 : > "$T/list"
 for p in invoke generic; do (cd "$T/$p" && find . -type f) >> "$T/list"; done
 # Jede Zeile der .remove beider Pakete muss die Go-Prüfung und removelist (apply-update.sh) passieren

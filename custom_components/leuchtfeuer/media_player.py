@@ -25,6 +25,7 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from .const import (
     ACTIONS,
     ATTR_ACTION,
+    ATTR_EVERYWHERE,
     ATTR_TONE,
     ATTR_URL,
     ATTR_VOLUME,
@@ -96,6 +97,7 @@ async def async_setup_entry(
             vol.Optional(ATTR_URL): cv.string,
             vol.Optional(ATTR_TONE): vol.In(TONES),
             vol.Optional(ATTR_VOLUME): vol.All(vol.Coerce(int), vol.Range(min=1, max=100)),
+            vol.Optional(ATTR_EVERYWHERE): cv.boolean,
         },
         "async_leuchtfeuer_announce",
     )
@@ -229,13 +231,21 @@ class LeuchtfeuerMediaPlayer(LeuchtfeuerEntity, MediaPlayerEntity):
     # ---- Entity-Services ----
 
     async def async_leuchtfeuer_announce(
-        self, url: str | None = None, tone: str | None = None, volume: int | None = None
+        self,
+        url: str | None = None,
+        tone: str | None = None,
+        volume: int | None = None,
+        everywhere: bool = False,
     ) -> None:
-        """leuchtfeuer.announce: Adresse/Medienquelle oder Ton."""
+        """leuchtfeuer.announce: Adresse/Medienquelle oder Ton, auf Wunsch auf allen Lautsprechern."""
         if not url and not tone:
             raise ServiceValidationError("url oder tone angeben / give url or tone")
         target = await self._resolve(url) if url else None
-        await self._call(self.coordinator.client.announce(url=target, tone=None if url else tone, volume=volume))
+        await self._call(
+            self.coordinator.client.announce(
+                url=target, tone=None if url else tone, volume=volume, everywhere=everywhere
+            )
+        )
 
     async def async_leuchtfeuer_action(self, action: str) -> None:
         """leuchtfeuer.action."""

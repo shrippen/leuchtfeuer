@@ -179,6 +179,10 @@
         "volume": {
           "name": "Volume",
           "description": "Volume of the announcement in %. Empty = current volume."
+        },
+        "everywhere": {
+          "name": "All speakers",
+          "description": "Also play on all other speakers added on this one."
         }
       }
     },

@@ -15,7 +15,7 @@ and Prometheus can do through it as well.
 - Keys are shown once when they are created. The speaker stores only their SHA-256 (`/data/leuchtfeuer/tokens.json`).
 - Access management needs a session and never works with a key. This covers API keys (`/api/tokens*`), SSH keys
   (`/api/ssh-keys*`), other speakers (`/api/peers*`), creating a group (`/api/group/create`), the device section with the web password
-  (`PUT /api/settings/device`), backup and restore.
+  (`PUT /api/settings/device`), backup and restore, trusting the update key (`/api/update/trust-key`).
 - **Cross-origin protection:** a request with a session cookie that changes something (`POST`, `PUT`) must come from
   the speaker's own page. The `Origin` (or `Referer`) host must match `Host`; otherwise the answer is `403`. Requests
   with an API key carry no cookie and are not checked.
@@ -46,6 +46,7 @@ curl -H "Authorization: Bearer $KEY" -H 'Content-Type: application/json' -d '{"v
 | `output` | chosen output of the sound chain: `{id: "default"\|"card:<ID>"\|"bt:<MAC>", name, ok}`; `ok` is false while a Bluetooth speaker is not connected or the chosen card is missing |
 | `player` | the speaker's own player: `{kind, name, state, title}`; `kind` is `radio`, `alarm`, `timer`, `briefing` or `""`; `state` is `idle`, `buffering`, `playing` or `reconnecting` |
 | `sources` | sources that are playing or paused, playing first: `[{name, state, title, artist, album, since, muted}]`. Names: `spotify upnp cast airplay bluetooth sendspin tidal snapcast radio group alarm announce briefing measure`. `muted` means paused because another source took over |
+| `spotify` | problem found in the librespot log: `""` (none), `account` (Spotify refused the key for three tracks in a row: this account is probably not allowed), `service` (503 at sign-in). Cleared once a track plays, `service` also after a sign-in that works |
 | `activeSource` | the source in front (`""` = none) |
 | `alarm` | `{active, name, state: ringing\|snoozed\|idle, snoozeUntil}` |
 | `nextAlarm`, `nextAlarmName` | next alarm (RFC 3339) |
@@ -55,7 +56,7 @@ curl -H "Authorization: Bearer $KEY" -H 'Content-Type: application/json' -d '{"v
 | `sys` | `{tempC, uptimeSecs, load1, memTotalMB, memFreeMB, dataFreeMB, dataSizeMB, services[]}`; each service is `{name, title, group, process, ports, requires, running, enabled, missing, fails, restarts, waitSecs, failing}`; `missing`: a program from `requires` is not installed |
 | `bluetooth`, `btMode` | pairing window `{open, until}`; `button` or `always` |
 | `clock` | `{offsetMs, checked, server, lastSync, synced, error, noNtpTool}` |
-| `update` | `{current, latest, available, keySet, busy, pending, rolledBack, message}` |
+| `update` | `{current, latest, available, keySet, busy, pending, rolledBack, message, newVersion, newUrl, noticeLocked, offerKey, offerKeyId}`; `newVersion`/`newUrl`: update hint, empty when none, dismissed or off; `noticeLocked`: switched off by `LEUCHTFEUER_UPDATE_CHECK=0`; `offerKey`/`offerKeyId`: key of the installed package and its fingerprint, only while no `UPDATE_PUBKEY` is set |
 | `voice` | voice assistant: `{enabled, connected, state: off\|idle\|listening\|thinking\|speaking, streaming, lastHeard, lastAnswer, error, muted}` |
 | `briefing` | a briefing is playing |
 | `https` | `{mode, domain, state: obtaining\|ok\|error, error, issuer, notAfter, staging}` (Let's Encrypt: state of the certificate) |
@@ -114,7 +115,7 @@ The metrics, all prefixed `leuchtfeuer_`:
 | `POST /api/radio/url` | `{"name": "...", "url": "https://...", "uuid": ""}` | play any stream as web radio without saving it (Home Assistant, preview in the station search) |
 | `POST /api/radio/stop` | `{}` | stops the player (and a running briefing) |
 | `GET /api/radio/search?q=jazz&country=DE` | | station directory radio-browser.info: `[{stationuuid, name, url, countrycode, codec, bitrate, tags, votes}]` |
-| `POST /api/announce` | `{"url": "https://..."}` or `{"tone": "chime\|bell\|beep"}`, optional `volume` (%), `name` | over the music, which is lowered meanwhile |
+| `POST /api/announce` | `{"url": "https://..."}` or `{"tone": "chime\|bell\|beep"}`, optional `volume` (%), `name`, `targets` | over the music, which is lowered meanwhile. `targets`: empty = this speaker; `["*"]` = this one and all added speakers; else addresses as added, `"self"` for this one. An unknown address is a 400 and nothing plays. Answer `{"ok": true, "failed": [{"url", "name", "error"}]}`: speakers that did not take it. No synchronous playback |
 | `POST /api/action` | `{"action": "..."}` | see below |
 | `POST /api/sleep` | `{"minutes": 30}` (0 = off) | |
 | `POST /api/alarm/stop`, `/api/alarm/snooze` | `{}` | |
@@ -189,7 +190,7 @@ speakers.
 | `holidays` | `{region: ""\|"DE"\|"DE-BY"…}` |
 | `timezone` | `{timezone: "Europe/Berlin"}` (any IANA zone; the time zone database is built in) |
 | `setup` | `{done: true}`: the setup assistant is finished or skipped |
-| `update` | `{url}` (release page, https) |
+| `update` | `{url, noCheck}` (release page, https; `noCheck: true` switches the update hint off) |
 | `device` | `{name, dhcpHostname, sendspinServer, bluetoothPairing, webPassword?}`. Session only. |
 | `https` | `{mode ""\|"on"\|"acme", port 443, domain, email, dns "cloudflare"\|"hetzner"\|"desec"\|"netcup"\|"gandi"\|"porkbun"\|"namecheap"\|"acmedns", alias (CNAME target for the challenge, optional), staging, token?, netcupCustomer, netcupPassword?, user (Namecheap, ACME-DNS), server and subdomain (ACME-DNS), secret? (Porkbun)}`. `GET /api/settings` returns it as `https` (secrets only as `tokenSet`, `netcupPasswordSet`, `secretSet`) together with `dnsProviders` (a list of `{id, name, fields: [{id, secret}]}`: the providers and the extra fields each one requires). Saving restarts the web interface. Session only. |
 
@@ -260,6 +261,9 @@ Further helpers for the settings:
 - `POST /api/update/install`: install it.
 - `POST /api/update/upload`: multipart `file` + `sig`.
 - `POST /api/update/rollback`: back to the previous version.
+- `POST /api/update/dismiss`: hide the update hint until the next version.
+- `POST /api/update/trust-key`: set `UPDATE_PUBKEY` to the key of the installed package, only if none is set. Session
+  only.
 
 Packages are per target: `leuchtfeuer-<version>-invoke.tar.gz`, `leuchtfeuer-<version>-generic-<amd64|arm64|armv7>.tar.gz`;
 the update check picks the one for its own target.

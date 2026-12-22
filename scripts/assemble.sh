@@ -36,6 +36,10 @@ done
 # Gerätespezifisches (Programme, Systemdateien)
 # shellcheck disable=SC1090
 . "$t/assemble.sh"
+# Prüfschlüssel der Releases: neue Installationen bekommen ihn mit der Vorlage, bestehende bietet ihn die
+# Weboberfläche aus dieser Datei zur Bestätigung an (lib/: diesen Ort nehmen auch ältere Versionen im Update an)
+if [ -f docs/release-key.pub ]; then grep -v '^#' docs/release-key.pub | head -n 1 > "$S/lib/release-key.pub"; fi
+if [ -f "$S/config.example" ]; then scripts/set-update-key.sh "$S/config.example"; fi
 git describe --tags --always --dirty 2>/dev/null > "$S/VERSION" || echo dev > "$S/VERSION"
 # entfallene Dateien älterer Versionen (volume-sync: jetzt in leuchtfeuerd; bis Oktober 2026 hieß alles "invoke")
 printf '%s\n' services/volume-sync.sh services/invoked.sh bin/invoked lib/ladspa/invoke-viz-tap.so lib/ladspa/invoke-eq.so >> "$S/.remove"

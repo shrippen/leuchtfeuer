@@ -179,6 +179,10 @@
         "volume": {
           "name": "Lautstärke",
           "description": "Lautstärke der Durchsage in %. Leer = aktuelle Lautstärke."
+        },
+        "everywhere": {
+          "name": "Alle Lautsprecher",
+          "description": "Auch auf allen anderen dort eingetragenen Lautsprechern spielen."
         }
       }
     },

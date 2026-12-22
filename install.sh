@@ -221,13 +221,16 @@ scripts/set-web-password.sh ändern."
 fi
 WEBPASS_SHOW=0
 if [ -z "$WEBPASS" ] && [ "$MODE" = first ]; then WEBPASS=$(head -c 12 /dev/urandom | od -An -tx1 | tr -d ' \n'); WEBPASS_SHOW=1; fi
-# a replaced settings file would lose the existing hash: carry it over
+# a replaced settings file would lose the existing hash and update key: carry them over (the template has empty lines)
 if [ "$MODE" = update ] && [ -n "$CONFIG" ]; then
-  oldhash=$(cfgval WEB_PASSWORD_HASH "$(sshd 'cat /data/leuchtfeuer/config' 2>/dev/null || true)")
-  if [ -n "$oldhash" ] && ! grep -q '^WEB_PASSWORD_HASH=' "$CONFIG"; then
+  cur=$(sshd 'cat /data/leuchtfeuer/config' 2>/dev/null || true)
+  for k in WEB_PASSWORD_HASH UPDATE_PUBKEY; do
+    old=$(cfgval $k "$cur")
+    if [ -z "$old" ] || [ -n "$(cfgval $k "$(cat "$CONFIG")")" ]; then continue; fi
     [ "$CONFIG" = "$STAGE/config.chosen" ] || { cp "$CONFIG" "$STAGE/config.chosen"; CONFIG="$STAGE/config.chosen"; }
-    printf 'WEB_PASSWORD_HASH="%s"\n' "$oldhash" >> "$CONFIG"
-  fi
+    sed -i "/^$k=/d" "$CONFIG"
+    printf '%s="%s"\n' $k "$old" >> "$CONFIG"
+  done
 fi
 
 # ====================================================================== Tidal
@@ -330,16 +333,13 @@ assemble(){
   # eigene Firewall-Ports: nur bei der Erstinstallation die (leere) Vorlage, sonst bleibt die Datei des Nutzers
   [ "$MODE" = first ] && cp "$d/ports.local" "$S/ports.local"
   [ "$MODE" = first ] && cp "$KEY" "$S/authorized_keys"
-  # Updates aus der Weboberfläche: öffentlicher Release-Schlüssel, falls einer im Repo steht und die config neu ist
-  local pub; pub=$(grep -v '^#' docs/release-key.pub 2>/dev/null | head -n 1 || true)
-  if [ -n "$pub" ] && [ -f "$S/config" ] && ! grep -q '^UPDATE_PUBKEY=' "$S/config"; then
-    printf 'UPDATE_PUBKEY="%s"\n' "$pub" >> "$S/config"
-  fi
   return 0
 }
 assemble
 if [ "$MODE" = first ]; then
   [ -n "$CONFIG" ] || { CONFIG=device/leuchtfeuer/config.example; cp "$CONFIG" "$STAGE/data/config"; }
+  # Updates aus der Weboberfläche: nur eine Erstinstallation bekommt den Prüfschlüssel der Releases still
+  scripts/set-update-key.sh "$STAGE/data/config"
 fi
 
 # ====================================================================== summary and confirmation

@@ -12,14 +12,24 @@ For the **Harman Kardon Invoke** there is a separate guide, because it needs a h
 - **The device:** Linux with systemd and ALSA (Raspberry Pi OS, Debian, Ubuntu, Fedora, Arch, …) on `amd64`, `arm64` or
   `armv7`, with a speaker or amplifier on a sound card (3.5 mm, HDMI, USB DAC, I²S HAT). Network, preferably wired or good
   Wi-Fi.
-- **To build the package:** `git`, Go ≥ 1.22 and a C compiler for the device (`cc` on the device itself, or a cross compiler:
-  `aarch64-linux-gnu-gcc` for `arm64`, `arm-linux-gnueabihf-gcc` for `armv7`). There are no ready-made release packages yet.
+- **The package:** from the [releases](https://github.com/shrippen/leuchtfeuer/releases); nothing to build.
 - **Receivers** come from your distribution (see step 3); Leuchtfeuer brings its own web interface, Cast receiver and
   Bluetooth agent.
 
-## 1. Build the package
+## 1. Get the package
 
-On your computer or directly on the device:
+On the device, download the newest `leuchtfeuer-<version>-generic-<arch>.tar.gz` and its `.sha256` from the
+[releases](https://github.com/shrippen/leuchtfeuer/releases). On Debian and Raspberry Pi OS `dpkg --print-architecture` says
+which one: `arm64`, `amd64`, or `armhf` = `armv7`. (`uname -m` misleads: a 32-bit Raspberry Pi OS runs a 64-bit kernel.) Check the download:
+
+```sh
+sha256sum -c leuchtfeuer-*-generic-arm64.tar.gz.sha256
+```
+
+### Or build it yourself
+
+Needs `git`, Go ≥ 1.22 and a C compiler for the device (`cc` on the device itself, or a cross compiler:
+`aarch64-linux-gnu-gcc` for `arm64`, `arm-linux-gnueabihf-gcc` for `armv7`).
 
 ```sh
 git clone https://github.com/shrippen/leuchtfeuer.git && cd leuchtfeuer
@@ -29,7 +39,7 @@ tools/make-release.sh --target generic --arch arm64  # -> dist/leuchtfeuer-<vers
 
 ## 2. Install
 
-Copy the package to the device and run `setup.sh` from it:
+Unpack the package on the device and run its `setup.sh`:
 
 ```sh
 mkdir lf && tar -xzf leuchtfeuer-*-generic-arm64.tar.gz -C lf
@@ -46,18 +56,43 @@ Leuchtfeuer starts every receiver whose program is installed; the others show up
 Raspberry Pi OS:
 
 ```sh
-sudo apt install alsa-utils librespot shairport-sync gmediarender snapclient
+sudo apt install alsa-utils gstreamer1.0-tools gstreamer1.0-plugins-good gstreamer1.0-plugins-bad gstreamer1.0-alsa
+sudo apt install shairport-sync avahi-daemon gmediarender snapclient
+```
+
+The first line is for Leuchtfeuer's own playback (web radio, alarms, announcements), the second for the receivers. The
+packages of `shairport-sync`, `gmediarender` and `snapclient` start a service of their own; switch it off, Leuchtfeuer
+starts the programs itself:
+
+```sh
+sudo systemctl disable --now shairport-sync gmediarender snapclient
 ```
 
 | Receiver | Program | Notes |
 |---|---|---|
-| Spotify Connect | `librespot` | needs Spotify Premium |
+| Spotify Connect | `librespot` | needs Spotify Premium; no package in Debian and Raspberry Pi OS, see below |
 | AirPlay 1 | `shairport-sync` | |
 | UPnP / DLNA | `gmediarender` (gmrender-resurrect) | |
 | Snapcast | `snapclient` | off by default; set `SNAPCAST_SERVER` |
 | Sendspin (Music Assistant) | `sendspin-player` from [sendspin-go](https://github.com/Sendspin/sendspin-go/releases) | put it into `/opt/leuchtfeuer/bin/` |
 | Cast (for Music Assistant, Home Assistant, VLC) | `castrecv`, part of the package | |
 | Bluetooth A2DP | the system's `bluetoothd` and bluez-alsa (`sudo apt install bluez bluez-alsa-utils`) | switch on in Settings > Services; Leuchtfeuer adds its agent |
+
+#### Spotify Connect
+
+Debian and Raspberry Pi OS have no `librespot` package. Until Leuchtfeuer brings it, build it yourself. This needs Rust ≥ 1.85,
+so Debian 13 (trixie) or newer; on older systems install Rust with [rustup](https://rustup.rs) instead of the `cargo` package:
+
+```sh
+sudo apt install git cargo build-essential
+git clone --depth 1 --branch v0.8.0 https://github.com/librespot-org/librespot.git && cd librespot
+curl -fsSL https://raw.githubusercontent.com/shrippen/leuchtfeuer/main/tools/patches/librespot-fixed-volume.patch | git apply
+cargo build --release --locked --no-default-features --features "rustls-tls-webpki-roots,with-libmdns"
+sudo install target/release/librespot /opt/leuchtfeuer/bin/
+```
+
+The patch keeps the volume from being applied twice. On a small device the build takes long; a stronger computer of the
+same architecture works too.
 
 ### Tidal Connect (optional module, ARM only)
 
@@ -125,7 +160,8 @@ interface runs:
 | `SERVICE_<NAME>` | which receivers run (also in Settings > Services) |
 | `SNAPCAST_SERVER`, `SENDSPIN_SERVER` | servers when they are not found automatically |
 | `FIREWALL` | `on` builds an iptables chain for the switched-on services (off by default) |
-| `UPDATE_PUBKEY` | release signing key for updates from the web interface |
+| `UPDATE_PUBKEY` | release signing key for updates from the web interface (set on a first installation) |
+| `LEUCHTFEUER_UPDATE_CHECK` | `0` switches the update hint off (also in Settings > Backup & update) |
 
 After changing the file: `sudo systemctl restart leuchtfeuer`.
 
@@ -134,8 +170,9 @@ Assistant integration in [HOMEASSISTANT.md](HOMEASSISTANT.md).
 
 ## Update and uninstall
 
-- **Update:** build a newer package and run its `setup.sh` again; settings, keys and pairings stay. With a release signing
+- **Update:** download a newer package and run its `setup.sh` again; settings, keys and pairings stay. With a release signing
   key (`UPDATE_PUBKEY`) Settings > Backup & update can install signed packages and rolls a failing update back by itself.
+  An installation without the key offers the one from its package there, with its fingerprint, to confirm.
 - **Uninstall:** `sudo sh /opt/leuchtfeuer/setup.sh --uninstall` (settings stay), `--purge` deletes them too.
 
 ## Troubleshooting
@@ -146,6 +183,7 @@ Assistant integration in [HOMEASSISTANT.md](HOMEASSISTANT.md).
 | A receiver says "not installed" | its program is missing (table in step 3); install it, it starts within 30 s |
 | No sound | Settings > Speaker & output: play the test tone and choose the card you hear. No card listed: a HAT needs its `dtoverlay` line in `/boot/firmware/config.txt`, then reboot. `ALSA_CARD` sets the card of the default output and volume. A sound server holds the card: switch the output to "Built-in output", set `ALSA_OUTPUT="pipewire"` (or `"pulse"`) in `config` and restart Leuchtfeuer; if it is already set, choose the card in the sound server |
 | Logs | `/opt/leuchtfeuer/log/` and `/opt/leuchtfeuer/hook.log`, or Settings > Services > Log, or `journalctl -u leuchtfeuer` |
+| Spotify stays silent, the web interface says the account is not allowed | Spotify refuses some accounts, especially new ones ([librespot #1649](https://github.com/librespot-org/librespot/issues/1649)). Leuchtfeuer cannot change that; use AirPlay or Bluetooth |
 | Not found in apps | mDNS between Wi-Fi and LAN (see [INVOKE.md](INVOKE.md#discovery-across-wi-fi--lan), same for every device) |
 
 ## Another device with its own hardware

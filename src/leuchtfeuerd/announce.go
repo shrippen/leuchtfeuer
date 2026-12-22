@@ -1,7 +1,9 @@
 package main
 
 import (
+	"context"
 	"fmt"
+	"slices"
 	"sync"
 	"time"
 )
@@ -10,6 +12,26 @@ import (
 // Signalton über das eigene PCM "leuchtfeuer_announce" (an Quellen-Reglern, Klang und Visualizer vorbei). Währenddessen
 // senkt leuchtfeuerd alle Quellen um Settings.Sources.DuckDB ab; danach geht die Musik normal weiter.
 // Durchsagen laufen nacheinander, höchstens 5 Minuten.
+//
+// Mit Targets geht eine Durchsage auch an andere eingetragene Lautsprecher (peers.go), ohne Gleichlauf:
+//
+//	{"tone":"chime","targets":["*"]}  ──► hier spielen
+//	                                  └─► je Peer POST /api/announce {"tone":"chime"}  (ohne targets: keine Schleifen)
+
+const (
+	targetAll  = "*"    // dieser und alle eingetragenen Lautsprecher
+	targetSelf = "self" // nur dieser
+)
+
+// announceTimeout: so lange darf ein anderer Lautsprecher zum Annehmen brauchen.
+var announceTimeout = 4 * time.Second
+
+// announceFail: ein Lautsprecher, den die Durchsage nicht erreicht hat.
+type announceFail struct {
+	URL   string `json:"url"`
+	Name  string `json:"name"`
+	Error string `json:"error"`
+}
 
 type announceReq struct {
 	file   string // eigene WAV-Datei (nur intern: Klang anhören)
@@ -17,6 +39,9 @@ type announceReq struct {
 	Tone   string `json:"tone"`   // chime | bell | beep (statt URL)
 	Volume int    `json:"volume"` // % des Reglerbereichs für diese Durchsage, 0 = wie das Gerät
 	Name   string `json:"name"`
+
+	// Targets: leer = nur hier; "*" = alle; sonst Peer-Adressen und "self"
+	Targets []string `json:"targets,omitempty"`
 }
 
 type announcer struct {
@@ -55,6 +80,71 @@ func (an *announcer) Play(r announceReq) error {
 	}
 	go an.run(r)
 	return nil
+}
+
+// Send spielt eine Durchsage an ihren Zielen und nennt die Lautsprecher, die sie nicht angenommen haben.
+// Ein Fehler heißt: nichts wurde gespielt.
+func (an *announcer) Send(r announceReq) ([]announceFail, error) {
+	if len(r.Targets) == 0 || r.file != "" { // eigene Dateien verlassen das Gerät nie
+		return []announceFail{}, an.Play(r)
+	}
+	if err := an.check(r); err != nil {
+		return nil, err
+	}
+	self, peers, err := an.targets(r.Targets)
+	if err != nil {
+		return nil, err
+	}
+	r.Targets = nil
+	if self {
+		if err := an.Play(r); err != nil {
+			return nil, err
+		}
+	}
+	return an.forward(r, peers), nil
+}
+
+// targets löst die Zielliste auf; eine unbekannte Adresse ist ein Fehler.
+func (an *announcer) targets(list []string) (self bool, peers []Peer, err error) {
+	known := an.a.st.Snapshot().Peers
+	for _, t := range list {
+		isKnown := slices.ContainsFunc(known, func(p Peer) bool { return p.URL == t })
+		if t != targetAll && t != targetSelf && !isKnown {
+			return false, nil, fmt.Errorf("Gerät %s ist nicht eingetragen", t)
+		}
+	}
+	all := slices.Contains(list, targetAll)
+	for _, p := range known {
+		if all || slices.Contains(list, p.URL) {
+			peers = append(peers, p)
+		}
+	}
+	return all || slices.Contains(list, targetSelf), peers, nil
+}
+
+// forward schickt die Durchsage gleichzeitig an alle Peers; ein stummer hält die anderen nicht auf.
+func (an *announcer) forward(r announceReq, peers []Peer) []announceFail {
+	errs := make([]error, len(peers))
+	var wg sync.WaitGroup
+	for i, p := range peers {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			ctx, cancel := context.WithTimeout(context.Background(), announceTimeout)
+			defer cancel()
+			errs[i] = an.a.peers.callCtx(ctx, p, "POST", "/api/announce", r, nil)
+		}()
+	}
+	wg.Wait()
+	failed := []announceFail{} // nie null ausliefern
+	for i, err := range errs {
+		if err == nil {
+			continue
+		}
+		logf("Durchsage an %s: %v", peers[i].Name, err)
+		failed = append(failed, announceFail{peers[i].URL, peers[i].Name, err.Error()})
+	}
+	return failed
 }
 
 func (an *announcer) run(r announceReq) {
