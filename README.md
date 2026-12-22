@@ -78,11 +78,9 @@ controls, the sound plugin and the visualizer tap, which ends at the device's ou
 **Any Linux** (Raspberry Pi, mini PC), see [docs/INSTALL.md](docs/INSTALL.md):
 
 ```sh
-git clone https://github.com/shrippen/leuchtfeuer.git && cd leuchtfeuer
-tools/build-generic.sh arm64 && tools/make-release.sh --target generic --arch arm64
-# on the device, with the package from dist/:
+# on the device, with the package for it from https://github.com/shrippen/leuchtfeuer/releases:
 mkdir lf && tar -xzf leuchtfeuer-*-generic-arm64.tar.gz -C lf && sudo sh lf/setup.sh --name Kitchen
-sudo apt install alsa-utils librespot shairport-sync gmediarender     # the receivers you want
+# then the programs for playback and the receivers you want: step 3 of the guide
 ```
 
 Then open `http://<device>:8080/`.
