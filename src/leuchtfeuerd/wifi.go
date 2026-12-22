@@ -279,7 +279,7 @@ func (w *wifiWatch) Scan() []apInfo {
 // RoamTo wechselt von Hand zu einem Access Point.
 func (w *wifiWatch) RoamTo(bssid string) error {
 	if !regexp.MustCompile(`^[0-9a-fA-F]{2}(:[0-9a-fA-F]{2}){5}$`).MatchString(bssid) {
-		return fmt.Errorf("ungültige BSSID")
+		return errText("ungültige BSSID", "invalid BSSID")
 	}
 	w.note("Wechsel von Hand zu %s", bssid)
 	out := strings.TrimSpace(wpa("roam", bssid))

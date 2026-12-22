@@ -453,7 +453,7 @@ func (s *scheduler) SkipNext(id string, skip bool) (string, error) {
 		}
 	})
 	if err == nil && skip && day == "" {
-		return "", fmt.Errorf("kein nächster Termin")
+		return "", errText("kein nächster Termin", "no next occurrence")
 	}
 	s.app.emit("settings", nil)
 	return day, err
@@ -604,7 +604,7 @@ func checkAlarms(list *[]Alarm) error {
 			v[i].ID = newID()
 		}
 		if _, err := time.Parse("15:04", v[i].Time); err != nil {
-			return fmt.Errorf("Wecker %d: Uhrzeit HH:MM nötig", i+1)
+			return errText("Wecker %d: Uhrzeit HH:MM nötig", "alarm %d: time HH:MM needed", i+1)
 		}
 		v[i].Volume = clamp(v[i].Volume, 0, 100)
 		v[i].RampSecs = clamp(v[i].RampSecs, 0, 1800)
@@ -621,7 +621,7 @@ func checkAlarms(list *[]Alarm) error {
 			v[i].Move = nil
 		}
 		if u, ok := strings.CutPrefix(v[i].Source, "url:"); ok && !isHTTPURL(u) {
-			return fmt.Errorf("Wecker %d: Adresse muss mit http:// oder https:// beginnen", i+1)
+			return errText("Wecker %d: Adresse muss mit http:// oder https:// beginnen", "alarm %d: address must start with http:// or https://", i+1)
 		}
 	}
 	return nil

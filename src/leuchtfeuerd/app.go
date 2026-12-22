@@ -1,7 +1,6 @@
 package main
 
 import (
-	"fmt"
 	"log"
 	"strings"
 	"sync"
@@ -158,7 +157,7 @@ func (a *app) Listen(f func(kind string, data map[string]any)) func() {
 func (a *app) RadioPlay(idx int) error {
 	set := a.st.Snapshot()
 	if idx < 0 || idx >= len(set.Radio) {
-		return fmt.Errorf("Sender %d gibt es nicht", idx)
+		return errText("Sender %d gibt es nicht", "station %d does not exist", idx)
 	}
 	a.mu.Lock()
 	a.lastRadi = idx
@@ -174,7 +173,7 @@ func (a *app) RadioPlay(idx int) error {
 // PlayStream spielt eine Adresse als Webradio, ohne sie zu speichern (Home Assistant, Vorhören in der Sendersuche).
 func (a *app) PlayStream(name, url, uuid string) error {
 	if !isHTTPURL(url) {
-		return fmt.Errorf("Adresse muss mit http:// oder https:// beginnen")
+		return errText("Adresse muss mit http:// oder https:// beginnen", "address must start with http:// or https://")
 	}
 	if strings.TrimSpace(name) == "" {
 		name = url
@@ -334,21 +333,21 @@ func (a *app) Do(action string) error {
 		return a.RadioPlay(int(action[len(action)-1] - '1'))
 	case "briefing":
 		if a.brief == nil {
-			return fmt.Errorf("Briefing nicht verfügbar")
+			return errText("Briefing nicht verfügbar", "briefing not available")
 		}
 		return a.brief.Start("button")
 	case "voice":
 		if a.voice == nil {
-			return fmt.Errorf("Sprachassistent nicht eingerichtet")
+			return errText("Sprachassistent nicht eingerichtet", "voice assistant not set up")
 		}
 		return a.voice.PushToTalk()
 	case "voice_mute":
 		if a.voice == nil {
-			return fmt.Errorf("Sprachassistent nicht eingerichtet")
+			return errText("Sprachassistent nicht eingerichtet", "voice assistant not set up")
 		}
 		return a.voice.ToggleMute()
 	default:
-		return fmt.Errorf("unbekannte Aktion %q", action)
+		return errText("unbekannte Aktion %q", "unknown action %q", action)
 	}
 	return nil
 }
@@ -362,7 +361,7 @@ const (
 // Pair öffnet, schließt oder wechselt das Kopplungsfenster für Bluetooth (btagent hört auf den Bus).
 func (a *app) Pair(action string) error {
 	if action != pairOpen && action != pairClose && action != pairToggle {
-		return fmt.Errorf("open, close oder toggle")
+		return errText("open, close oder toggle", "open, close or toggle")
 	}
 	a.bus.Publish("bt-pairing", map[string]string{"action": action})
 	return nil

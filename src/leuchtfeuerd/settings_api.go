@@ -1,7 +1,6 @@
 package main
 
 import (
-	"fmt"
 	"log"
 	"net/http"
 	"time"
@@ -72,7 +71,7 @@ var sections = map[string]sectionFn{
 func (w *webServer) putSettings(name string, r *http.Request) error {
 	put, ok := sections[name]
 	if !ok {
-		return fmt.Errorf("unbekannter Bereich %q", name)
+		return errText("unbekannter Bereich %q", "unknown section %q", name)
 	}
 	return put(w, r)
 }

@@ -8,7 +8,6 @@ import (
 	"crypto/x509"
 	"encoding/hex"
 	"encoding/json"
-	"fmt"
 	"io"
 	"log"
 	"net"
@@ -87,7 +86,7 @@ func normPeerURL(u string) (string, error) {
 	}
 	p, err := url.Parse(u)
 	if err != nil || (p.Scheme != "http" && p.Scheme != "https") || p.Host == "" || (p.Path != "" && p.Path != "/") {
-		return "", fmt.Errorf("Adresse wie http://invoke-kueche.lan oder https://192.168.1.23")
+		return "", errText("Adresse wie http://invoke-kueche.lan oder https://192.168.1.23", "address like http://invoke-kitchen.lan or https://192.168.1.23")
 	}
 	return p.Scheme + "://" + p.Host, nil
 }
@@ -103,7 +102,7 @@ func peerClient(fp string, seen *string) *http.Client {
 		TLSClientConfig: &tls.Config{InsecureSkipVerify: true, MinVersion: tls.VersionTLS12,
 			VerifyPeerCertificate: func(raw [][]byte, _ [][]*x509.Certificate) error {
 				if len(raw) == 0 {
-					return fmt.Errorf("kein Zertifikat")
+					return errText("kein Zertifikat", "no certificate")
 				}
 				c, err := x509.ParseCertificate(raw[0])
 				if err != nil {
@@ -114,7 +113,7 @@ func peerClient(fp string, seen *string) *http.Client {
 					*seen = got
 				}
 				if fp != "" && got != fp {
-					return fmt.Errorf("Zertifikat hat sich geändert (erwartet %.16s…, bekommen %.16s…)", fp, got)
+					return errText("Zertifikat hat sich geändert (erwartet %.16s…, bekommen %.16s…)", "certificate has changed (expected %.16s…, got %.16s…)", fp, got)
 				}
 				return nil
 			}},
@@ -148,7 +147,7 @@ func (h *peerHub) call(p Peer, method, path string, body any, out any) error {
 		if e.Error == "" {
 			e.Error = resp.Status
 		}
-		return fmt.Errorf("%s: %s", p.Name, e.Error)
+		return peerErr(p.Name, e.Error)
 	}
 	if out != nil {
 		return json.Unmarshal(b, out)
@@ -164,7 +163,7 @@ func (h *peerHub) find(u string) (Peer, error) {
 			return p, nil
 		}
 	}
-	return Peer{}, fmt.Errorf("Gerät %s ist nicht eingetragen", u)
+	return Peer{}, errText("Gerät %s ist nicht eingetragen", "device %s is not registered", u)
 }
 
 // Add prüft Adresse und Schlüssel (Status abrufen) und trägt das Gerät ein.
@@ -174,14 +173,14 @@ func (h *peerHub) Add(name, rawURL, token string) (Peer, error) {
 		return Peer{}, err
 	}
 	if !strings.HasPrefix(token, tokenPrefix) {
-		return Peer{}, fmt.Errorf("API-Schlüssel des anderen Geräts nötig (lf_…)")
+		return Peer{}, errText("API-Schlüssel des anderen Geräts nötig (lf_…)", "API key of the other device needed (lf_…)")
 	}
 	var fp string
 	req, _ := http.NewRequest("GET", u+"/api/status", nil)
 	req.Header.Set("Authorization", "Bearer "+token)
 	resp, err := peerClient("", &fp).Do(req)
 	if err != nil {
-		return Peer{}, fmt.Errorf("nicht erreichbar: %v", err)
+		return Peer{}, errText("nicht erreichbar: %v", "not reachable: %v", err)
 	}
 	defer resp.Body.Close()
 	var st struct {
@@ -189,7 +188,7 @@ func (h *peerHub) Add(name, rawURL, token string) (Peer, error) {
 		Version string `json:"version"`
 	}
 	if resp.StatusCode != 200 {
-		return Peer{}, fmt.Errorf("Antwort %s (Schlüssel falsch oder nur lesend?)", resp.Status)
+		return Peer{}, errText("Antwort %s (Schlüssel falsch oder nur lesend?)", "response %s (wrong or read-only key?)", resp.Status)
 	}
 	json.NewDecoder(io.LimitReader(resp.Body, 1<<20)).Decode(&st)
 	if strings.TrimSpace(name) == "" {
@@ -240,7 +239,7 @@ func (h *peerHub) Status() []peerStatus {
 			s := peerStatus{Peer: p}
 			s.Token, s.Fingerprint = "", ""
 			if err := h.call(p, "GET", "/api/status", nil, &st); err != nil {
-				s.Error = err.Error()
+				s.Error = relang(err).Error()
 			} else {
 				s.Online, s.Version, s.Volume, s.Muted, s.TempC = true, st.Version, st.Volume, st.Muted, int(st.Sys.TempC)
 				for _, src := range st.Sources {
@@ -277,7 +276,7 @@ func (h *peerHub) Copy(u string, sections []string) error {
 	var done []string
 	for _, sec := range sections {
 		if !ok[sec] {
-			return fmt.Errorf("Bereich %q lässt sich nicht kopieren", sec)
+			return errText("Bereich %q lässt sich nicht kopieren", "section %q cannot be copied", sec)
 		}
 		var body any = m[sec]
 		switch sec { // Bereiche mit eigener Form beim Speichern
@@ -287,7 +286,7 @@ func (h *peerHub) Copy(u string, sections []string) error {
 			body = map[string]string{"timezone": set.Timezone}
 		}
 		if err := h.call(p, "PUT", "/api/settings/"+sec, body, nil); err != nil {
-			return fmt.Errorf("%s nach %s: %v", sec, p.Name, err)
+			return errText("%s nach %s: %v", "%s to %s: %v", sec, p.Name, err)
 		}
 		done = append(done, sec)
 	}

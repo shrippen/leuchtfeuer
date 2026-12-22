@@ -1,7 +1,6 @@
 package main
 
 import (
-	"fmt"
 	"net/http"
 	"os"
 	"strings"
@@ -22,7 +21,7 @@ func (w *webServer) soundRoutes(mux *http.ServeMux) {
 			return err
 		}
 		if len(b) == 0 {
-			return fmt.Errorf("keine Datei")
+			return errText("keine Datei", "no file")
 		}
 		if id, ok := strings.CutPrefix(t, "tone:"); ok {
 			return replaceTone(id, b)
@@ -30,7 +29,7 @@ func (w *webServer) soundRoutes(mux *http.ServeMux) {
 		if p, ok := strings.CutPrefix(t, "vendor:"); ok {
 			return a.sounds.ReplaceVendor(p, b)
 		}
-		return fmt.Errorf("Ziel tone:<Name> oder vendor:<Pfad>")
+		return errText("Ziel tone:<Name> oder vendor:<Pfad>", "target tone:<name> or vendor:<path>")
 	})
 	post("/api/sounds/reset", func(r *http.Request) error {
 		var v struct{ Target string }
@@ -43,7 +42,7 @@ func (w *webServer) soundRoutes(mux *http.ServeMux) {
 		if p, ok := strings.CutPrefix(v.Target, "vendor:"); ok {
 			return a.sounds.ResetVendor(p)
 		}
-		return fmt.Errorf("Ziel tone:<Name> oder vendor:<Pfad>")
+		return errText("Ziel tone:<Name> oder vendor:<Pfad>", "target tone:<name> or vendor:<path>")
 	})
 	post("/api/sounds/play", func(r *http.Request) error { // auf dem Lautsprecher anhören (über die Durchsage)
 		var v struct {

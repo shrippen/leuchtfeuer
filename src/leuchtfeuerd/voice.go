@@ -353,7 +353,7 @@ func (v *voiceSat) startOutput(rate, width, ch int) {
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 	in, err := cmd.StdinPipe()
 	if err != nil || cmd.Start() != nil {
-		v.setErr("aplay für die Antwort startet nicht")
+		v.setErr(errText("aplay für die Antwort startet nicht", "aplay for the answer does not start").Error())
 		return
 	}
 	v.mu.Lock()
@@ -398,10 +398,10 @@ func (v *voiceSat) finishOutput(w *wyConn) {
 func (v *voiceSat) PushToTalk() error {
 	set := v.settings()
 	if !set.Enabled || set.Mic == "" {
-		return fmt.Errorf("Sprachassistent ist aus")
+		return errText("Sprachassistent ist aus", "voice assistant is off")
 	}
 	if set.Muted {
-		return fmt.Errorf("Mikrofon ist aus")
+		return errText("Mikrofon ist aus", "microphone is off")
 	}
 	v.mu.Lock()
 	w := v.active
@@ -410,7 +410,7 @@ func (v *voiceSat) PushToTalk() error {
 	}
 	v.mu.Unlock()
 	if w == nil {
-		return fmt.Errorf("Home Assistant ist nicht verbunden")
+		return errText("Home Assistant ist nicht verbunden", "Home Assistant is not connected")
 	}
 	if err := v.runPipeline(w, "asr"); err != nil {
 		return err
@@ -473,7 +473,7 @@ func (v *voiceSat) capture(w *wyConn) {
 		err = cmd.Start()
 	}
 	if err != nil {
-		v.setErr("Mikrofon " + set.Mic + ": " + err.Error())
+		v.setErr(errText("Mikrofon %s: %v", "Microphone %s: %v", set.Mic, err).Error())
 		time.Sleep(5 * time.Second)
 		return
 	}
@@ -494,7 +494,7 @@ func (v *voiceSat) capture(w *wyConn) {
 	start := time.Now()
 	for {
 		if _, err := io.ReadFull(out, buf); err != nil {
-			v.setErr("Mikrofon " + set.Mic + " liefert nichts mehr")
+			v.setErr(errText("Mikrofon %s liefert nichts mehr", "Microphone %s delivers nothing anymore", set.Mic).Error())
 			time.Sleep(3 * time.Second)
 			return
 		}
@@ -600,7 +600,7 @@ func (v *VoiceSettings) check() error {
 	}
 	v.Mic = strings.TrimSpace(v.Mic)
 	if strings.ContainsAny(v.Mic, " \t'\"$`;|&") {
-		return fmt.Errorf("Mikrofon: ALSA-Gerätename wie leuchtfeuer_mic oder plughw:2,0")
+		return errText("Mikrofon: ALSA-Gerätename wie leuchtfeuer_mic oder plughw:2,0", "microphone: ALSA device name like leuchtfeuer_mic or plughw:2,0")
 	}
 	return nil
 }

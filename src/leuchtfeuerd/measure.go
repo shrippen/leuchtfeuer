@@ -2,7 +2,6 @@ package main
 
 import (
 	"encoding/binary"
-	"fmt"
 	"log"
 	"math"
 	"math/rand"
@@ -33,7 +32,7 @@ func newMeasurer(a *app) *measurer {
 func (m *measurer) Start(secs int) error {
 	secs = clamp(secs, 3, measureMaxSecs)
 	if m.a.eq == nil {
-		return fmt.Errorf("Klang-Plugin nicht aktiv")
+		return errText("Klang-Plugin nicht aktiv", "sound plug-in not active")
 	}
 	m.mu.Lock()
 	m.end = time.Now().Add(time.Duration(secs) * time.Second)

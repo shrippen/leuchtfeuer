@@ -53,7 +53,7 @@ async function api(path, method = 'GET', body) {
   const r = await fetch(path, { method, headers: { 'Content-Type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body) });
   const j = await r.json().catch(() => ({}));
   if (r.status === 401 && path !== '/api/login') { location.reload(); throw new Error('login'); }
-  if (!r.ok) throw new Error(j.error || r.statusText);
+  if (!r.ok) throw new Error(errMsg(j.error) || r.statusText);
   return j;
 }
 // toast(text, art, {label, fn}): mit Aktion (z. B. Rückgängig) bleibt er länger stehen
@@ -71,6 +71,9 @@ function toast(msg, kind, action) {
   $('#toasts').appendChild(d);
   setTimeout(() => d.remove(), action ? 9000 : 4500);
 }
+// Meldungen des Dienstes sind zweisprachig ("Deutsch / Englisch", errtext.go): Teil der gewählten Sprache.
+// Alles ohne genau einen Trenner bleibt ganz: errMsg('a / b') => 'b' (en), errMsg('EOF') => 'EOF'.
+const errMsg = s => { const p = String(s ?? '').split(' / '); return p.length === 2 ? tt(p[1], p[0]) : p.join(' / '); };
 // Fehlermeldungen mit Lösungsweg: bekannte Ursachen erklären, die Originalmeldung bleibt in Klammern
 const ERRHINTS = [
   [/\b401\b|unauthori[sz]ed/i, ['The key or token was refused: check it (Home Assistant: profile > security > long-lived access token).', 'Schlüssel oder Token wurde abgelehnt: bitte prüfen (Home Assistant: Profil > Sicherheit > langlebiges Zugriffstoken).']],
@@ -78,11 +81,11 @@ const ERRHINTS = [
   [/no such host|server misbehaving|lookup /i, ['Address not found: check the spelling or use the IP address.', 'Adresse nicht gefunden: Schreibweise prüfen oder die IP-Adresse nehmen.']],
   [/connection refused/i, ['Nothing answers there: is the service running and the port right?', 'Dort antwortet nichts: Läuft der Dienst, stimmt der Port?']],
   [/timeout|deadline exceeded/i, ['No answer in time: is the device switched on and in the same network?', 'Keine Antwort: Ist das Gerät an und im selben Netz?']],
-  [/certificate|x509/i, ['Certificate problem: for a self-signed certificate use http or allow it where offered.', 'Zertifikatsproblem: bei selbst signiertem Zertifikat http nehmen oder es dort erlauben, wo angeboten.']],
+  [/certificate|x509|zertifikat/i, ['Certificate problem: for a self-signed certificate use http or allow it where offered.', 'Zertifikatsproblem: bei selbst signiertem Zertifikat http nehmen oder es dort erlauben, wo angeboten.']],
   [/failed to fetch|networkerror|load failed/i, ['The speaker is not reachable from this browser right now.', 'Der Lautsprecher ist von diesem Browser aus gerade nicht erreichbar.']],
   [/device or resource busy/i, ['The microphone is in use (voice assistant). Try again in a moment.', 'Das Mikrofon ist belegt (Sprachassistent). Gleich noch einmal versuchen.']],
 ];
-const friendly = msg => { const h = ERRHINTS.find(([re]) => re.test(msg || '')); return h ? `${tt(...h[1])} (${msg})` : msg; };
+const friendly = text => { const msg = errMsg(text), h = ERRHINTS.find(([re]) => re.test(msg)); return h ? `${tt(...h[1])} (${msg})` : msg; };
 async function act(fn, okMsg) {
   try { await fn(); if (okMsg) toast(okMsg, 'ok'); await refresh(); }
   catch (e) { toast(friendly(e.message), 'error'); }
@@ -236,7 +239,7 @@ function voiceHTML(head = true) {
   return `${head ? `<h3>${T('Voice assistant', 'Sprachassistent')}</h3>` : ''}
     <p class="mono">${v.state === 'off' ? T('off', 'aus') : v.connected ? st : T('Home Assistant not connected', 'Home Assistant nicht verbunden')}${v.muted ? ' · ' + T('microphone off', 'Mikrofon aus') : ''}</p>
     ${v.lastHeard ? `<p><b class="muted">${T('Heard', 'Gehört')}:</b> ${esc(v.lastHeard)}<br><b class="muted">${T('Answer', 'Antwort')}:</b> ${esc(v.lastAnswer || '–')}</p>` : ''}
-    ${v.error ? `<p class="small">${esc(v.error)}</p>` : ''}`;
+    ${v.error ? `<p class="small">${esc(errMsg(v.error))}</p>` : ''}`;
 }
 
 const COUNTRIES = ['DE', 'AT', 'CH', 'LU', 'BE', 'NL', 'DK', 'SE', 'NO', 'FI', 'PL', 'CZ', 'FR', 'IT', 'ES', 'PT', 'GB', 'IE', 'US', 'CA', 'AU'];

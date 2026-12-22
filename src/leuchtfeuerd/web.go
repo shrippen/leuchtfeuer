@@ -42,7 +42,7 @@ func writeJSON(rw http.ResponseWriter, v any) {
 func fail(rw http.ResponseWriter, code int, err error) {
 	rw.Header().Set("Content-Type", "application/json; charset=utf-8")
 	rw.WriteHeader(code)
-	json.NewEncoder(rw).Encode(map[string]string{"error": err.Error()})
+	json.NewEncoder(rw).Encode(map[string]string{"error": relang(err).Error()})
 }
 
 func decode(r *http.Request, v any) error {
@@ -262,7 +262,7 @@ func (w *webServer) playRoutes(mux *http.ServeMux) {
 		if v.Delta != nil {
 			return a.vol.Adjust(*v.Delta)
 		}
-		return fmt.Errorf("volume oder delta nötig")
+		return errText("volume oder delta nötig", "volume or delta needed")
 	})
 	post("/api/mute", func(r *http.Request) error {
 		var v struct {
@@ -317,7 +317,7 @@ func (w *webServer) actionRoutes(mux *http.ServeMux) {
 			return err
 		}
 		if v.Seconds < 1 || v.Seconds > 24*3600 {
-			return fmt.Errorf("Dauer 1 s bis 24 h")
+			return errText("Dauer 1 s bis 24 h", "duration 1 s to 24 h")
 		}
 		a.sch.AddTimer(v.Name, v.Seconds)
 		return nil
@@ -384,7 +384,7 @@ func (w *webServer) optionRoutes(mux *http.ServeMux) {
 	})
 	post("/api/voice/listen", func(r *http.Request) error {
 		if a.voice == nil {
-			return fmt.Errorf("Sprachassistent nicht verfügbar")
+			return errText("Sprachassistent nicht verfügbar", "voice assistant not available")
 		}
 		return a.voice.PushToTalk()
 	})
@@ -396,7 +396,7 @@ func (w *webServer) deviceRoutes(mux *http.ServeMux) {
 	post := postRoute(mux)
 	mux.HandleFunc("/api/logs/stream", func(rw http.ResponseWriter, r *http.Request) {
 		if a.logs == nil {
-			fail(rw, 503, fmt.Errorf("Protokolle nicht verfügbar"))
+			fail(rw, 503, errText("Protokolle nicht verfügbar", "logs not available"))
 			return
 		}
 		a.logs.stream(rw, r)
@@ -496,7 +496,7 @@ func (w *webServer) cmdRoutes(mux *http.ServeMux) {
 			a.bus.Publish("bt-control", map[string]string{"action": v.Action})
 			return nil
 		}
-		return fmt.Errorf("play, pause, stop, next oder previous")
+		return errText("play, pause, stop, next oder previous", "play, pause, stop, next or previous")
 	})
 }
 

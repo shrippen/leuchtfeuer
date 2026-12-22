@@ -75,7 +75,7 @@ func (s *nsWaitSolver) Wait(ctx context.Context, ch acme.Challenge) error {
 		}
 		select {
 		case <-ctx.Done():
-			return fmt.Errorf("Challenge-Eintrag %s nach %s nicht auf allen Nameservern: %v", name, s.timeout, err)
+			return errText("Challenge-Eintrag %s nach %s nicht auf allen Nameservern: %v", "challenge record %s not on all name servers after %s: %v", name, s.timeout, err)
 		case <-time.After(s.interval):
 		}
 	}
@@ -103,7 +103,7 @@ func (s *nsWaitSolver) propagated(ctx context.Context, fqdn, want string) (bool,
 		}
 	}
 	if len(missing) > 0 {
-		return false, len(ns), fmt.Errorf("fehlt noch bei %s", strings.Join(missing, ", "))
+		return false, len(ns), errText("fehlt noch bei %s", "still missing at %s", strings.Join(missing, ", "))
 	}
 	return true, len(ns), nil
 }
@@ -153,11 +153,11 @@ func (s *nsWaitSolver) authNS(ctx context.Context, fqdn string) ([]string, error
 			}
 		}
 		if len(addrs) == 0 {
-			return nil, fmt.Errorf("Nameserver von %s ohne Adresse", zone)
+			return nil, errText("Nameserver von %s ohne Adresse", "name servers of %s have no address", zone)
 		}
 		return addrs, nil
 	}
-	return nil, fmt.Errorf("keine Nameserver für %s gefunden", fqdn)
+	return nil, errText("keine Nameserver für %s gefunden", "no name servers found for %s", fqdn)
 }
 
 // ask fragt die Server der Reihe nach, bis einer antwortet (UDP, bei Abschneiden TCP).
@@ -185,7 +185,7 @@ func (s *nsWaitSolver) ask(ctx context.Context, name string, qtype uint16, serve
 		return r, nil
 	}
 	if last == nil {
-		last = fmt.Errorf("kein Resolver")
+		last = errText("kein Resolver", "no resolver")
 	}
 	return nil, last
 }

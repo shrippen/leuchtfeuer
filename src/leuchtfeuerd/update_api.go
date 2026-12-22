@@ -11,7 +11,7 @@ func (w *webServer) updateRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("/api/update", func(rw http.ResponseWriter, r *http.Request) {
 		info, err := a.checkUpdate()
 		if err != nil {
-			info.Message = err.Error()
+			info.Message = relang(err).Error()
 		}
 		writeJSON(rw, info)
 	})
