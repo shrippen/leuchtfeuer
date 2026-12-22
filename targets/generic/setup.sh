@@ -8,7 +8,7 @@
 #   sudo sh @DIR@/setup.sh --remove-module tidal                    Modul wieder entfernen
 # Ein zweiter Aufruf mit einem neueren Paket aktualisiert (Einstellungen, Schlüssel und Kopplungen bleiben).
 # Musikdienste anderer Projekte kommen aus den Paketen des Systems, z. B. Debian/Raspberry Pi OS:
-#   apt install alsa-utils librespot shairport-sync gmediarender snapclient bluez-alsa-utils
+#   apt install alsa-utils shairport-sync gmediarender snapclient bluez-alsa-utils     (librespot: docs/INSTALL.md)
 # Fehlt eines, zeigt die Oberfläche den Dienst als "nicht installiert".
 set -eu
 src=$(cd "$(dirname "$0")" && pwd)

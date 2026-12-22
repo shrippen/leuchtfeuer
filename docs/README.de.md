@@ -23,10 +23,10 @@ Nach der Installation erscheint das Gerät unter seinem Namen in:
 
 | Was | Wie | Hinweise |
 |---|---|---|
-| **Spotify Connect** | [librespot](https://github.com/librespot-org/librespot) | braucht ein Spotify-Premium-Konto |
 | **UPnP / DLNA-Renderer** | [gmrender-resurrect](https://github.com/hzeller/gmrender-resurrect) | z. B. mit Symfonium, BubbleUPnP, foobar2000 |
 | **Sendspin** (Music Assistant) | [sendspin-go](https://github.com/Sendspin/sendspin-go) | „Legacy“-Dialekt (unverschlüsselt) |
 | **AirPlay** (AirPlay 1) | [shairport-sync](https://github.com/mikebrady/shairport-sync) | iPhone, iPad, Mac; AirPlay 2 wird nicht unterstützt (Multiroom: Snapcast oder Sendspin) |
+| **Spotify Connect** | [librespot](https://github.com/librespot-org/librespot) | braucht ein Spotify-Premium-Konto. Manche Konten, vor allem neue, lehnt Spotify ab ([librespot #1649](https://github.com/librespot-org/librespot/issues/1649)); daran kann Leuchtfeuer nichts ändern |
 | **Google Cast** (Audio) | eigene Empfänger-Nachbildung (`src/castrecv`) | nur für Sender ohne Geräteprüfung durch Google: Music Assistant, Home Assistant, VLC, pychromecast. **Nicht** YouTube / Spotify-Cast / Chrome-Tab |
 | **Snapcast** (optional) | [snapclient](https://github.com/badaix/snapcast) | Multiroom synchron mit anderen Snapcast-Lautsprechern; anfangs aus, braucht deinen snapserver |
 | **Bluetooth-A2DP-Empfänger** | BlueZ + bluez-alsa + eigener Agent (`src/btagent`) | Kopplungsfenster aus der Weboberfläche, aus Home Assistant oder per Taste; merkt sich Kopplungen, Handy-Lautstärke bleibt synchron |
@@ -82,11 +82,9 @@ Einzelheiten: [ARCHITECTURE.md](ARCHITECTURE.md) (englisch).
 **Jedes Linux** (Raspberry Pi, Mini-PC), siehe [INSTALL.de.md](INSTALL.de.md):
 
 ```sh
-git clone https://github.com/shrippen/leuchtfeuer.git && cd leuchtfeuer
-tools/build-generic.sh arm64 && tools/make-release.sh --target generic --arch arm64
-# auf dem Gerät, mit dem Paket aus dist/:
+# auf dem Gerät, mit dem passenden Paket von https://github.com/shrippen/leuchtfeuer/releases:
 mkdir lf && tar -xzf leuchtfeuer-*-generic-arm64.tar.gz -C lf && sudo sh lf/setup.sh --name Küche
-sudo apt install alsa-utils librespot shairport-sync gmediarender     # die gewünschten Empfänger
+# danach die Programme für die Wiedergabe und die gewünschten Empfänger: Schritt 3 der Anleitung
 ```
 
 Danach `http://<gerät>:8080/` öffnen.

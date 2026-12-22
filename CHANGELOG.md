@@ -5,6 +5,7 @@
 ### English
 
 #### New
+- Spotify: the overview and `/api/status` now say why the speaker stays silent when Spotify refuses the account or its service is disrupted. Spotify refuses some accounts, especially new ones; Leuchtfeuer cannot change that.
 - Update hint: the web interface tells you when a newer release exists, with a link. The speaker asks shrippen.github.io at most once a day; switch it off in Settings > Backup & update or with `LEUCHTFEUER_UPDATE_CHECK=0`.
 - Release signing key: installations without one now offer the key that came with their package in Settings > Backup & update; after you confirm it, updates from the web interface work.
 
@@ -14,6 +15,7 @@
 ### Deutsch
 
 #### Neu
+- Spotify: Übersicht und `/api/status` nennen jetzt den Grund, wenn der Lautsprecher stumm bleibt, weil Spotify das Konto ablehnt oder der Dienst gestört ist. Manche Konten, vor allem neue, werden abgelehnt; daran kann Leuchtfeuer nichts ändern.
 - Update-Hinweis: Die Weboberfläche weist mit Link auf ein neueres Release hin. Der Lautsprecher fragt höchstens einmal am Tag bei shrippen.github.io nach; abschalten unter Einstellungen > Sichern & Update oder mit `LEUCHTFEUER_UPDATE_CHECK=0`.
 - Signaturschlüssel: Installationen ohne Schlüssel bieten jetzt unter Einstellungen > Sichern & Update den aus ihrem Paket an; nach der Bestätigung gehen Updates aus der Weboberfläche.
 

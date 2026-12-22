@@ -21,6 +21,7 @@ step "Hook" sh tests/hook_test.sh
 step "apply-update.sh" sh tests/apply_update_test.sh
 step "Umzug älterer Installationen" sh tests/migrate_test.sh
 step "Module (setup.sh --module)" sh tests/module_test.sh
+step "AirPlay-Dienst (mDNS-Verfahren)" sh tests/shairport_test.sh
 step "Paketdateien für Updates erlaubt" sh tests/update_paths_test.sh
 step "install.sh: Prüfschlüssel" bash tests/install_key_test.sh
 step "Build: Quellen vom Host laden und prüfen" bash tests/build_fetch_test.sh
