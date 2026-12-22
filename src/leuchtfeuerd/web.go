@@ -87,6 +87,7 @@ type statusResp struct {
 	Voice      voiceStatus     `json:"voice"`
 	Briefing   bool            `json:"briefing"` // Briefing läuft
 	HTTPS      httpsStatus     `json:"https"`
+	Spotify    string          `json:"spotify"`
 }
 
 type timerView struct {
@@ -120,6 +121,9 @@ func (w *webServer) status() statusResp {
 	}
 	if a.brief != nil {
 		s.Briefing = a.brief.Running()
+	}
+	if a.logs != nil {
+		s.Spotify = a.logs.Spotify()
 	}
 	if a.viz != nil {
 		s.Viz = a.viz.Status()
@@ -316,11 +320,7 @@ func (w *webServer) actionRoutes(mux *http.ServeMux) {
 		if err := decode(r, &v); err != nil {
 			return err
 		}
-		if v.Seconds < 1 || v.Seconds > 24*3600 {
-			return errText("Dauer 1 s bis 24 h", "duration 1 s to 24 h")
-		}
-		a.sch.AddTimer(v.Name, v.Seconds)
-		return nil
+		return a.sch.AddTimer(v.Name, v.Seconds)
 	})
 	post("/api/timers/cancel", func(r *http.Request) error {
 		var v struct {
@@ -460,7 +460,7 @@ func (w *webServer) cmdRoutes(mux *http.ServeMux) {
 		if err := decode(r, &v); err != nil {
 			return err
 		}
-		a.sch.SetSleep(clamp(v.Minutes, 0, 600))
+		a.sch.SetSleep(v.Minutes)
 		return nil
 	})
 	post("/api/alarms/skip", func(r *http.Request) error {

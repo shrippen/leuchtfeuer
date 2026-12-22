@@ -19,7 +19,8 @@ import (
 
 // Protokolle live: leuchtfeuerd liest die Dienst-Protokolle (/data/leuchtfeuer/log/*.log und hook.log) einmal je Sekunde weiter
 // und verteilt neue Zeilen an die Live-Ansicht (/api/logs/stream, Server-Sent Events), an einen Syslog-Server
-// (Settings.Syslog) und an die Zählung der Tonaussetzer (aplay meldet "underrun!!!"; metrics.go).
+// (Settings.Syslog), an die Zählung der Tonaussetzer (aplay meldet "underrun!!!"; metrics.go)
+// und an die Erkennung von Spotify-Störungen (spotify.go).
 // Das Kürzen durch den Hook (copytruncate) erkennt der Leser daran, dass die Datei kleiner wird.
 
 type logLine struct {
@@ -44,6 +45,7 @@ type logHub struct {
 	nextSub int
 	xruns   map[string]int // Tonaussetzer je Dienst seit dem Start von leuchtfeuerd
 	lines   map[string]int // Zeilen je Dienst seit dem Start von leuchtfeuerd
+	spotify spotifyTracker // Störung bei Spotify (spotify.go)
 
 	slMu   sync.Mutex
 	slConn net.Conn
@@ -140,6 +142,9 @@ func (h *logHub) publish(l logLine) {
 	h.lines[l.Service]++
 	if xrunRe.MatchString(l.Text) {
 		h.xruns[l.Service]++
+	}
+	if l.Service == spotifyLogName {
+		h.spotify.line(l.Text)
 	}
 	subs := make([]chan logLine, 0, len(h.subs))
 	for _, c := range h.subs {

@@ -8,6 +8,7 @@ Alarms keep their station, ring on the night the clocks change, and can be moved
 
 #### New
 - Alarms: move the next alarm just this once, for example an hour later tomorrow. The buttons are on the overview; the weekly plan stays as it is.
+- Spotify: the overview and `/api/status` now say why the speaker stays silent when Spotify refuses the account or its service is disrupted. Spotify refuses some accounts, especially new ones; Leuchtfeuer cannot change that.
 
 #### Improved
 - Messages from the speaker appear in the language chosen in the web interface. Many were German only.
@@ -25,6 +26,7 @@ Wecker behalten ihren Sender, klingeln auch in der Nacht der Zeitumstellung und 
 
 #### Neu
 - Wecker: den nächsten Wecker nur dieses eine Mal verschieben, etwa morgen eine Stunde später. Die Knöpfe stehen auf der Übersicht; der Wochenplan bleibt, wie er ist.
+- Spotify: Übersicht und `/api/status` nennen jetzt den Grund, wenn der Lautsprecher stumm bleibt, weil Spotify das Konto ablehnt oder der Dienst gestört ist. Manche Konten, vor allem neue, werden abgelehnt; daran kann Leuchtfeuer nichts ändern.
 
 #### Verbessert
 - Meldungen des Lautsprechers erscheinen in der Sprache, die in der Weboberfläche gewählt ist. Viele gab es nur auf Deutsch.
