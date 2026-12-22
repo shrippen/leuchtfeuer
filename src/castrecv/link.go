@@ -13,6 +13,7 @@ import (
 //   - Lautstärke und Stumm führt leuchtfeuerd (auf dem Invoke mit Drehrad und LEDs).
 //     Ereignis "volume" -> RECEIVER_STATUS an die Sender; Regler am Sender -> POST /volume.
 //   - Zustand und Titel gehen als POST /source {name: "cast", ...} an leuchtfeuerd ("Läuft gerade", Home Assistant).
+//   - Ereignis "cast-control": Pause/Weiter aus Weboberfläche, Home Assistant oder MQTT.
 //   - Ereignis "claim": eine andere Quelle beginnt zu spielen, Cast hält an (Quellen-Regel "last").
 
 type busLink struct {
@@ -55,6 +56,12 @@ func (u *busLink) start() {
 		var v lfbus.Claim
 		if json.Unmarshal(b, &v) == nil && v.Source != "" && v.Source != "cast" {
 			pl.pause()
+		}
+	})
+	u.c.On("cast-control", func(b json.RawMessage) {
+		var v lfbus.Action
+		if json.Unmarshal(b, &v) == nil {
+			pl.control(v.Action)
 		}
 	})
 	go u.c.Run()

@@ -18,12 +18,12 @@ ring has no ring card, no sunrise light and no ring entity in Home Assistant; a 
 Step by step for users: [INSTALL.md](INSTALL.md). In short:
 
 ```sh
-tools/build-generic.sh arm64                       # or amd64, armv7; needs Go and a C (cross) compiler
+tools/build-generic.sh arm64                       # or amd64, armv7; needs Go and a C (cross) compiler. Ready packages: releases
 tools/make-release.sh --target generic --arch arm64
 # on the device:
 mkdir lf && tar -xzf leuchtfeuer-*-generic-arm64.tar.gz -C lf
 sudo sh lf/setup.sh --password 'secret' --name Küche
-sudo apt install alsa-utils librespot shairport-sync gmediarender snapclient   # whatever receivers you want
+# programs for playback and receivers: step 3 of INSTALL.md
 ```
 
 `setup.sh` installs to `/opt/leuchtfeuer` (`--dir`), writes `config` (port 8080, `ALSA_CARD="0"`), and enables
@@ -51,6 +51,7 @@ func init() {
 		newVolume: func(a *app) audioCtl { return newSoftVolume(a, filepath.Join(dataDir, "volume.json")) },
 		start:     func(a *app) { a.vol.(*softVolume).apply() },
 		// extensions:
+		soundCards:  false,                     // the user brings the sound cards: explained names and test tone
 		buttons:     true,                      // the driver calls a.onButton(name, value)
 		ButtonNames: []string{"play", "plus", "minus"},
 		ring:        &ringSpec{writer: newMyRing, led: newMyLED},

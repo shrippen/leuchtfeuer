@@ -20,15 +20,23 @@ const noKeyHTML = () => {
 };
 // ---- Ausgabe: Soundkarten und Bluetooth-Lautsprecher (output.go, btagent sink.go) ----
 let outData = null;
-const outName = o => o.kind === 'default' ? T('Built-in output', 'Eingebaute Ausgabe') : esc(o.name);
+const outName = o => o.kind === 'default' ? T('Built-in output', 'Eingebaute Ausgabe') : o.kind === 'card' ? cardTitle(o) : esc(o.name);
+const outSub = o => o.kind === 'default' ? T('as set up for this device', 'wie für dieses Gerät eingerichtet') : o.kind === 'card' ? cardSub(o) : 'Bluetooth ' + esc(o.id.slice(3));
+function outItem(o) {
+  const off = o.available ? '' : ` <span class="pill" data-state="off">${T('not connected', 'nicht verbunden')}</span>`;
+  const test = o.kind === 'card' && o.available && can('soundCards') ? `<button class="btn btn-outline btn-sm" data-cardtest="${esc(o.id)}">${ico('play')}${T('Test tone', 'Testton')}</button>` : '';
+  const use = o.current ? '' : `<button class="btn btn-outline btn-sm" data-outset="${esc(o.id)}">${T('Use', 'Verwenden')}</button>`;
+  return `<div class="item"><div><div class="t">${outName(o)}${o.current ? ` <span class="pill" data-state="applied">${T('in use', 'aktiv')}</span>` : ''}${off}</div>
+      <div class="s">${outSub(o)}</div></div>
+      ${test || use ? `<div class="row">${test}${use}</div>` : ''}</div>`;
+}
 function outputBody() {
   const d = outData;
   let h = `<h3>${T('Output', 'Ausgabe')}</h3>
     <p>${T('Where the sound comes out: the built-in output, another sound card of the hardware or a Bluetooth speaker. Switching restarts the receivers (Spotify, AirPlay …) for a moment.', 'Wo der Ton herauskommt: die eingebaute Ausgabe, eine andere Soundkarte der Hardware oder ein Bluetooth-Lautsprecher. Beim Wechsel starten die Empfänger (Spotify, AirPlay …) kurz neu.')}</p>`;
   if (!d) return h + `<p>${T('Loading …', 'Lädt …')}</p>`;
-  h += `<div class="list">${d.outputs.map(o => `<div class="item"><div><div class="t">${outName(o)}${o.current ? ` <span class="pill" data-state="applied">${T('in use', 'aktiv')}</span>` : ''}${o.kind === 'bluetooth' && !o.available ? ` <span class="pill" data-state="off">${T('not connected', 'nicht verbunden')}</span>` : ''}</div>
-      <div class="s">${o.kind === 'default' ? T('as set up for this device', 'wie für dieses Gerät eingerichtet') : o.kind === 'card' ? T('sound card', 'Soundkarte') + ' ' + esc(o.id.slice(5)) : 'Bluetooth ' + esc(o.id.slice(3))}</div></div>
-      ${o.current ? '' : `<div class="row"><button class="btn btn-outline btn-sm" data-outset="${esc(o.id)}">${T('Use', 'Verwenden')}</button></div>`}</div>`).join('')}</div>`;
+  h += `<div class="list">${d.outputs.map(outItem).join('')}</div>`;
+  if (can('soundCards') && !d.outputs.some(o => o.kind === 'card')) h += noCardHint();
   const bt = d.bluetooth;
   h += `<h4 class="mono muted small">${T('BLUETOOTH SPEAKERS', 'BLUETOOTH-LAUTSPRECHER')}</h4>`;
   if (!bt.available) return h + `<p class="small">${T('Not available: the Bluetooth agent is off or not installed (Settings > Services).', 'Nicht verfügbar: Der Bluetooth-Agent ist aus oder nicht installiert (Einstellungen > Dienste).')}</p>`;
@@ -50,8 +58,10 @@ function bindOutput() {
   const c = $('#c-out'); if (!c) return;
   if (!outData) loadOutputs();
   c.onclick = ev => {
-    const u = ev.target.closest('[data-outset]'), b = ev.target.closest('[data-btact]');
-    if (u) {
+    const u = ev.target.closest('[data-outset]'), b = ev.target.closest('[data-btact]'), t = ev.target.closest('[data-cardtest]');
+    if (t) {
+      testCard(t.dataset.cardtest);
+    } else if (u) {
       if (!confirm(tt('Switch the output? The receivers restart for a moment.', 'Ausgabe wechseln? Die Empfänger starten kurz neu.'))) return;
       act(async () => { outData = await api('/api/outputs', 'PUT', { id: u.dataset.outset }); c.innerHTML = outputBody(); }, tt('Output switched', 'Ausgabe gewechselt'));
     } else if (b) {

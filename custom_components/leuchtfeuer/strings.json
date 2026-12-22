@@ -95,6 +95,7 @@
           "tidal": "Tidal",
           "snapcast": "Snapcast",
           "radio": "Web radio",
+          "group": "Group",
           "alarm": "Alarm",
           "announce": "Announcement",
           "briefing": "Briefing",
@@ -178,6 +179,10 @@
         "volume": {
           "name": "Volume",
           "description": "Volume of the announcement in %. Empty = current volume."
+        },
+        "everywhere": {
+          "name": "All speakers",
+          "description": "Also play on all other speakers added on this one."
         }
       }
     },

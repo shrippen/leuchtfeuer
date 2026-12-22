@@ -70,7 +70,7 @@ bekommen und trotzdem am WLAN hängen:
 | BusyBox / dhcpcd | 1.24.1 / 5.5.6 | EOL |
 
 Leuchtfeuer nutzt diese Teile so wenig wie möglich und bringt für alles Eigene aktuelle Bibliotheken mit
-(eigene curl mit mbedTLS, eigenes mbedTLS für AirPlay, eigenes OpenSSL 3.5 für Snapcast, aktueller
+(eigene curl mit mbedTLS, eigenes mbedTLS für AirPlay, aktueller
 CA-Bestand). Was bleibt, mildert die Einrichtung ab: Die Firewall endet auf `DROP` und lässt nur die
 nötigen Ports herein, adbd ist aus, IPv6 ist aus, SSH nimmt nur Schlüssel, und die Update-Server des
 Herstellers sind über `/etc/hosts` gesperrt.
@@ -242,6 +242,8 @@ Das Drehrad regelt alle Quellen; der Lautstärkeregler in Spotify, AirPlay, Cast
 
 ### Weboberfläche, Wecker, Home Assistant
 
+- **Gruppen:** Mehrere Leuchtfeuer spielen gleichzeitig dieselbe Musik (**Lautsprecher** > **Gruppe**). Wie es geht:
+  [INSTALL.de.md](INSTALL.de.md#gruppen-dieselbe-musik-in-mehreren-räumen); auf dem Invoke muss dafür nichts installiert werden.
 - **Wecker/Timer:** zuerst die Zeitzone einstellen (Reiter Wecker & Timer). Ein Wecker kann über N Sekunden auf eine Ziellautstärke
   ansteigen, Signaltöne oder einen Webradio-Sender spielen, schlummern und sich nach einer Grenze selbst stoppen. Timer
   nutzen die Timer-Animation des Leuchtrings. Die Mikrofon-Taste ist standardmäßig auf *smart* gelegt (Wecker schlummern /
@@ -260,8 +262,10 @@ Das Drehrad regelt alle Quellen; der Lautstärkeregler in Spotify, AirPlay, Cast
   jede Stream- oder Datei-Adresse als Ton (z. B. eine Datei auf dem Musikserver).
 - **Schlummertimer:** Übersicht, 15-90 Minuten: die Musik wird über 30 s leiser und alle Quellen halten an.
 - **Läuft gerade:** Titel und Interpret von Spotify, AirPlay, Bluetooth, Cast und Webradio; UPnP, Sendspin, Tidal und
-  Snapcast erscheinen als spielend, solange sie den Lautsprecher nutzen. Bluetooth lässt sich in der Weboberfläche anhalten
-  und weiterschalten.
+  Snapcast erscheinen als spielend, solange sie den Lautsprecher nutzen. AirPlay und Spotify zeigen das Titelbild.
+  Tasten gibt es nur, wo sie wirken: Bluetooth (Pause/Weiter, Zurück, Nächster), Webradio (Pause stoppt, Weiter spielt
+  den letzten Sender, Zurück/Nächster gehen durch die gespeicherten) und Cast (Pause/Weiter). Spotify, AirPlay, UPnP,
+  Sendspin, Tidal und Snapcast werden am abspielenden Gerät bedient.
 - **Quellen und Lautstärke** (Einstellungen): Beginnt eine zweite Quelle, spielt die neueste, die anderen pausieren
   (Bluetooth und Cast halten wirklich an, das Webradio stoppt, die übrigen sind stumm, bis sie wieder beginnen, und kommen
   5 s nach dem Ende der neuesten zurück). *Alle spielen zusammen* stellt das alte Verhalten her. Höchste Lautstärke gesamt und
@@ -353,6 +357,7 @@ Lautsprecher dann nicht per mDNS, obwohl Handys im WLAN ihn sehen. Auswege: die 
 | Bluetooth nicht sichtbar | `scripts/verify-install.sh`; `/data/leuchtfeuer/log/bluetooth-*.log`; `hciconfig hci0` muss `UP RUNNING PSCAN ISCAN` zeigen |
 | Music Assistant meldet „Legacy-Modus“ bei Sendspin | Erwartet: sendspin-go 1.8.x spricht den unverschlüsselten Dialekt; wird akzeptiert, solange „Allow legacy clients“ an ist |
 | Kein Ton, „audio-ui nicht erreichbar“ | `scripts/verify-install.sh` (Plugins, `audio-ui`, Quellen-Regler); meist hilft ein Neustart des Lautsprechers. Fehlt `/data/leuchtfeuer/lib/ladspa/leuchtfeuer-viz-tap.so` oder `leuchtfeuer-eq.so`, erneut `install.sh` ausführen (die Tonkette braucht beide) |
+| Spotify bleibt stumm, die Weboberfläche sagt, das Konto sei nicht zugelassen | Manche Konten, vor allem neue, lehnt Spotify ab ([librespot #1649](https://github.com/librespot-org/librespot/issues/1649)). Daran kann Leuchtfeuer nichts ändern; AirPlay oder Bluetooth nutzen |
 | Eine Quelle ist stumm | Einstellungen > Quellen: steht sie auf *pausiert (andere Quelle)*? Sie kommt 5 s nach dem Ende der anderen zurück, oder *Alle spielen zusammen* wählen. `amixer -c 0 sget "Quelle spotify"` sollte 255 sein |
 | Ein Dienst fällt wiederholt aus | Die Übersicht zeigt es; Einstellungen > Dienste > Protokoll. Nach einem Update geht der Lautsprecher von selbst zurück; sonst den Dienst ausschalten |
 | Wecker zur falschen Zeit | Die Übersicht warnt, wenn die Uhr falsch geht; `NTP_SERVER` prüfen und ob der Lautsprecher ihn erreicht (`/data/leuchtfeuer/hook.log`) |

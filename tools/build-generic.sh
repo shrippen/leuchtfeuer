@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Baut die eigenen Programme für das Zielgerät "generic" (beliebiges Linux): leuchtfeuerd, castrecv, btagent und die
-# beiden LADSPA-Plugins der Tonkette. Musikdienste anderer Projekte (librespot, shairport-sync, gmediarender,
+# Plugins der Tonkette. Musikdienste anderer Projekte (librespot, shairport-sync, gmediarender,
 # snapclient, sendspin-player) kommen dort aus den Paketen des Systems (Kopfzeile "# requires:" der Dienste).
 #   tools/build-generic.sh [amd64|arm64|armv7]   -> build/generic-<arch>/   (Vorgabe: Architektur dieses Rechners)
 # C-Compiler: CC, sonst cc (amd64), aarch64-linux-gnu-gcc (arm64), arm-linux-gnueabihf-gcc (armv7).
@@ -26,4 +26,5 @@ fi
 "$cc" -shared -fPIC -O2 -Wall -Wextra -o "$out/leuchtfeuer-viz-tap.so" "$here/device/src/leuchtfeuer-viz-tap.c"
 # shellcheck disable=SC2086
 "$cc" -shared -fPIC -O2 $cflags -Wall -Wextra -o "$out/leuchtfeuer-eq.so" "$here/device/src/leuchtfeuer-eq.c" -lm
+sh "$here/device/src/build-pipe.sh" "$cc" "$out/leuchtfeuer-pipe.so"
 file "$out"/* 2>/dev/null || ls -la "$out"

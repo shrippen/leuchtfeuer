@@ -8,6 +8,18 @@ import (
 	"time"
 )
 
+// fakeProc legt /proc/asound-Dateien an und setzt sie als Quelle der Soundkarten.
+func fakeProc(t *testing.T, m *outputMgr, cards, pcm string) {
+	t.Helper()
+	m.procDir = t.TempDir()
+	os.WriteFile(filepath.Join(m.procDir, "cards"), []byte(cards), 0o644)
+	os.WriteFile(filepath.Join(m.procDir, "pcm"), []byte(pcm), 0o644)
+}
+
+const pcmFixture = `00-00: bcm2835 Headphones : bcm2835 Headphones : playback 8
+01-00: MAI PCM i2s-hifi-0 : MAI PCM i2s-hifi-0 : playback 1
+`
+
 const cardsFixture = ` 0 [Headphones     ]: bcm2835_headpho - bcm2835 Headphones
                       bcm2835 Headphones
  1 [vc4hdmi        ]: vc4-hdmi - vc4-hdmi
@@ -16,22 +28,20 @@ const cardsFixture = ` 0 [Headphones     ]: bcm2835_headpho - bcm2835 Headphones
 
 func TestOutputCardsAndConf(t *testing.T) {
 	ta := newTestApp(t, "2026-10-05 07:00:00")
-	dir := t.TempDir()
-	ta.out.cardsFile = filepath.Join(dir, "cards")
-	os.WriteFile(ta.out.cardsFile, []byte(cardsFixture), 0o644)
-	conf := filepath.Join(dir, "output.conf")
+	fakeProc(t, ta.out, cardsFixture, pcmFixture)
+	conf := filepath.Join(t.TempDir(), "output.conf")
 	ta.out.confFile = func() string { return conf }
 	restarted := make(chan bool, 4)
 	ta.out.restart = func() { restarted <- true }
 
 	l := ta.out.List()
-	if l.Current != "default" || len(l.Outputs) != 3 || l.Outputs[1].ID != "card:0" || l.Outputs[2].Name != "vc4-hdmi - vc4-hdmi" {
+	if l.Current != "default" || len(l.Outputs) != 3 || l.Outputs[1].ID != "card:Headphones" || l.Outputs[2].Name != "vc4-hdmi" {
 		t.Fatalf("Liste: %+v", l)
 	}
-	if err := ta.out.Set("card:1"); err != nil {
+	if err := ta.out.Set("card:vc4hdmi"); err != nil {
 		t.Fatal(err)
 	}
-	if b, _ := os.ReadFile(conf); !strings.Contains(string(b), `pcm.!leuchtfeuer_sink`) || !strings.Contains(string(b), `"hw:1,0"`) {
+	if b, _ := os.ReadFile(conf); !strings.Contains(string(b), `pcm.!leuchtfeuer_sink`) || !strings.Contains(string(b), `"hw:vc4hdmi,0"`) {
 		t.Fatalf("output.conf: %s", b)
 	}
 	select {
@@ -39,16 +49,16 @@ func TestOutputCardsAndConf(t *testing.T) {
 	case <-time.After(time.Second):
 		t.Fatal("Audiodienste nicht neu gestartet")
 	}
-	if ta.out.Status().ID != "card:1" || ta.st.Snapshot().Output.ID != "card:1" {
+	if ta.out.Status().ID != "card:vc4hdmi" || ta.st.Snapshot().Output.ID != "card:vc4hdmi" {
 		t.Fatalf("Status: %+v", ta.out.Status())
 	}
-	for _, bad := range []string{"card:7", "card:x", "toaster", "bt:nope", "bt:AA:BB:CC:DD:EE:FF"} {
+	for _, bad := range []string{"card:7", "card:x", "card:Headphones,0", "card:$(reboot)", "toaster", "bt:nope", "bt:AA:BB:CC:DD:EE:FF"} {
 		if err := ta.out.Set(bad); err == nil {
 			t.Errorf("%q angenommen", bad)
 		}
 	}
 	// gleiche Wahl: nichts neu starten
-	ta.out.Set("card:1")
+	ta.out.Set("card:vc4hdmi")
 	select {
 	case <-restarted:
 		t.Fatal("unnötiger Neustart")
@@ -66,7 +76,7 @@ func TestOutputBluetooth(t *testing.T) {
 	ta := newTestApp(t, "2026-10-05 07:00:00")
 	conf := filepath.Join(t.TempDir(), "output.conf")
 	ta.out.confFile = func() string { return conf }
-	ta.out.cardsFile = "/nonexistent"
+	ta.out.procDir = "/nonexistent"
 	ta.out.restart = func() {}
 	ev := make(chan busEvent, 8)
 	ta.bus.mu.Lock()

@@ -31,7 +31,7 @@ Integration verbindet sich selbst wieder (2 bis 60 s Abstand).
 
 | Entität | Inhalt |
 |---|---|
-| `media_player` | Zustand (spielt, pausiert, puffert, bereit), Lautstärke, Stumm, Titel/Interpret der aktiven Quelle, Senderliste als Quellen, Stopp, Medien durchsuchen (Audio aus den Medienquellen von Home Assistant), `play_media` als Webradio-Stream oder als Durchsage (`announce: true`, z. B. für TTS) |
+| `media_player` | Zustand (spielt, pausiert, puffert, bereit), Lautstärke, Stumm, Titel/Interpret der aktiven Quelle, Senderliste als Quellen, Stopp, Pause, Weiter, Nächster und Zurück (nur wenn die Quelle es kann, siehe [API](API.md#player-buttons-and-cover-art)), Titelbild (AirPlay, Spotify), Medien durchsuchen (Audio aus den Medienquellen von Home Assistant), `play_media` als Webradio-Stream oder als Durchsage (`announce: true`, z. B. für TTS) |
 | `button` | Briefing, Zuhören (Sprachassistent), Alles stoppen, Gong |
 | `sensor` | SoC-Temperatur, WLAN-Signal (Diagnose), nächster Wecker (Zeitpunkt), aktive Quelle, Sprachassistent (Zustand), zuletzt gehört (Diagnose) |
 | `switch` | Mikrofon des Sprachassistenten (an = nicht stumm) |
@@ -41,7 +41,9 @@ Integration verbindet sich selbst wieder (2 bis 60 s Abstand).
 Alle mit einem Leuchtfeuer-`media_player` als Ziel:
 
 - `leuchtfeuer.announce`: Durchsage über der Musik, `url` (auch `media-source://...`) oder `tone` (`chime`, `bell`,
-  `beep`), optional `volume` (%).
+  `beep`), optional `volume` (%). Mit `everywhere: true` spielt sie auch auf allen Lautsprechern, die auf diesem
+  eingetragen sind (Weboberfläche > Geräte; ohne Gleichlauf). Nicht erreichte stehen im Protokoll des Lautsprechers.
+  Über MQTT dasselbe mit dem Text `{"tone":"bell","targets":["*"]}`.
 - `leuchtfeuer.action`: eine Aktion wie bei der Tastenbelegung, z. B. `radio_next`, `sleep_toggle`, `alarm_snooze`
   (Liste in [API.md](API.md#playback-and-control)).
 - `leuchtfeuer.briefing`: startet das Briefing.
@@ -57,7 +59,8 @@ data:
 
 ## Verhältnis zur MQTT-Erkennung
 
-Die MQTT-Erkennung (Weboberfläche > Home Assistant) bleibt unverändert und kann parallel laufen. Sie liefert einzelne
+Die MQTT-Erkennung (Weboberfläche > Home Assistant) kann parallel laufen. Ihre vier Player-Tasten (Pause, Weiter,
+Nächster, Zurück; Thema `leuchtfeuer/<id>/control/set`) sind nur verfügbar, wenn die Quelle im Vordergrund sie kann. Sie liefert einzelne
 Entitäten (Lautstärke als Zahl, Leuchtring als Licht und Tasten-Ereignisse – nur bei Geräten, die sie haben –, Timer ...) und braucht einen MQTT-Broker. Diese
 Integration braucht keinen Broker und bringt einen echten `media_player`: TTS und Durchsagen aus Automationen,
 Medienbrowser, Senderauswahl und die Media-Karte im Dashboard. Wer beides nutzt, bekommt zwei Geräte für denselben
@@ -70,3 +73,10 @@ Zeroconf als `_wyoming._tcp` (Port 10700). In Home Assistant die gefundene Integ
 (oder von Hand: Adresse des Lautsprechers, Port 10700) und dem Satelliten unter *Einstellungen > Sprachassistenten* eine
 Assist-Pipeline zuweisen. Die Sensoren „Sprachassistent“ und „Zuletzt gehört“ sowie der Mikrofon-Schalter dieser
 Integration zeigen bzw. steuern seinen Zustand.
+
+Per Sprache gestellte Timer („Timer auf 10 Minuten“) sind gewöhnliche Leuchtfeuer-Timer: Sie stehen in der Timer-Liste
+und klingeln nach der Uhr des Lautsprechers, auch wenn die Verbindung zu Home Assistant dann fehlt. Anhalten, Fortsetzen,
+Verlängern, Kürzen und Abbrechen per Sprache werden übernommen; was Home Assistant während einer getrennten Verbindung
+ändert, kommt nicht an. In Leuchtfeuer gelöschte Timer klingeln nicht, laufen in Home Assistant aber weiter. Der Lautsprecher
+führt höchstens 50 Timer bis 24 Stunden; einen längeren oder darüber hinaus verlängerten übernimmt er nicht (Hinweis im
+Protokoll).

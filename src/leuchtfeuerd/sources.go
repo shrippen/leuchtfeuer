@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"net/http"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -35,6 +36,11 @@ type sourceInfo struct {
 	Album  string    `json:"album"`
 	Since  time.Time `json:"since"`
 	Muted  bool      `json:"muted"`
+
+	Controls []string `json:"controls"`        // Player-Tasten, die die Quelle gerade kann (control.go)
+	Cover    string   `json:"cover,omitempty"` // Schlüssel des Titelbilds (cover.go)
+	art      coverImage
+	want     string // Adresse des Bilds, das gerade geholt wird
 }
 
 type SourceLimit struct {
@@ -72,6 +78,8 @@ type sourceHub struct {
 	releaseAt   time.Time
 	spotifyConn time.Time
 	procRoot    string
+
+	coverRT http.RoundTripper // Abruf der Titelbilder; nil: Standard, in Tests nachgebildet
 }
 
 func newSourceHub(a *app) *sourceHub {
@@ -82,6 +90,7 @@ func (h *sourceHub) settings() SourceSettings { return h.a.st.Snapshot().Sources
 
 // List liefert alle bekannten Quellen (spielende zuerst).
 func (h *sourceHub) List() []sourceInfo {
+	stations := len(h.a.st.Snapshot().Radio)
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	var out []sourceInfo
@@ -90,6 +99,12 @@ func (h *sourceHub) List() []sourceInfo {
 			if s := h.s[n]; s != nil && s.State == st {
 				c := *s
 				c.Muted = h.a.mix != nil && h.a.mix.Muted(n)
+				if n == "radio" {
+					c.Controls = radioControls(st, stations)
+				}
+				if c.Controls == nil {
+					c.Controls = []string{}
+				}
 				out = append(out, c)
 			}
 		}
@@ -130,11 +145,7 @@ func (h *sourceHub) Update(name, state string, meta map[string]string) {
 		state = "idle"
 	}
 	h.mu.Lock()
-	s := h.s[name]
-	if s == nil {
-		s = &sourceInfo{Name: name, State: "idle"}
-		h.s[name] = s
-	}
+	s := h.entry(name)
 	prev := s.State
 	s.State = state
 	changed := prev != state
@@ -152,18 +163,38 @@ func (h *sourceHub) Update(name, state string, meta map[string]string) {
 	}
 	if state == "idle" && meta == nil {
 		s.Title, s.Artist, s.Album = "", "", ""
+		s.Cover, s.art, s.want = "", coverImage{}, ""
 	}
 	if prev != "playing" && state == "playing" {
 		s.Since = h.a.clock()
 	}
 	h.mu.Unlock()
-	if prev != "playing" && state == "playing" {
-		h.onStart(name)
-	} else if prev == "playing" && state != "playing" {
-		h.onStop(name)
+	if was, is := prev == "playing", state == "playing"; was != is {
+		h.onChange(name, is)
 	}
 	if changed {
 		h.a.emit("source", map[string]any{"name": name, "state": state})
+	}
+}
+
+// entry liefert den Eintrag der Quelle und legt ihn bei Bedarf an (h.mu gehalten).
+func (h *sourceHub) entry(name string) *sourceInfo {
+	s := h.s[name]
+	if s == nil {
+		s = &sourceInfo{Name: name, State: "idle"}
+		h.s[name] = s
+	}
+	return s
+}
+
+func (h *sourceHub) onChange(name string, playing bool) {
+	switch {
+	case localSources[name] && h.a.grp.Leading():
+		h.hushRoom()
+	case playing:
+		h.onStart(name)
+	default:
+		h.onStop(name)
 	}
 }
 
@@ -191,6 +222,44 @@ func (h *sourceHub) onStart(name string) {
 		}
 	}
 	go h.EnforceMax()
+}
+
+// Shared liefert, was die Leitung einer Gruppe verteilt: die vorrangige Quelle ohne die des Raums.
+func (h *sourceHub) Shared() sourceInfo {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	best := sourceInfo{State: "idle"}
+	for n, s := range h.s {
+		if s.State != "playing" || localSources[n] {
+			continue
+		}
+		if n == h.claimer {
+			return *s
+		}
+		if best.Name == "" || s.Since.After(best.Since) {
+			best = *s
+		}
+	}
+	return best
+}
+
+// hushRoom: Auf der Leitung einer Gruppe schweigt für Wecker oder Briefing nur der eigene Raum, die anderen spielen weiter.
+// Durchsagen senken wie sonst nur ab.
+func (h *sourceHub) hushRoom() {
+	h.a.mix.SetMuted(groupSource, h.roomBusy() && h.settings().Policy != "mix")
+	go h.EnforceMax()
+}
+
+// roomBusy: Wecker, Briefing oder eine andere Quelle nur dieses Raums spielt.
+func (h *sourceHub) roomBusy() bool {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	for n, s := range h.s {
+		if localSources[n] && n != "announce" && s.State == "playing" {
+			return true
+		}
+	}
+	return false
 }
 
 // yield: Quelle o tritt zurück, weil eine andere begonnen hat.
@@ -232,6 +301,9 @@ func (h *sourceHub) tick() {
 	h.mu.Unlock()
 	if rel && h.a.mix != nil {
 		for _, n := range h.a.mix.MutedList() {
+			if n == groupSource && h.a.grp.Leading() && h.roomBusy() {
+				continue // hushRoom gibt den Raum frei
+			}
 			logf("Quelle %s wieder frei", n)
 			h.a.mix.SetMuted(n, false)
 		}
@@ -304,6 +376,7 @@ func (h *sourceHub) spotifyEvent(env map[string]string) {
 			}
 		}
 		h.Update("spotify", st, map[string]string{"title": env["NAME"], "artist": strings.Join(artists, ", "), "album": env["ALBUM"]})
+		h.spotifyCover(env["COVERS"])
 	case "volume_changed":
 		v, err := strconv.Atoi(env["VOLUME"])
 		h.mu.Lock()
@@ -372,7 +445,7 @@ func (h *sourceHub) pcmGroups() map[string]bool {
 		has := false
 		for _, fd := range fds {
 			t, err := os.Readlink(filepath.Join(h.procRoot, e.Name(), "fd", fd.Name()))
-			if err == nil && strings.HasPrefix(t, "/dev/snd/pcm") && strings.HasSuffix(t, "p") {
+			if err == nil && isPlayback(t) {
 				has = true
 				break
 			}
@@ -390,6 +463,11 @@ func (h *sourceHub) pcmGroups() map[string]bool {
 		}
 	}
 	return open
+}
+
+// isPlayback: Wiedergabegerät einer Karte oder, auf der Leitung einer Gruppe, die Pipe einer Quelle.
+func isPlayback(file string) bool {
+	return (strings.HasPrefix(file, "/dev/snd/pcm") && strings.HasSuffix(file, "p")) || strings.HasPrefix(file, groupPipe(runDir, ""))
 }
 
 func (h *sourceHub) ppid(pid int) int {

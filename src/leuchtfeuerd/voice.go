@@ -143,7 +143,7 @@ func (v *voiceSat) Apply() {
 		log.Printf("Sprachassistent: wartet auf Home Assistant (Port %d, Mikrofon %s, Modus %s)", set.Port, set.Mic, set.Mode)
 		go v.accept(ln)
 	}
-	v.writePorts()
+	v.a.writePorts()
 	v.wake()
 }
 
@@ -310,8 +310,41 @@ func (v *voiceSat) serve(w *wyConn) {
 			v.setErr("Home Assistant: " + wyStr(ev.Data, "text"))
 			v.endInteraction(true)
 		case "timer-started", "timer-updated", "timer-cancelled", "timer-finished":
-			logf("Sprachassistent: %s %v", ev.Type, ev.Data)
+			v.timerEvent(ev)
 		}
+	}
+}
+
+// timerEvent übersetzt die Timer-Ereignisse (Felder: rhasspy/wyoming, wyoming/timer.py); total_seconds ist beim
+// Start die Dauer, bei einer Änderung die Restzeit.
+func (v *voiceSat) timerEvent(ev wyEvent) {
+	id := wyStr(ev.Data, "id")
+	logf("Sprachassistent: %s %.100q", ev.Type, id)
+	if id == "" || len(id) > maxTimerText {
+		return
+	}
+	secs := wyInt(ev.Data, "total_seconds", -1)
+	var err error
+	switch ev.Type {
+	case "timer-started":
+		err = v.a.sch.StartVoiceTimer(id, wyStr(ev.Data, "name"), secs)
+	case "timer-updated":
+		active, ok := ev.Data["is_active"].(bool)
+		if !ok {
+			return
+		}
+		run := TimerPaused
+		if active {
+			run = TimerRunning
+		}
+		err = v.a.sch.UpdateVoiceTimer(id, secs, run)
+	case "timer-cancelled":
+		v.a.sch.CancelVoiceTimer(id)
+	case "timer-finished":
+		v.a.sch.FinishVoiceTimer(id)
+	}
+	if err != nil {
+		log.Printf("Sprachassistent: %s: %v", ev.Type, err)
 	}
 }
 
@@ -563,29 +596,6 @@ func (a *app) voiceScene(now time.Time, fr *ringFrame) bool {
 		return false
 	}
 	return true
-}
-
-// ---- Ports für den Hook ----
-
-// writePorts: zusätzliche Ports, die leuchtfeuerd braucht (Sprachassistent), für die Firewall des Hooks
-// (/data/leuchtfeuer/ports.leuchtfeuerd, gleiches Format wie ports.local).
-
-func (v *voiceSat) writePorts() {
-	var lines []string
-	if set := v.settings(); set.Enabled && set.Mic != "" {
-		lines = append(lines, fmt.Sprintf("tcp %d sprachassistent", set.Port))
-	}
-	body := "# von leuchtfeuerd geschrieben (Sprachassistent), nicht von Hand ändern\n" + strings.Join(lines, "\n")
-	if len(lines) > 0 {
-		body += "\n"
-	}
-	if b, err := os.ReadFile(portsFile); err == nil && string(b) == body {
-		return
-	}
-	tmp := portsFile + ".new"
-	if os.WriteFile(tmp, []byte(body), 0o644) == nil {
-		os.Rename(tmp, portsFile)
-	}
 }
 
 // check setzt Standardwerte, hält Zahlen in Grenzen und verlangt einen schlichten ALSA-Namen.
