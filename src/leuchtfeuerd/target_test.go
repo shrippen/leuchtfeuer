@@ -161,3 +161,14 @@ func TestUpdateFilesPerTarget(t *testing.T) {
 		t.Fatal("generic: hook.sh nicht erlaubt")
 	}
 }
+
+// Die Home-Assistant-Integration nennt Hersteller und Modell aus dem Status.
+func TestStatusNamesDevice(t *testing.T) {
+	ta := newTestApp(t, "2026-10-01 07:00:00")
+	var got struct{ Device map[string]any }
+	b, _ := json.Marshal(hw.status(ta.app))
+	json.Unmarshal(b, &got.Device)
+	if got.Device["manufacturer"] != hw.Manufacturer || got.Device["model"] != hw.Model {
+		t.Fatalf("Gerät: %v", got.Device)
+	}
+}

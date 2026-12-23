@@ -368,7 +368,7 @@ func (v *voiceSat) beginInteraction() {
 	v.ducked = v.ducked || duck
 	v.mu.Unlock()
 	if duck && v.a.mix != nil {
-		v.a.mix.Duck(set.DuckDB)
+		v.a.mix.Duck(duckVoice, set.DuckDB)
 	}
 }
 
@@ -380,7 +380,7 @@ func (v *voiceSat) endInteraction(restartWake bool) {
 	stream := v.stream
 	v.mu.Unlock()
 	if ducked && v.a.mix != nil {
-		v.a.mix.Duck(0)
+		v.a.mix.Duck(duckVoice, 0)
 	}
 	if restartWake && ptt && stream && w != nil {
 		v.runPipeline(w, "wake")

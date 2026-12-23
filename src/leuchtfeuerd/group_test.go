@@ -310,7 +310,7 @@ func TestLeaderAlarmKeepsGroup(t *testing.T) {
 		t.Fatal("Raum bleibt nach dem Wecker stumm")
 	}
 	// Durchsage: nur der eigene Raum wird leiser
-	a.mix.Duck(20)
+	a.mix.Duck(duckAnnounce, 20)
 	if a.mix.target("upnp") != softvolMax || a.mix.target(groupSource) != softvolForDB(20) {
 		t.Fatal("Durchsage senkt die Gruppe ab")
 	}

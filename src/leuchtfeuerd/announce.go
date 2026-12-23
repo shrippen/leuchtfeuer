@@ -44,9 +44,15 @@ type announceReq struct {
 	Targets []string `json:"targets,omitempty"`
 }
 
+// announcePlayer: der eigene Player der Durchsagen; er spielt auch hochgeladene Dateien.
+type announcePlayer interface {
+	playerCtl
+	PlayFile(kind, name, path string, repeat bool)
+}
+
 type announcer struct {
 	a  *app
-	pl *player
+	pl announcePlayer
 	mu sync.Mutex // eine Durchsage nach der anderen
 }
 
@@ -182,7 +188,7 @@ func (an *announcer) run(r announceReq) {
 	logf("Durchsage: %s", name)
 	duck := a.st.Snapshot().Sources.DuckDB
 	if a.mix != nil {
-		a.mix.Duck(duck)
+		a.mix.Duck(duckAnnounce, duck)
 		a.mix.SetAnnounceLevel(r.Volume)
 		time.Sleep(150 * time.Millisecond) // Absenkung wirkt, bevor die Durchsage beginnt
 	}
@@ -206,6 +212,6 @@ func (an *announcer) run(r announceReq) {
 	a.src.Update("announce", "idle", nil)
 	if a.mix != nil {
 		a.mix.SetAnnounceLevel(0)
-		a.mix.Duck(0)
+		a.mix.Duck(duckAnnounce, 0)
 	}
 }

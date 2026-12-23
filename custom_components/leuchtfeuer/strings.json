@@ -4,7 +4,7 @@
     "step": {
       "user": {
         "title": "Leuchtfeuer",
-        "description": "Connect a Harman Kardon Invoke running Leuchtfeuer. Create an API key on the speaker under System > Access (scope \"full\").",
+        "description": "Connect a speaker running Leuchtfeuer. Create an API key on the speaker under System > Access (scope \"full\").",
         "data": {
           "host": "Host",
           "api_key": "API key"

@@ -3,8 +3,7 @@
 from typing import Final
 
 DOMAIN: Final = "leuchtfeuer"
-MANUFACTURER: Final = "Harman Kardon"
-MODEL: Final = "Invoke (Leuchtfeuer)"
+PROJECT: Final = "Leuchtfeuer"  # auch Hersteller und Modell, solange der Lautsprecher keine nennt
 
 # Zeroconf-TXT-Felder von _leuchtfeuer._tcp
 TXT_ID: Final = "id"

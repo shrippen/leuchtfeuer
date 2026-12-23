@@ -272,7 +272,7 @@ Das Drehrad regelt alle Quellen; der Lautstärkeregler in Spotify, AirPlay, Cast
 - **Wecker, mehr:** *Lichtwecker* (der Ring wird N Minuten vor der Weckzeit von tiefrot bis warmweiß heller), *nicht an
   Feiertagen* (Bundesland unter Wecker & Timer wählen), *nächstes Mal aussetzen* (einmalig), *einmal verschieben* (auf der Übersicht), *beim Stoppen ausblenden*, und
   jede Stream- oder Datei-Adresse als Ton (z. B. eine Datei auf dem Musikserver).
-- **Schlummertimer:** Übersicht, 15-90 Minuten: die Musik wird über 30 s leiser und alle Quellen halten an.
+- **Schlummertimer:** Übersicht, 15-90 Minuten: die Musik wird über 30 s leiser und alle Quellen halten an, auch ein Briefing. Ein klingelnder Wecker klingelt weiter.
 - **Läuft gerade:** Titel und Interpret von Spotify, AirPlay, Bluetooth, Cast, Sendspin und Webradio; UPnP, Tidal und
   Snapcast erscheinen als spielend, solange sie den Lautsprecher nutzen. AirPlay und Spotify zeigen das Titelbild.
   Tasten gibt es nur, wo sie wirken: Bluetooth (Pause/Weiter, Zurück, Nächster), Webradio (Pause stoppt, Weiter spielt

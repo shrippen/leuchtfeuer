@@ -75,7 +75,7 @@ type mixSync struct {
 	mu      sync.Mutex
 	kick    chan struct{}
 	muted   map[string]bool
-	duck    int            // dB, 0 = aus
+	ducks   map[string]int // Absenkung je Auftraggeber in dB; es gilt die stärkste
 	only    string         // nur diese Quelle absenken ("" = alle); die Leitung einer Gruppe senkt nur ihren Raum ab
 	annPct  int            // Lautstärke der Durchsage in % des Reglerbereichs, 0 = wie "system"
 	trim    map[string]int // dauerhafte Absenkung je Quelle in dB
@@ -93,7 +93,7 @@ const (
 )
 
 func newMixSync(m mixerCtl) *mixSync {
-	return &mixSync{m: m, kick: make(chan struct{}, 1), muted: map[string]bool{}, trim: map[string]int{}, written: map[string]int{},
+	return &mixSync{m: m, kick: make(chan struct{}, 1), muted: map[string]bool{}, trim: map[string]int{}, ducks: map[string]int{}, written: map[string]int{},
 		ready: map[string]bool{}, step: rampStep, mirror: "system", master: -1}
 }
 
@@ -148,12 +148,27 @@ func (x *mixSync) MutedList() []string {
 	return out
 }
 
-// Duck senkt alle Quellen um db dB ab (0 = wieder normal).
-func (x *mixSync) Duck(db int) {
+// Auftraggeber einer Absenkung. Beide können zugleich laufen.
+const (
+	duckAnnounce = "announce"
+	duckVoice    = "voice"
+)
+
+// Duck senkt für by alle Quellen um db dB ab (0 = by braucht keine Absenkung mehr).
+func (x *mixSync) Duck(by string, db int) {
 	x.mu.Lock()
-	x.duck = db
+	x.ducks[by] = db
 	x.mu.Unlock()
 	x.Kick()
+}
+
+// duckDB: die stärkste Absenkung; mit gehaltener Sperre aufrufen.
+func (x *mixSync) duckDB() int {
+	db := 0
+	for _, d := range x.ducks {
+		db = max(db, d)
+	}
+	return db
 }
 
 // DuckOnly beschränkt das Absenken auf eine Quelle ("" = alle).
@@ -182,7 +197,7 @@ func (x *mixSync) target(src string) int {
 	if x.only != "" && src != x.only {
 		return softvolForDB(x.trim[src])
 	}
-	return softvolForDB(x.duck + x.trim[src])
+	return softvolForDB(x.duckDB() + x.trim[src])
 }
 
 // ensure legt die Softvol-Regler an: ALSA erzeugt sie erst beim ersten Öffnen des PCM.

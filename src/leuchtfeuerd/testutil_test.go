@@ -65,7 +65,8 @@ func (p *fakePlayer) PlayTone(kind, name string, _ []note, _ bool) {
 	p.plays++
 	p.mu.Unlock()
 }
-func (p *fakePlayer) Stop() { p.mu.Lock(); p.kind, p.name, p.state = "", "", "idle"; p.mu.Unlock() }
+func (p *fakePlayer) PlayFile(kind, name, _ string, _ bool) { p.PlayURL(kind, name, "") }
+func (p *fakePlayer) Stop()                                 { p.mu.Lock(); p.kind, p.name, p.state = "", "", "idle"; p.mu.Unlock() }
 
 type fakeLED struct {
 	mu    sync.Mutex
