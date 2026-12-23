@@ -606,6 +606,7 @@ func (a *app) voiceScene(now time.Time, fr *ringFrame) bool {
 	default:
 		return false
 	}
+	a.quietDim(fr)
 	return true
 }
 
