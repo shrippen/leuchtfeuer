@@ -59,7 +59,7 @@ class Session {
       cwd: DIR, env: { PATH: '/nichts', HOME: path.resolve(DIR, 'home'), TMPDIR: path.resolve(DIR, 'tmp'), DEMO_LANG: lang, LEUCHTFEUER_TARGET: target }, stdio: 'ignore',
     });
     await this.waitForDemo();
-    this.browser = await require('playwright').chromium.launch({ args: ['--lang=' + LOCALE[lang]], env: { ...process.env, LANGUAGE: lang, TMPDIR: path.resolve(DIR, 'tmp') } }); // auch für Uhrzeit- und Datumsfelder
+    this.browser = await require('playwright').chromium.launch({ args: ['--lang=' + LOCALE[lang]], env: { ...process.env, LANGUAGE: lang } }); // auch für Uhrzeit- und Datumsfelder
     this.context = await this.browser.newContext({ viewport: { width, height }, locale: LOCALE[lang], timezoneId: TIMEZONE, isMobile: phone, hasTouch: phone, acceptDownloads: true });
     await this.context.route(u => u.origin !== this.url, r => { log('VORFALL Zugriff nach außen gesperrt: ' + r.request().url()); return r.abort(); });
     this.context.on('page', p => this.watch(p));
@@ -172,6 +172,7 @@ async function serve() {
     c.on('error', () => {}); // Der Aufruf wurde abgebrochen, die Sitzung läuft weiter
     c.on('data', d => { inp += d; });
     c.on('end', () => {
+      if (!inp) return; // Verbindung ohne Befehl
       last = last.then(async () => {
         const args = JSON.parse(inp);
         let r;

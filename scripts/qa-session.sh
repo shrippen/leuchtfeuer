@@ -38,7 +38,7 @@ EOF
 chmod +x "$dir/qa"
 
 cd "$dir"
-NODE_PATH=$modules QA_LANG=$lang QA_SIZE=$size QA_TARGET=$target \
+NODE_PATH=$modules QA_LANG=$lang QA_SIZE=$size QA_TARGET=$target TMPDIR=$dir/.sitzung/tmp \
   setsid nohup unshare -rnpf --mount-proc sh -c 'ip link set lo up && exec node .sitzung/qactl.js serve' > .sitzung/serve.log 2>&1 < /dev/null &
 for _ in $(seq $WAIT_SECS); do
   [ -S .sitzung/socket ] && { echo "$dir/qa"; exit 0; }
