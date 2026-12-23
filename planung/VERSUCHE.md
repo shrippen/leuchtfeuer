@@ -1,7 +1,7 @@
 # Versuche am Gerät
 
 Zwei Messungen, bevor etwas gebaut wird. Beide ändern nichts dauerhaft am Lautsprecher; bis zum `undo` weder Ausgabe noch
-Gruppe ändern. Stand und Ergebnisse stehen in
+Gruppe ändern und kein Update einspielen. Stand und Ergebnisse stehen in
 Issue #127.
 
 Vorbereitung am Rechner: `python3 -m venv v && v/bin/pip install numpy pymicro-wakeword`, dann `v/bin/python` statt
@@ -32,7 +32,8 @@ Am PC braucht das Modell 0,3 % eines Kerns.
 3. `tools/experiments/split-channel.sh <adresse 1> left` und `… <adresse 2> right`
 4. Den Messton am leitenden Lautsprecher abspielen (AirPlay, Bluetooth …), 10 Minuten aufnehmen und als WAV mit 48 kHz und 16 bit speichern.
 5. Auswerten: `python3 tools/experiments/measure.py stereo aufnahme.wav`
-6. Zurückstellen: `tools/experiments/split-channel.sh <adresse> undo` an beiden. Ein Neustart tut dasselbe.
+6. Zurückstellen: `tools/experiments/split-channel.sh <adresse> undo` an beiden. Ein Neustart tut dasselbe und ist nötig,
+   wenn die Gruppe vorher endete oder doch ein Update kam.
 
 **Bauen, wenn** die Schwankung über zehn Minuten unter 1 ms bleibt; über 5 ms nicht. Ein fester Versatz lässt sich ausgleichen, er
 enthält auch den Weg zum Mikrofon.

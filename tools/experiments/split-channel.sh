@@ -5,7 +5,8 @@
 #
 # Über output.conf, die letzte Datei der Tonkette, wird eine ergänzte Kopie im Arbeitsspeicher gelegt (bind mount). Auf dem
 # Speicher des Geräts ändert sich nichts, und Updates enthalten diese Datei nicht. "undo" oder ein Neustart stellt alles
-# wieder her. Während des Versuchs weder Ausgabe noch Gruppe ändern: Das ginge mit "undo" verloren.
+# wieder her. Während des Versuchs lassen sich Ausgabe und Gruppe nicht ändern. Endet die Gruppe vor dem "undo"
+# oder kam ein Update, danach den Lautsprecher neu starten.
 set -euo pipefail
 
 usage() { sed -n '4p' "$0" | cut -c3- >&2; exit 2; }
