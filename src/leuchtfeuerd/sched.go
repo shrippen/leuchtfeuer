@@ -23,6 +23,7 @@ type alarmRun struct {
 	streamAt  time.Time          // Start des Streams
 	fallback  bool               // klingelt mit dem Ersatzton
 	tone      bool               // spielt den Signalton
+	replaced  bool               // etwas anderes hat den Ton ersetzt (dropAlarmSound)
 	fade      context.CancelFunc // bricht das Ausblenden ab; nil = blendet nicht aus
 	reason    string             // warum (reasonStationGone ...)
 }

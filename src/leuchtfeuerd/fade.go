@@ -114,14 +114,14 @@ type sleepFading struct {
 }
 
 // fadeToSleep blendet aus; endSleepFade stellt danach die Lautstärke von vorher wieder her. Klingelt ein Wecker, wird
-// er nicht leiser.
+// er nicht leiser; hat ein Radio seinen Ton ersetzt, blendet das Radio aus.
 func (s *scheduler) fadeToSleep() {
 	v, _, _ := s.app.vol.Get()
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	f := &sleepFading{vol: v, cancel: cancel, done: make(chan struct{})}
 	s.mu.Lock()
-	if s.run != nil && s.run.Ringing {
+	if r := s.run; r != nil && r.Ringing && !r.replaced {
 		s.mu.Unlock()
 		return
 	}

@@ -89,3 +89,18 @@ func TestAlarmAndSleepTogether(t *testing.T) {
 	ta.sch.StopAlarm()
 	wantVolume(t, ta, 30)
 }
+
+// Hat ein Radio den Ton des klingelnden Weckers ersetzt, blendet der Schlummertimer das Radio aus.
+func TestSleepFadesRadioOverAlarm(t *testing.T) {
+	ta := asleep(t, Alarm{})
+	ta.at("2026-10-05 07:00:00")
+	ta.sch.tick()
+	ta.pl.PlayURL("radio", "A", "http://a")
+	ta.sch.tick()
+	ta.vol.sets = nil
+	ta.sch.sleepNow()
+	if len(ta.vol.sets) < 2 || playing(ta) != "" {
+		t.Fatalf("Radio nicht ausgeblendet: %v", ta.vol.sets)
+	}
+	wantVolume(t, ta, 30)
+}
