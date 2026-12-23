@@ -4,15 +4,21 @@ from __future__ import annotations
 
 from typing import Any
 
+import voluptuous as vol
+
 from homeassistant.components.switch import DOMAIN as SWITCH_DOMAIN, SwitchEntity
 from homeassistant.core import HomeAssistant, callback
-from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers import entity_platform, entity_registry as er
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
+from .const import ATTR_MINUTES, MOVE_MAX_MINUTES, SERVICE_MOVE_ALARM
 from .coordinator import LeuchtfeuerConfigEntry, LeuchtfeuerCoordinator
 from .entity import LeuchtfeuerEntity
 
 PARALLEL_UPDATES = 0
+
+# So heißen neue Wecker in der Weboberfläche; der Schalter hieße sonst „Wecker Wecker“
+DEFAULT_ALARM_NAMES = ("Alarm", "Wecker")
 
 
 async def async_setup_entry(
@@ -24,6 +30,16 @@ async def async_setup_entry(
     coordinator = entry.runtime_data
     async_add_entities([LeuchtfeuerMicSwitch(coordinator), LeuchtfeuerQuietSwitch(coordinator)])
     _follow_alarms(hass, entry, async_add_entities)
+
+    entity_platform.async_get_current_platform().async_register_entity_service(
+        SERVICE_MOVE_ALARM,
+        {
+            vol.Required(ATTR_MINUTES): vol.All(
+                vol.Coerce(int), vol.Range(min=-MOVE_MAX_MINUTES, max=MOVE_MAX_MINUTES)
+            )
+        },
+        "async_leuchtfeuer_move_alarm",
+    )
 
 
 def _alarms(coordinator: LeuchtfeuerCoordinator) -> list[dict[str, Any]] | None:
@@ -149,9 +165,10 @@ class LeuchtfeuerAlarmSwitch(LeuchtfeuerEntity, SwitchEntity):
 
     @property
     def _label(self) -> str:
-        """Name des Weckers, ohne Namen die Uhrzeit."""
+        """Name des Weckers, ohne eigenen Namen die Uhrzeit."""
         alarm = self._alarm or {}
-        return str(alarm.get("name") or alarm.get("time") or "")
+        name = str(alarm.get("name") or "")
+        return str(alarm.get("time") or name) if name in ("", *DEFAULT_ALARM_NAMES) else name
 
     @property
     def available(self) -> bool:
@@ -184,3 +201,7 @@ class LeuchtfeuerAlarmSwitch(LeuchtfeuerEntity, SwitchEntity):
 
     async def async_turn_off(self, **kwargs: Any) -> None:
         await self._call(self.coordinator.client.enable_alarm(self._alarm_id, False))
+
+    async def async_leuchtfeuer_move_alarm(self, minutes: int) -> None:
+        """leuchtfeuer.move_alarm: einmalig; 0 hebt das auf."""
+        await self._call(self.coordinator.client.move_alarm(self._alarm_id, minutes))

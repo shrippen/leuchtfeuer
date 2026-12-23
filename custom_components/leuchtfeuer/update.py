@@ -45,6 +45,7 @@ class LeuchtfeuerUpdate(LeuchtfeuerEntity, UpdateEntity):
 
     @property
     def latest_version(self) -> str | None:
+        # auch leer, wenn der Hinweis am Lautsprecher ausgeblendet oder abgeschaltet ist
         return self._update.get("newVersion") or self.installed_version
 
     @property

@@ -284,8 +284,8 @@
       "description": "Cancel all timers."
     },
     "move_alarm": {
-      "name": "Move next alarm",
-      "description": "Move the next alarm once; the weekly plan stays.",
+      "name": "Move alarm",
+      "description": "Move this alarm once; the weekly plan stays.",
       "fields": {
         "minutes": {
           "name": "Minutes",
@@ -297,9 +297,6 @@
   "exceptions": {
     "station_gone": {
       "message": "This station is no longer in the speaker's list."
-    },
-    "no_next_alarm": {
-      "message": "There is no next alarm."
     }
   }
 }

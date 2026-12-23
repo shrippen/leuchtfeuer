@@ -284,8 +284,8 @@
       "description": "Bricht alle Timer ab."
     },
     "move_alarm": {
-      "name": "Nächsten Wecker verschieben",
-      "description": "Verschiebt den nächsten Wecker einmal; der Wochenplan bleibt.",
+      "name": "Wecker verschieben",
+      "description": "Verschiebt diesen Wecker einmalig; der Wochenplan bleibt.",
       "fields": {
         "minutes": {
           "name": "Minuten",
@@ -297,9 +297,6 @@
   "exceptions": {
     "station_gone": {
       "message": "Diesen Sender gibt es nicht mehr in der Liste des Lautsprechers."
-    },
-    "no_next_alarm": {
-      "message": "Es gibt keinen nächsten Wecker."
     }
   }
 }

@@ -15,7 +15,7 @@ import pytest
 
 from homeassistant.const import ATTR_ENTITY_ID, ATTR_FRIENDLY_NAME, STATE_UNAVAILABLE
 from homeassistant.core import HomeAssistant
-from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import entity_registry as er
 
 from lf_testdata import DEVICE_ID, HOST, SETTINGS, STATUS
@@ -245,24 +245,33 @@ async def test_timer_actions(hass: HomeAssistant, start, aioclient_mock) -> None
     await _call(hass, "leuchtfeuer", "start_timer", MP, minutes=1.5, name="Tee")
     await _call(hass, "leuchtfeuer", "start_timer", MP, minutes=1440)
     await _call(hass, "leuchtfeuer", "cancel_timers", MP)
-    await _call(hass, "leuchtfeuer", "move_alarm", MP, minutes=-30)
     assert _writes(aioclient_mock) == [
         ("POST", "/api/timers", {"seconds": 90, "name": "Tee"}),
         ("POST", "/api/timers", {"seconds": 86400}),
         ("POST", "/api/timers/cancel", {"id": "*"}),
-        ("POST", "/api/alarms/move", {"id": "a1", "minutes": -30}),
     ]
-    for service, minutes in (("start_timer", 0.5), ("start_timer", 1441), ("move_alarm", 721)):
+    for minutes in (0.5, 1441):
         with pytest.raises(Exception, match="value must be"):
-            await _call(hass, "leuchtfeuer", service, MP, minutes=minutes)
+            await _call(hass, "leuchtfeuer", "start_timer", MP, minutes=minutes)
 
 
-async def test_move_without_alarm(hass: HomeAssistant, start, aioclient_mock) -> None:
-    await start(status={**NEW_STATUS, "nextAlarmId": ""})
-    with pytest.raises(ServiceValidationError) as err:
-        await _call(hass, "leuchtfeuer", "move_alarm", MP, minutes=10)
-    assert err.value.translation_key == "no_next_alarm"
-    assert not _writes(aioclient_mock)
+async def test_move_alarm(hass: HomeAssistant, start, aioclient_mock) -> None:
+    """Der gewählte Wecker, nicht der gerade nächste: nur so lässt sich eine Verschiebung aufheben."""
+    await start(status={**NEW_STATUS, "nextAlarmId": "a2"})
+    await _call(hass, "leuchtfeuer", "move_alarm", WORK, minutes=-30)
+    await _call(hass, "leuchtfeuer", "move_alarm", WORK, minutes=0)
+    assert _writes(aioclient_mock) == [
+        ("POST", "/api/alarms/move", {"id": "a1", "minutes": -30}),
+        ("POST", "/api/alarms/move", {"id": "a1", "minutes": 0}),
+    ]
+    with pytest.raises(Exception, match="value must be"):
+        await _call(hass, "leuchtfeuer", "move_alarm", WORK, minutes=721)
+
+
+@pytest.mark.parametrize("name", ["Alarm", "Wecker"])
+async def test_default_alarm_name(hass: HomeAssistant, start, name: str) -> None:
+    await start(settings=_settings([{**ALARMS[0], "name": name}]))
+    assert hass.states.get("switch.kuche_alarm_07_30").attributes[ATTR_FRIENDLY_NAME] == "Küche Alarm 07:30"
 
 
 @pytest.mark.parametrize(
@@ -274,7 +283,7 @@ async def test_move_without_alarm(hass: HomeAssistant, start, aioclient_mock) ->
         ("button", "press", LEAVE, {}),
         ("leuchtfeuer", "start_timer", MP, {"minutes": 5}),
         ("leuchtfeuer", "cancel_timers", MP, {}),
-        ("leuchtfeuer", "move_alarm", MP, {"minutes": 5}),
+        ("leuchtfeuer", "move_alarm", WORK, {"minutes": 5}),
     ],
 )
 async def test_api_errors(hass: HomeAssistant, start, domain, service, entity_id, data) -> None:

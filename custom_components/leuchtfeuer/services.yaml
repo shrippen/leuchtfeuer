@@ -91,7 +91,7 @@ move_alarm:
   target:
     entity:
       integration: leuchtfeuer
-      domain: media_player
+      domain: switch
   fields:
     minutes:
       required: true

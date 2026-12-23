@@ -34,13 +34,13 @@ Integration verbindet sich selbst wieder (2 bis 60 s Abstand).
 | `media_player` | Zustand (spielt, pausiert, puffert, bereit), Lautstärke, Stumm, Titel/Interpret der aktiven Quelle, Senderliste als Quellen, Stopp, Pause, Weiter, Nächster und Zurück (nur wenn die Quelle es kann, siehe [API](API.md#player-buttons-and-cover-art)), Titelbild (AirPlay, Spotify), Medien durchsuchen (Audio aus den Medienquellen von Home Assistant, dazu die Sender des Lautsprechers ab 1.1.0; sie spielen auch mit `announce` als Radio), `play_media` als Webradio-Stream oder als Durchsage (`announce: true`, z. B. für TTS) |
 | `button` | Briefing, Zuhören (Sprachassistent), Alles stoppen, Gong; ab 1.2.0: Gruppe verlassen (nur in einer Gruppe; Gruppen legt nur die Weboberfläche an) |
 | `sensor` | SoC-Temperatur, WLAN-Signal (Diagnose), nächster Wecker (Zeitpunkt), aktive Quelle, Sprachassistent (Zustand), zuletzt gehört (Diagnose); ab 1.2.0: Timer (Zahl der laufenden Timer, Namen als Attribut), Gruppe (keine, Leitung, Mitglied; Attribute `leader`, `members`) |
-| `switch` | Mikrofon des Sprachassistenten (an = nicht stumm). Ab 1.2.0: je Wecker einer („Wecker <Name>“, ohne Namen die Uhrzeit; Attribute `time`, `days`, `date` bei einmaligem Wecker; entsteht und verschwindet mit der Weckerliste) und Ruhezeit (Attribute `from`, `to`, `active`) |
+| `switch` | Mikrofon des Sprachassistenten (an = nicht stumm). Ab 1.2.0: je Wecker einer („Wecker <Name>“, ohne eigenen Namen die Uhrzeit; Attribute `time`, `days`, `date` bei einmaligem Wecker; entsteht und verschwindet mit der Weckerliste) und Ruhezeit (Attribute `from`, `to`, `active`) |
 | `number` | Schlummertimer in Minuten, 0 = aus (ab 1.2.0) |
-| `update` | Hinweis auf eine neue Version, installiert wird am Lautsprecher (ab 1.2.0) |
+| `update` | Hinweis auf eine neue Version, installiert wird am Lautsprecher (ab 1.2.0). Zeigt auch dann „aktuell“, wenn der Hinweis am Lautsprecher ausgeblendet oder abgeschaltet ist |
 
 ## Aktionen (Dienste)
 
-Alle mit einem Leuchtfeuer-`media_player` als Ziel:
+Alle mit einem Leuchtfeuer-`media_player` als Ziel, `move_alarm` mit dem Schalter eines Weckers:
 
 - `leuchtfeuer.announce`: Durchsage über der Musik, `url` (auch `media-source://...`) oder `tone` (`chime`, `bell`,
   `beep`), optional `volume` (%). Mit `everywhere: true` spielt sie auch auf allen Lautsprechern, die auf diesem
@@ -51,11 +51,11 @@ Alle mit einem Leuchtfeuer-`media_player` als Ziel:
 - `leuchtfeuer.briefing`: startet das Briefing.
 - `leuchtfeuer.start_timer` (ab 1.2.0): `minutes` (1 bis 1440, auch Kommazahlen), optional `name`.
 - `leuchtfeuer.cancel_timers` (ab 1.2.0): bricht alle Timer ab.
-- `leuchtfeuer.move_alarm` (ab 1.2.0): verschiebt den nächsten Wecker einmalig um `minutes` (-720 bis 720, negativ:
-  früher; `0` hebt das auf). Der Wochenplan bleibt.
+- `leuchtfeuer.move_alarm` (ab 1.2.0): verschiebt den Wecker einmalig um `minutes` (-720 bis 720, negativ:
+  früher; `0` hebt das auf). Der Wochenplan bleibt. Ziel: der Schalter des Weckers, z. B. `switch.kuche_wecker_arbeit`.
 
-An Lautsprechern vor 1.2.0 fehlen die Wecker-Schalter; Ruhezeit, Gruppe, Gruppe verlassen und der Update-Hinweis sind
-nicht verfügbar, und `move_alarm` findet keinen nächsten Wecker.
+An Lautsprechern vor 1.2.0 fehlen die Wecker-Schalter und damit `move_alarm`; Ruhezeit, Gruppe und Gruppe verlassen
+sind nicht verfügbar. Der Update-Hinweis braucht 1.1.0 am Lautsprecher.
 
 ```yaml
 action: leuchtfeuer.announce
