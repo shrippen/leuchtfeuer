@@ -57,7 +57,7 @@ function nextAlarmHTML(s) {
   const list = CFG.settings.alarms || [], head = T('Next alarm', 'Nächster Wecker');
   if (!s.nextAlarm) return `<p class="mono">${head}: <b class="muted">–</b> <a href="#/alarms">${list.length ? T('Alarms', 'Wecker') : T('Set an alarm', 'Wecker anlegen')}</a></p>`;
   const a = list.find(x => x.id === s.nextAlarmId), chip = (m, en, de) => `<button class="chip is-filter" data-amove="${m}" data-id="${esc(s.nextAlarmId)}">${T(en, de)}</button>`;
-  return `<p class="mono">${head}: <b class="muted">${esc(s.nextAlarmName)} · ${fmtTime(s.nextAlarm)}</b></p>
+  return `<p class="mono">${head}: <b class="muted">${esc(s.nextAlarmName)} · ${fmtNext(s.nextAlarm)}</b></p>
     <p class="small">${isMoved(a, s.nextAlarm) ? T(`Moved once, usually ${esc(a.time)}.`, `Einmal verschoben, sonst ${esc(a.time)}.`) : T('Move just this once:', 'Nur dieses eine Mal verschieben:')}</p>
     <div class="chips">${chip(-30, '30 min earlier', '30 min früher')}${chip(30, '30 min later', '30 min später')}${chip(60, '1 h later', '1 h später')}${isMoved(a, s.nextAlarm) ? chip(0, 'Undo', 'Zurücknehmen') : ''}</div>`;
 }
