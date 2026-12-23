@@ -101,6 +101,8 @@ type voiceSat struct {
 	errText  string
 	waiting  []string         // abgewiesene Adressen, die neueste zuletzt
 	admitted map[*wyConn]bool // offene Verbindungen, die zugelassen sind
+	hosts    []string         // zuletzt geprüfte Adressen, unter hostsMu
+	hostsMu  sync.Mutex
 	ducked   bool
 	micOn    bool
 	lvlRMS   float64 // Pegel des letzten Blocks (dBFS), für die Anzeige in der Oberfläche
@@ -161,7 +163,7 @@ func (v *voiceSat) Apply() {
 		log.Printf("Sprachassistent: wartet auf Home Assistant (Port %d, Mikrofon %s, Modus %s)", set.Port, set.Mic, set.Mode)
 		go v.accept(ln)
 	}
-	v.recheck()
+	v.checkHosts()
 	v.a.writePorts()
 	v.wake()
 }

@@ -8,7 +8,6 @@ import (
 	"net/url"
 	"slices"
 	"strings"
-	"sync"
 	"time"
 )
 
@@ -120,29 +119,32 @@ func (v *voiceSat) Allow(addr string) error {
 	if err := v.a.st.Update(func(s *Settings) { s.Voice.Peer = addr }); err != nil {
 		return err
 	}
-	v.recheck()
+	v.checkHosts()
 	v.a.emit("settings", nil)
 	return nil
 }
 
-// watchHosts prüft neu, sobald sich eine der Adressen ändert. Nach anderen Einstellungen nicht: Antwortet das DNS gerade
-// nicht, wäre Home Assistant sonst nach jedem Speichern getrennt.
+// watchHosts prüft neu, sobald sich eine der Adressen ändert.
 func (v *voiceSat) watchHosts() {
-	last := peerHosts(v.a.st.Snapshot())
-	var mu sync.Mutex
+	v.hosts = peerHosts(v.a.st.Snapshot())
 	v.a.Listen(func(kind string, _ map[string]any) {
-		if kind != "settings" {
-			return
-		}
-		hosts := peerHosts(v.a.st.Snapshot())
-		mu.Lock()
-		same := slices.Equal(hosts, last)
-		last = hosts
-		mu.Unlock()
-		if !same {
-			go v.recheck() // fragt vielleicht das DNS
+		if kind == "settings" {
+			go v.checkHosts() // fragt vielleicht das DNS
 		}
 	})
+}
+
+// checkHosts: Nach anderen Einstellungen wird nicht neu geprüft. Antwortet das DNS gerade nicht, wäre Home Assistant sonst nach
+// jedem Speichern getrennt.
+func (v *voiceSat) checkHosts() {
+	v.hostsMu.Lock() // auch um das Lesen: ein überholter Aufruf darf keinen alten Stand merken
+	hosts := peerHosts(v.a.st.Snapshot())
+	same := slices.Equal(hosts, v.hosts)
+	v.hosts = hosts
+	v.hostsMu.Unlock()
+	if !same {
+		v.recheck()
+	}
 }
 
 // recheck gilt nach einer Änderung der Adressen: trennt, wer nicht mehr darf, und beendet erledigte Rückfragen.

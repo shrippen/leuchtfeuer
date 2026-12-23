@@ -191,6 +191,7 @@ func TestVoiceSurvivesDNSFailure(t *testing.T) {
 	}
 
 	dnsDown.Store(true)
+	ta.voice.Apply() // wie beim Speichern der Karte Sprachassistent, hier ohne neue Adresse
 	ta.st.Update(func(s *Settings) { s.Voice.Area = "bad" })
 	ta.emit("settings", nil)
 	time.Sleep(200 * time.Millisecond)
