@@ -83,10 +83,25 @@ function pairHTML() {
   }[p.pairing] || '';
   return body && `<div class="callout" role="status" style="margin-bottom:1rem">${body}</div>`;
 }
-function fillOverview() {
-  const s = S;
-  const pl = s.player, al = s.alarm;
-  $('#c-play').innerHTML = `
+// Wecker, der klingelt oder geschlummert ist, mit Knöpfen
+function alarmBoxHTML(al) {
+  return al.active ? `<div class="callout callout-warn"><b>${al.state === 'ringing' ? T('Alarm ringing', 'Wecker klingelt') : T('Alarm snoozed', 'Wecker geschlummert')}:</b> ${esc(al.name)}${alarmWhy(al.reason)}</div>
+      <div class="row"><button class="btn btn-accent btn-sm" id="a-stop">${ico('stop')}${T('Stop', 'Stopp')}</button>
+      ${al.state === 'ringing' ? `<button class="btn btn-outline btn-sm" id="a-snooze">${ico('snooze')}${T('Snooze', 'Schlummern')}</button>` : ''}</div>` : '';
+}
+// laufendes Radio, sonst die Favoriten
+function playingHTML(pl) {
+  return pl.kind ? `<p class="mono">${T('Now playing', 'Läuft')}: <b class="muted">${esc(pl.name)}</b> ${pl.title ? '— ' + esc(pl.title) : ''}<br><span class="small">${stateLabel(pl.state)}</span></p>
+      <button class="btn btn-outline btn-sm" id="p-stop">${ico('stop')}${T('Stop', 'Stopp')}</button>` :
+      `<p>${T('Sources play through the speaker: Spotify, UPnP/DLNA, Cast, AirPlay, Bluetooth, Sendspin. Web radio, alarms and timers start from here.', 'Quellen spielen über den Lautsprecher: Spotify, UPnP/DLNA, Cast, AirPlay, Bluetooth, Sendspin. Webradio, Wecker und Timer starten hier.')}</p>
+      ${CFG.settings.radio.length ? `<div class="chips">${CFG.settings.radio.slice(0, 5).map((r, i) => `<button class="chip is-filter" data-fav="${i}">${ico('play')}${esc(r.name)}</button>`).join('')}</div>` : `<p><a href="#/radio">${T('Add web radio stations', 'Webradio-Sender hinzufügen')}</a></p>`}`;
+}
+// gewählte Ausgabe, nur wenn nicht Standard
+function outputLineHTML() {
+  return S.output && S.output.id !== 'default' ? `<p class="mono small">${T('Output', 'Ausgabe')}: <b class="${S.output.ok ? 'muted' : ''}">${esc(S.output.name)}</b>${S.output.ok ? '' : ' — ' + T('not connected', 'nicht verbunden')}</p>` : '';
+}
+function playHTML(s) {
+  return `
     <h3>${T('Playback', 'Wiedergabe')}</h3>
     <div class="range field"><label for="vol">${T('Volume', 'Lautstärke')}</label>
       <div class="range-row"><input id="vol" type="range" min="0" max="100" value="${s.volume}"><output class="range-out" id="vol-out">${s.volume}</output></div></div>
@@ -94,25 +109,17 @@ function fillOverview() {
       ${sw('mute', s.muted, 'Mute', 'Stumm')}
       <button class="btn btn-outline btn-sm" id="vm">−5</button><button class="btn btn-outline btn-sm" id="vp">+5</button>
     </div>
-    ${al.active ? `<div class="callout callout-warn"><b>${al.state === 'ringing' ? T('Alarm ringing', 'Wecker klingelt') : T('Alarm snoozed', 'Wecker geschlummert')}:</b> ${esc(al.name)}${alarmWhy(al.reason)}</div>
-      <div class="row"><button class="btn btn-accent btn-sm" id="a-stop">${ico('stop')}${T('Stop', 'Stopp')}</button>
-      ${al.state === 'ringing' ? `<button class="btn btn-outline btn-sm" id="a-snooze">${ico('snooze')}${T('Snooze', 'Schlummern')}</button>` : ''}</div>` : ''}
-    ${pl.kind ? `<p class="mono">${T('Now playing', 'Läuft')}: <b class="muted">${esc(pl.name)}</b> ${pl.title ? '— ' + esc(pl.title) : ''}<br><span class="small">${stateLabel(pl.state)}</span></p>
-      <button class="btn btn-outline btn-sm" id="p-stop">${ico('stop')}${T('Stop', 'Stopp')}</button>` :
-      `<p>${T('Sources play through the speaker: Spotify, UPnP/DLNA, Cast, AirPlay, Bluetooth, Sendspin. Web radio, alarms and timers start from here.', 'Quellen spielen über den Lautsprecher: Spotify, UPnP/DLNA, Cast, AirPlay, Bluetooth, Sendspin. Webradio, Wecker und Timer starten hier.')}</p>
-      ${CFG.settings.radio.length ? `<div class="chips">${CFG.settings.radio.slice(0, 5).map((r, i) => `<button class="chip is-filter" data-fav="${i}">${ico('play')}${esc(r.name)}</button>`).join('')}</div>` : `<p><a href="#/radio">${T('Add web radio stations', 'Webradio-Sender hinzufügen')}</a></p>`}`}
-    ${S.output && S.output.id !== 'default' ? `<p class="mono small">${T('Output', 'Ausgabe')}: <b class="${S.output.ok ? 'muted' : ''}">${esc(S.output.name)}</b>${S.output.ok ? '' : ' — ' + T('not connected', 'nicht verbunden')}</p>` : ''}
+    ${alarmBoxHTML(s.alarm)}
+    ${playingHTML(s.player)}
+    ${outputLineHTML()}
     <div class="row"><button class="btn btn-outline btn-sm" id="br-go">${ico('sun')}${T('Briefing', 'Briefing')}</button>
       ${S.voice && S.voice.state !== 'off' ? `<button class="btn btn-outline btn-sm" id="vo-go" ${S.voice.connected && !S.voice.muted ? '' : 'disabled'}>${ico('mic')}${T('Listen', 'Zuhören')}</button>` : ''}</div>`;
-  $('#c-voice').classList.toggle('hidden', !(S.voice && S.voice.state !== 'off'));
-  $('#c-voice').innerHTML = voiceHTML();
-  $('#c-warn').innerHTML = pairHTML() + warnHTML();
-  $('#c-now').innerHTML = nowHTML();
-  $('#c-ann').innerHTML = annHTML();
+}
+function timeHTML(s) {
   const timers = s.timers.map(t => `<div class="item"><div><div class="t">${esc(t.name)}</div><div class="s">${fmtDur(t.remaining)} / ${fmtDur(t.total)}${t.paused ? ' · ' + T('paused', 'angehalten') : ''}</div>
       <div class="bar"><i style="width:${t.total ? (100 - 100 * t.remaining / t.total) : 0}%"></i></div></div>
       <button class="btn btn-outline btn-sm" data-tcancel="${t.id}">${ico('trash')}</button></div>`).join('');
-  $('#c-time').innerHTML = `
+  return `
     <h3>${T('Alarms & timers', 'Wecker & Timer')}</h3>
     ${nextAlarmHTML(s)}
     <div class="list">${timers || `<p>${T('No timer running.', 'Kein Timer läuft.')}</p>`}</div>
@@ -121,11 +128,10 @@ function fillOverview() {
     <div class="chips">${[15, 30, 45, 60, 90].map(m => `<button class="chip is-filter" data-sleep="${m}">${m} min</button>`).join('')}${s.sleepSecs ? `<button class="chip is-filter" data-sleep="0">${T('Off', 'Aus')}</button>` : ''}</div>
     <form class="row" id="sl-form" data-nodirty><div class="field"><label for="sl-min">${T('Other time (minutes)', 'Andere Zeit (Minuten)')}</label><input class="input" id="sl-min" type="number" min="1" max="600" required value="${esc(sleepMin)}"></div>
       <button class="btn btn-outline btn-sm" style="align-self:end">${ico('play')}${T('Start', 'Start')}</button></form>`;
+}
+function btHTML(s) {
   const bt = s.bluetooth;
-  // Bluetooth-Karte nur, wenn der Agent eingeschaltet und installiert ist (ältere Versionen ohne Dienstliste: immer)
-  const agent = (s.sys.services || []).find(v => v.process === 'btagent');
-  $('#c-bt').classList.toggle('hidden', !!(s.sys.services && s.sys.services.length) && !(agent && agent.enabled && !agent.missing));
-  $('#c-bt').innerHTML = `
+  return `
     <h3>Bluetooth</h3>
     <p>${s.btMode === 'always' ? T('Always visible and ready to pair.', 'Immer sichtbar und koppelbereit.')
       : bt.open ? T('Pairing window <b>open</b>: pair now.', 'Kopplungs-Fenster <b>offen</b>: jetzt koppeln.')
@@ -134,8 +140,25 @@ function fillOverview() {
           : T('Not visible. Open the window here or in Home Assistant; paired phones reconnect by themselves.',
             'Nicht sichtbar. Hier oder in Home Assistant das Fenster öffnen; gekoppelte Handys verbinden sich selbst.')}</p>
     ${s.btMode === 'always' ? '' : `<button class="btn btn-outline btn-sm" id="bt-toggle">${ico('bt')}${bt.open ? T('Close pairing', 'Kopplung schließen') : T('Open pairing (2 min)', 'Kopplung öffnen (2 Min.)')}</button>`}`;
-  $('#c-svc').innerHTML = (s.sys.services || []).filter(v => v.enabled).map(v => `<div class="status" data-state="${v.failing ? 'bad' : v.running ? 'ok' : 'off'}"><span class="name">${esc(v.title)}</span><span class="row">${v.missing ? T('not installed', 'nicht installiert') : v.failing ? T(`keeps failing, retry in ${v.waitSecs} s`, `fällt aus, neuer Versuch in ${v.waitSecs} s`) : v.running ? T('running', 'läuft') : T('not running', 'läuft nicht')}</span></div>`).join('') +
+}
+function svcHTML(s) {
+  return (s.sys.services || []).filter(v => v.enabled).map(v => `<div class="status" data-state="${v.failing ? 'bad' : v.running ? 'ok' : 'off'}"><span class="name">${esc(v.title)}</span><span class="row">${v.missing ? T('not installed', 'nicht installiert') : v.failing ? T(`keeps failing, retry in ${v.waitSecs} s`, `fällt aus, neuer Versuch in ${v.waitSecs} s`) : v.running ? T('running', 'läuft') : T('not running', 'läuft nicht')}</span></div>`).join('') +
     (!(s.device && s.device.link) ? '' : `<div class="status" data-state="${s.device.linkOK ? 'ok' : 'bad'}"><span class="name">${esc(s.device.link)}</span><span class="row">${s.device.linkOK ? T('connected', 'verbunden') : T('not connected', 'nicht verbunden')}</span></div>`);
+}
+function fillOverview() {
+  const s = S;
+  $('#c-play').innerHTML = playHTML(s);
+  $('#c-voice').classList.toggle('hidden', !(S.voice && S.voice.state !== 'off'));
+  $('#c-voice').innerHTML = voiceHTML();
+  $('#c-warn').innerHTML = pairHTML() + warnHTML();
+  $('#c-now').innerHTML = nowHTML();
+  $('#c-ann').innerHTML = annHTML();
+  $('#c-time').innerHTML = timeHTML(s);
+  // Bluetooth-Karte nur, wenn der Agent eingeschaltet und installiert ist (ältere Versionen ohne Dienstliste: immer)
+  const agent = (s.sys.services || []).find(v => v.process === 'btagent');
+  $('#c-bt').classList.toggle('hidden', !!(s.sys.services && s.sys.services.length) && !(agent && agent.enabled && !agent.missing));
+  $('#c-bt').innerHTML = btHTML(s);
+  $('#c-svc').innerHTML = svcHTML(s);
   bindOverview();
 }
 function bindOverview() {

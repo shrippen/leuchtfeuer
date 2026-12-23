@@ -9,7 +9,7 @@ src/castrecv/main.go	handle	ccn=26 length=97
 src/leuchtfeuerd/access_test.go	TestSSHKeys	ccn=16
 src/leuchtfeuerd/app.go	Do	ccn=28
 src/leuchtfeuerd/auth.go	anonymous__0	ccn=22
-src/leuchtfeuerd/backup.go	restoreBackup	ccn=17
+src/leuchtfeuerd/backup.go	restoreBackup	ccn=16
 src/leuchtfeuerd/briefing_test.go	TestBriefingAlarmFlow	ccn=18
 src/leuchtfeuerd/briefing_test.go	TestBriefingBuild	ccn=26
 src/leuchtfeuerd/demo.go	runDemo	ccn=19 length=207
@@ -18,7 +18,6 @@ src/leuchtfeuerd/dns_netcup_test.go	TestNetcupReplacesStaleChallenge	ccn=16
 src/leuchtfeuerd/holidays.go	holidayName	ccn=45
 src/leuchtfeuerd/https.go	httpsConfig	ccn=27
 src/leuchtfeuerd/ical.go	eventsOn	ccn=17
-src/leuchtfeuerd/mixer.go	sync	ccn=23
 src/leuchtfeuerd/mqtt.go	command	ccn=21
 src/leuchtfeuerd/output_test.go	TestOutputBluetooth	ccn=22
 src/leuchtfeuerd/output_test.go	TestOutputCardsAndConf	ccn=18
@@ -34,7 +33,5 @@ src/leuchtfeuerd/voice.go	serve	ccn=22 length=83
 src/leuchtfeuerd/voice_test.go	TestVoiceSatellite	ccn=25 length=117
 src/leuchtfeuerd/web/pages/briefing.js	briefItemHTML	ccn=26
 src/leuchtfeuerd/web/pages/ha.js	viewHA	ccn=18
-src/leuchtfeuerd/web/pages/overview.js	fillOverview	ccn=34
 src/leuchtfeuerd/web/pages/settings.js	outputBody	ccn=18
-src/leuchtfeuerd/web/pages/system.js	viewSystem	ccn=27
 src/relsign/main.go	run	ccn=21

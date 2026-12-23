@@ -11,7 +11,9 @@ import (
 	"encoding/binary"
 	"math"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -119,8 +121,9 @@ func TestRemoveListChecked(t *testing.T) {
 
 func TestBackupRoundTrip(t *testing.T) {
 	src := t.TempDir()
-	dataDir = src
-	t.Cleanup(func() { dataDir = "/data/leuchtfeuer" })
+	oldSvc := servicesDir
+	dataDir, servicesDir = src, t.TempDir() // Zurückspielen startet die Dienste neu: hier gibt es keine
+	t.Cleanup(func() { dataDir, servicesDir = "/data/leuchtfeuer", oldSvc })
 	os.WriteFile(filepath.Join(src, "config"), []byte("DEVICE_NAME=\"A\"\n"), 0o600)
 	os.WriteFile(filepath.Join(src, "leuchtfeuerd.json"), []byte("{}"), 0o600)
 	os.MkdirAll(filepath.Join(src, "bluez/var/lib/bluetooth/AA"), 0o700)
@@ -144,6 +147,37 @@ func TestBackupRoundTrip(t *testing.T) {
 	}
 	if _, err := restoreBackup(strings.NewReader("kein gzip")); err == nil {
 		t.Fatal("Unsinn angenommen")
+	}
+}
+
+// Zurückspielen über die Weboberfläche: Danach starten die Dienste neu, nach einer abgewiesenen Sicherung nicht.
+func TestRestoreRestartsServices(t *testing.T) {
+	ta := newTestApp(t, "2026-10-01 10:00:00")
+	oldData, oldSvc, oldRun := dataDir, servicesDir, runDir
+	dataDir, servicesDir, runDir = t.TempDir(), t.TempDir(), t.TempDir()
+	t.Cleanup(func() { dataDir, servicesDir, runDir = oldData, oldSvc, oldRun })
+	os.WriteFile(filepath.Join(servicesDir, "probe.sh"), []byte("#!/bin/sh\n"), 0o755)
+	svc := exec.Command("sleep", "60")
+	if err := svc.Start(); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { svc.Process.Kill() })
+	os.WriteFile(filepath.Join(runDir, "leuchtfeuer-svc-probe.pid"), []byte(strconv.Itoa(svc.Process.Pid)), 0o644)
+	expected := filepath.Join(runDir, "leuchtfeuer-svc-probe.expected")
+
+	r := ta.apiPost((*webServer).backupRoutes, "/api/restore", strings.NewReader("kein gzip"))
+	if _, err := os.Stat(expected); r.Code != 400 || err == nil {
+		t.Fatal("Neustart trotz Fehler:", r.Code, r.Body.String())
+	}
+	r = ta.apiPost((*webServer).backupRoutes, "/api/restore", bytes.NewReader(mkTarGz(t, map[string]string{"config": "x"})))
+	if r.Code != 200 {
+		t.Fatal(r.Code, r.Body.String())
+	}
+	if _, err := os.Stat(expected); err != nil {
+		t.Fatal("Ausfall nicht angekündigt:", err)
+	}
+	if err := svc.Wait(); err == nil || err.Error() != "signal: terminated" {
+		t.Fatal("Dienst nicht beendet:", err)
 	}
 }
 

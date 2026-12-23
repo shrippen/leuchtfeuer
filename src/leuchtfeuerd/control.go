@@ -100,6 +100,18 @@ func (a *app) Control(source, action string) error {
 	return a.radioControl(action)
 }
 
+// phoneActions: die Befehle der älteren Bluetooth-Adresse; "stop" gibt es nur hier.
+var phoneActions = []string{ctlPlay, ctlPause, "stop", ctlNext, ctlPrevious}
+
+// phoneControl schickt einen Befehl an das verbundene Telefon, auch ohne gemeldete Tasten (anders als Control).
+func (a *app) phoneControl(action string) error {
+	if !slices.Contains(phoneActions, action) {
+		return errText("play, pause, stop, next oder previous", "play, pause, stop, next or previous")
+	}
+	a.bus.Publish(controlEvents["bluetooth"], map[string]string{"action": action})
+	return nil
+}
+
 // radioControl: Pause stoppt den Stream, die Quelle bleibt als "pausiert" stehen, damit "Weiter" erreichbar ist.
 func (a *app) radioControl(action string) error {
 	switch action {

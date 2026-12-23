@@ -40,7 +40,7 @@ type scheduler struct {
 	tdone     map[string]bool
 	tlocal    *time.Location
 
-	// klingelnder Timer (ring.go): Name und Ende, null = keiner
+	// klingelnder Timer (timer.go): Name und Ende, null = keiner
 	timerRing  string
 	timerUntil time.Time
 
@@ -126,17 +126,6 @@ func (s *scheduler) tick() {
 		if tm.Paused == 0 && !tm.End.After(s.app.clock()) {
 			s.fireOnce(tm)
 		}
-	}
-}
-
-// fireOnce lässt jeden Timer höchstens einmal klingeln.
-func (s *scheduler) fireOnce(t Timer) {
-	s.mu.Lock()
-	done := s.tdone[t.ID]
-	s.tdone[t.ID] = true
-	s.mu.Unlock()
-	if !done {
-		s.fireTimer(t)
 	}
 }
 
@@ -451,130 +440,7 @@ func (s *scheduler) SunriseProgress() (float64, bool) {
 	return best, ok
 }
 
-// ---- Schlummertimer ----
-
-// Grenzen für jeden Weg (Weboberfläche, MQTT, Tasten).
-const (
-	maxSleepMins = 600
-	maxTimerSecs = 24 * 3600
-	maxTimers    = 50  // der Port des Sprachassistenten hat keine Anmeldung
-	maxTimerText = 100 // Zeichen je Name und Kennung, aus demselben Grund
-)
-
-// SetSleep startet den Schlummertimer (Minuten, höchstens maxSleepMins; 0 = aus).
-func (s *scheduler) SetSleep(mins int) {
-	mins = min(mins, maxSleepMins)
-	s.mu.Lock()
-	if mins <= 0 {
-		s.sleepEnd = time.Time{}
-	} else {
-		s.sleepEnd = s.app.clock().Add(time.Duration(mins) * time.Minute)
-	}
-	s.mu.Unlock()
-	s.app.emit("sleep", nil)
-}
-
-// SleepRemaining: Sekunden bis zum Schlummer-Ende (0 = aus).
-func (s *scheduler) SleepRemaining() int {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if s.sleepEnd.IsZero() {
-		return 0
-	}
-	r := int(s.sleepEnd.Sub(s.app.clock()).Seconds())
-	if r < 1 {
-		r = 1
-	}
-	return r
-}
-
-// sleepNow: 30 s ausblenden, alles anhalten, alte Lautstärke wiederherstellen (für das nächste Mal).
-func (s *scheduler) sleepNow() {
-	log.Printf("Schlummertimer abgelaufen: ausblenden und anhalten")
-	s.fadeToSleep()
-	s.app.src.StopAll()
-	time.Sleep(time.Second)
-	s.endSleepFade()
-	s.mu.Lock()
-	s.sleepEnd, s.sleepBusy = time.Time{}, false
-	s.mu.Unlock()
-	s.app.emit("sleep", nil)
-}
-
-// ---- Timer ----
-
 func newID() string { return fmt.Sprintf("%x", time.Now().UnixNano()&0xffffffffff) }
-
-func errTimerSecs() error {
-	return errText("Dauer 1 s bis %d h", "duration 1 s to %d h", maxTimerSecs/3600)
-}
-
-// AddTimer startet einen Timer (1 s bis maxTimerSecs).
-func (s *scheduler) AddTimer(name string, secs int) error {
-	return s.addTimer(Timer{Name: name, Total: secs})
-}
-
-// addTimer prüft die Dauer (t.Total), ergänzt Id, Ende und Namen und speichert.
-func (s *scheduler) addTimer(t Timer) error {
-	if t.Total < 1 || t.Total > maxTimerSecs {
-		return errTimerSecs()
-	}
-	if len(s.app.st.Snapshot().Timers) >= maxTimers {
-		return errText("höchstens %d Timer", "at most %d timers", maxTimers)
-	}
-	if n := []rune(t.Name); len(n) > maxTimerText {
-		t.Name = string(n[:maxTimerText])
-	}
-	if t.Name == "" {
-		t.Name = fmt.Sprintf("%d:%02d", t.Total/60, t.Total%60)
-	}
-	t.ID, t.End = newID(), s.app.clock().Add(time.Duration(t.Total)*time.Second)
-	logSave("Timer", s.app.st.Update(func(st *Settings) { st.Timers = append(st.Timers, t) }))
-	s.app.emit("timer", map[string]any{"name": t.Name, "state": "started"})
-	return nil
-}
-
-// dropExpired: beim Start abgelaufene Timer verwerfen, damit sie nicht nachklingeln; angehaltene bleiben.
-func (s *scheduler) dropExpired() {
-	logSave("Timer", s.app.st.Update(func(st *Settings) {
-		var keep []Timer
-		for _, t := range st.Timers {
-			if t.Paused > 0 || t.End.After(s.app.clock()) {
-				keep = append(keep, t)
-			}
-		}
-		st.Timers = keep
-	}))
-}
-
-func (s *scheduler) CancelTimer(id string) {
-	logSave("Timer", s.app.st.Update(func(st *Settings) {
-		var keep []Timer
-		for _, t := range st.Timers {
-			if t.ID != id && id != "*" {
-				keep = append(keep, t)
-			}
-		}
-		st.Timers = keep
-	}))
-	s.DismissTimer()
-}
-
-func (s *scheduler) fireTimer(t Timer) {
-	log.Printf("Timer %q abgelaufen", t.Name)
-	s.ringTimer(t.Name)
-	s.app.led.Animate("timer", true)
-	s.app.emit("timer", map[string]any{"name": t.Name, "state": "finished"})
-	logSave("Timer", s.app.st.Update(func(st *Settings) {
-		var keep []Timer
-		for _, x := range st.Timers {
-			if x.ID != t.ID {
-				keep = append(keep, x)
-			}
-		}
-		st.Timers = keep
-	}))
-}
 
 // checkAlarms vergibt fehlende Ids und hält Werte in Grenzen; ein ungültiges Aussetz-Datum entfällt.
 func checkAlarms(list *[]Alarm) error {

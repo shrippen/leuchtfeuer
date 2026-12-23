@@ -1,7 +1,6 @@
 package main
 
 import (
-	"log"
 	"net/http"
 )
 
@@ -16,12 +15,7 @@ func (w *webServer) backupRoutes(mux *http.ServeMux) {
 		sendTarGz(rw, fileName("leuchtfeuer-diagnose", a.cfg.Get("DEVICE_NAME", hw.DefaultName)), w.writeDiag)
 	})
 	post("/api/restore", func(r *http.Request) error {
-		n, err := restoreBackup(http.MaxBytesReader(nil, r.Body, 60<<20))
-		if err != nil {
-			return err
-		}
-		log.Printf("Sicherung zurückgespielt (%d Dateien), Dienste starten neu", n)
-		restartAllServices()
-		return nil
+		_, err := restoreBackup(http.MaxBytesReader(nil, r.Body, 60<<20))
+		return err
 	})
 }
