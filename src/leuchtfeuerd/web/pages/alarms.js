@@ -114,7 +114,8 @@ function bindAlarms() {
   const af = $('#a-first'); if (af) af.onclick = addAlarm;
   bindPresets($('#view'));
   saver('a-save', async () => { keep(); await api('/api/settings/alarms', 'PUT', draft.alarms); delete draft.alarms; await loadCfg(); }, tt('Saved', 'Gespeichert'));
-  $$('[data-adel]').forEach(b => b.onclick = () => { keep(); removeWithUndo(draft.alarms, +b.dataset.adel, tt('Alarm', 'Wecker'), 'a-save'); });
+  const list = { get: () => draft.alarms, keep, box: '#a-list', entry: 'data-ai', saver: 'a-save' };
+  $$('[data-adel]').forEach(b => b.onclick = () => removeEntry(list, +b.dataset.adel, tt('Alarm', 'Wecker')));
   $$('[data-quick]').forEach(b => b.onclick = () => act(() => api('/api/timers', 'POST', { seconds: b.dataset.quick * 60 }), tt('Timer started', 'Timer gestartet')));
   $$('[data-tcancel]').forEach(b => b.onclick = () => act(() => api('/api/timers/cancel', 'POST', { id: b.dataset.tcancel })));
   $('#t-start').onclick = () => act(() => api('/api/timers', 'POST', { name: $('#t-name').value, seconds: Math.round($('#t-min').value * 60) }), tt('Timer started', 'Timer gestartet'));

@@ -40,14 +40,11 @@ function bindRadio() {
   $('#r-add').onclick = () => { keep(); draft.radio.push({ name: '', url: '' }); markDirtyIds(['r-save']); render(); setTimeout(() => { const n = $$('.r-name').pop(); if (n) n.focus(); }); };
   saver('r-save', async () => { keep(); await api('/api/settings/radio', 'PUT', draft.radio); delete draft.radio; await loadCfg(); }, tt('Saved', 'Gespeichert'));
   $('#r-stop').onclick = () => act(() => api('/api/radio/stop', 'POST', {}));
-  $$('[data-del]').forEach(b => b.onclick = () => { keep(); removeWithUndo(draft.radio, +b.dataset.del, tt('Station', 'Sender'), 'r-save'); });
+  const list = { get: () => draft.radio, keep, box: '#r-list', entry: 'data-i', saver: 'r-save' };
+  $$('[data-del]').forEach(b => b.onclick = () => removeEntry(list, +b.dataset.del, tt('Station', 'Sender')));
   bindDrag($('#r-list'), keep, () => draft.radio, 'r-save');
   const rf = $('#r-find'); if (rf) rf.onclick = () => { $('#rs-q').value = ''; search(); };
-  $$('[data-mv]').forEach(b => b.onclick = () => {
-    keep(); const i = +b.dataset.mv, j = i + +b.dataset.d;
-    if (j < 0 || j >= draft.radio.length) return;
-    [draft.radio[i], draft.radio[j]] = [draft.radio[j], draft.radio[i]]; dirty = true; render();
-  });
+  $$('[data-mv]').forEach(b => b.onclick = () => moveEntry(list, +b.dataset.mv, +b.dataset.d, 'data-mv'));
   $$('[data-play]').forEach(b => b.onclick = () => act(async () => {
     keep();
     const saved = JSON.stringify(CFG.settings.radio.map(p => [p.name, p.url])) === JSON.stringify(draft.radio.map(p => [p.name, p.url]));
@@ -56,7 +53,7 @@ function bindRadio() {
   }));
   const showResults = () => {
     const box = $('#rs-list');
-    box.innerHTML = rsResults.map((r, i) => `<div class="item"><div><div class="t">${esc(r.name)}</div>
+    box.innerHTML = rsResults.map((r, i) => `<div class="item" data-key="${esc(r.stationuuid)}"><div><div class="t">${esc(r.name)}</div>
       <div class="s">${esc(r.countrycode || '')} · ${esc(r.codec || '?')} ${r.bitrate ? r.bitrate + ' kbit/s' : ''}${r.tags ? ' · ' + esc(r.tags.split(',').slice(0, 3).join(', ')) : ''}</div></div>
       <div class="row"><button class="btn btn-outline btn-sm" data-rsplay="${i}" aria-label="${tt('Listen', 'Anhören')}">${ico('play')}</button>
       <button class="btn btn-outline btn-sm" data-rsadd="${i}" ${draft.radio.some(p => p.url === r.url) ? 'disabled' : ''}>${ico('plus')}${T('Add', 'Hinzufügen')}</button></div></div>`).join('') || `<p>${T('Nothing found.', 'Nichts gefunden.')}</p>`;

@@ -65,6 +65,20 @@ ok(button.dataset.tcancel === 't2', 'der Knopf gehört noch zu Timer 2');
 ctx.patchKids(live, card(timer('t2', '4:50'), timer('t3', '1:00')));
 ok(live.childNodes.length === 2 && live.childNodes[0].childNodes[1] === button, 'neuer Timer: der alte Knopf bleibt');
 
+// Der Timer mit dem Fokus ist weg: Der Fokus geht an das, was drumherum geblieben ist, und bleibt dort
+const list2 = (...kids) => new Node('DIV', { id: 'c' }, [new Node('BUTTON', { id: 'x' }), new Node('DIV', { class: 'list', id: 'l' }, kids)]);
+const box2 = list2(timer('t1', '0:09'), timer('t2', '5:00'));
+const patched = to => { const real = ctx.document.createElement; ctx.document.createElement = () => ({ set innerHTML(_) {}, content: to }); ctx.patch(box2, ''); ctx.document.createElement = real; };
+box2.querySelector('#l').childNodes[0].childNodes[1].focus();
+patched(list2(timer('t2', '4:59')));
+ok(doc.activeElement && doc.activeElement.id === 'l', 'abgebrochener Timer: Fokus auf der Liste');
+doc.activeElement.setAttribute('tabindex', '-1');
+patched(list2(timer('t2', '4:58')));
+ok(box2.querySelector('#l').hasAttribute('tabindex'), 'die Liste behält den Fokus beim Nachführen');
+doc.activeElement = null;
+patched(list2(timer('t2', '4:57')));
+ok(!box2.querySelector('#l').hasAttribute('tabindex'), 'ohne Fokus fällt tabindex wieder weg');
+
 const row = new Node('DIV', {}, [new Node('BUTTON', { id: 'mute', 'aria-checked': 'false', disabled: '' }), new Node('INPUT', { id: 'vol', value: '30' })]);
 const [mute, vol] = row.childNodes;
 vol.value = '45'; // von Hand bewegt

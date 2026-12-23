@@ -67,7 +67,8 @@ function bindButtons() {
     keep(); const o = {}; draft.buttons.filter(r => r.b).forEach(r => { (o[r.b] = o[r.b] || {})[r.p] = r.a; });
     await api('/api/settings/buttons', 'PUT', o); delete draft.buttons; await loadCfg();
   }, tt('Saved', 'Gespeichert'));
-  $$('[data-bdel]').forEach(b => b.onclick = () => { keep(); removeWithUndo(draft.buttons, +b.dataset.bdel, tt('Mapping', 'Belegung'), 'b-save'); });
+  const list = { get: () => draft.buttons, keep, box: '#b-list', entry: 'data-bi', saver: 'b-save' };
+  $$('[data-bdel]').forEach(b => b.onclick = () => removeEntry(list, +b.dataset.bdel, tt('Mapping', 'Belegung')));
   $$('[data-learn]').forEach(b => b.onclick = () => { keep(); learn = { i: +b.dataset.learn, since: Date.now() }; render(); });
   $('#b-learn-new').onclick = () => { keep(); draft.buttons.push({ b: '', p: 'short', a: 'none', edit: true }); learn = { i: draft.buttons.length - 1, since: Date.now() }; markDirtyIds(['b-save']); render(); };
 }

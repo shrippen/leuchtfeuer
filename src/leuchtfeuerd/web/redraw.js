@@ -7,11 +7,17 @@ function patch(el, html) {
   const t = document.createElement('template');
   t.innerHTML = html;
   const focused = el.contains(document.activeElement) ? document.activeElement : null, key = focused && ownKey(focused);
+  const around = [];
+  for (let n = focused; n && n !== el; n = n.parentElement) { around.push(n.parentElement); }
   patchKids(el, t.content);
   if (!focused || el.contains(focused)) return;
   // Einträge haben den Platz getauscht: Der Knopf ist neu angelegt, gibt es aber noch
   const again = [...el.querySelectorAll(CONTROLS_KEYED.join())].find(n => ownKey(n) === key);
-  if (again && key !== again.nodeName) again.focus({ preventScroll: true });
+  if (again && key !== again.nodeName) { again.focus({ preventScroll: true }); return; }
+  // Der Eintrag ist weg (Timer abgebrochen): das Nächste drumherum, das geblieben ist, meist die Liste
+  const left = around.find(n => el.contains(n));
+  left.tabIndex = -1;
+  left.focus({ preventScroll: true });
 }
 // Woran ein Bedienelement wiederzuerkennen ist: id, Adresse oder data-Angaben. Es darf nie zu einem anderen werden, sonst löst
 // Enter etwas Falsches aus. data-slot fasst zusammen, was sich an derselben Stelle abwechselt (Pause und Weiter).
@@ -52,7 +58,8 @@ function patchKids(old, want) {
 }
 function patchNode(o, n) {
   if (n.nodeType !== 1) { if (o.nodeValue !== n.nodeValue) o.nodeValue = n.nodeValue; return; }
-  [...o.attributes].forEach(a => { if (!n.hasAttribute(a.name)) o.removeAttribute(a.name); });
+  const held = a => a.name === 'tabindex' && o === document.activeElement; // ohne verlöre eine Liste den Fokus wieder
+  [...o.attributes].forEach(a => { if (!n.hasAttribute(a.name) && !held(a)) o.removeAttribute(a.name); });
   [...n.attributes].forEach(a => { if (o.getAttribute(a.name) !== a.value) o.setAttribute(a.name, a.value); });
   if (n.nodeName === 'INPUT' && o.value !== n.value) o.value = n.value;
   patchKids(o, n);
@@ -69,8 +76,7 @@ const controlsOf = item => CONTROLS_KEYED.includes(item.nodeName) ? [item] : [..
 
 // Element mit Fokus. Trägt sein Eintrag eine Kennung (data-key), gehört der Fokus zum Eintrag und folgt ihm. Sonst über id
 // oder data-Angaben und seine Nummer unter gleichen, außer wo in einer Liste nur die Nummer zählt und sie sich von außen geändert hat: dann die Liste.
-function heldFocus(view, changed) {
-  const e = document.activeElement;
+function heldFocus(view, changed, e = document.activeElement) {
   if (!e || e === view || !view.contains(e)) return null;
   const item = e.closest('[data-key]'), entry = e.closest(LIST_ENTRY);
   if (item && item.dataset.key) return { key: item.dataset.key, nth: controlsOf(item).indexOf(e), box: idAbove(item) };
@@ -92,7 +98,8 @@ function holdFocus(view, held) {
   if (!e || e.disabled) {
     const entry = e && e.closest(LIST_ENTRY);
     e = entry || (held.box && view.querySelector('#' + CSS.escape(held.box)));
-    if (e) e.tabIndex = -1; // nur vom Programm aus erreichbar
   }
-  if (e) e.focus({ preventScroll: true });
+  if (!e) return;
+  if (e.tabIndex < 0) e.tabIndex = -1; // Eintrag oder Liste: nur vom Programm aus erreichbar
+  e.focus({ preventScroll: true });
 }

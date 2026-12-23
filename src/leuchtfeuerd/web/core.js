@@ -111,13 +111,6 @@ async function act(fn, okMsg) {
   try { await fn(); if (okMsg) toast(okMsg, 'ok'); await refresh(); }
   catch (e) { toast(friendly(e.message), 'error'); }
 }
-// Löschen mit Rückgängig: list.splice(i, 1), Hinweis mit Knopf, der den Eintrag zurücklegt
-function removeWithUndo(list, i, what, sid) {
-  const [item] = list.splice(i, 1);
-  markDirtyIds(sid ? [sid] : currentSavers());
-  render();
-  toast(tt(`${what} removed`, `${what} entfernt`), 'ok', { label: tt('Undo', 'Rückgängig'), fn: () => { list.splice(i, 0, item); render(); } });
-}
 // Ziehen zum Sortieren (Kante .is-picked / .drop-gap): Griff [data-grip] in einem Eintrag [data-di]; die Pfeile bleiben
 // für Tastatur und Touch. before() sammelt die Eingaben ein, getList() liefert die Liste, after() zeichnet neu.
 function bindDrag(box, before, getList, sid) {
@@ -235,11 +228,11 @@ async function saveAll() {
       dirtySavers.delete(id);
     }
     toast(tt('Saved', 'Gespeichert'), 'ok');
-    dirty = false; draft = {}; await refresh(); render();
+    dirty = false; draft = {}; await refresh(); render(); leaveSavebar();
   } catch (e) { toast(friendly(e.message), 'error'); }
   btn.classList.remove('is-busy'); showSavebar();
 }
-function discardAll() { dirtySavers.clear(); dirty = false; draft = {}; render(); }
+function discardAll() { dirtySavers.clear(); dirty = false; draft = {}; dropUndo(); render(); leaveSavebar(); }
 const unsaved = () => [...dirtySavers].some(id => SAVERS.some(s => s.id === id));
 window.addEventListener('beforeunload', e => { if (unsaved()) { e.preventDefault(); e.returnValue = ''; } });
 

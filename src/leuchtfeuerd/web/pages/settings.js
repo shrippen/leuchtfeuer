@@ -261,7 +261,8 @@ const collectRoomSafe = () => { if ($('#rq-bands')) collectRoom(); };
 function bindRoom() {
   const saveRoom = async () => { collectRoom(); await api('/api/settings/eq', 'PUT', { ...eqBody(), roomOn: swVal('rq-on'), room: draft.room }); delete draft.room; await loadCfg(); };
   $('#rq-add').onclick = () => { collectRoom(); draft.room.push({ hz: 100, db: -3, q: 4 }); dirty = true; render(); };
-  $$('[data-rbdel]').forEach(b => b.onclick = () => { collectRoom(); removeWithUndo(draft.room, +b.dataset.rbdel, tt('Filter', 'Filter')); });
+  const filters = { get: () => draft.room, keep: collectRoom, box: '#rq-bands', entry: 'data-rb', saver: 'rq-save' };
+  $$('[data-rbdel]').forEach(b => b.onclick = () => removeEntry(filters, +b.dataset.rbdel, tt('Filter', 'Filter')));
   saver('rq-save', saveRoom, tt('Saved', 'Gespeichert'));
   $('#rq-measure').onclick = () => measureRoom();
   const r = $('#rq-reset'); if (r) r.onclick = () => { roomCurves = []; roomSuggest = null; render(); };

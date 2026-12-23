@@ -53,7 +53,20 @@ async function pollCfg() {
 }
 $('#view').addEventListener('input', e => { if (e.target.id !== 'vol' && e.target.id !== 'vol2') { dirty = true; markDirty(e.target); } });
 $('#view').addEventListener('change', e => { if (e.target.id !== 'vol' && e.target.id !== 'vol2') { dirty = true; markDirty(e.target); } });
-$('#view').addEventListener('click', e => { const t = e.target.closest('.switch, .seg button, .a-day, .chip[data-set], [data-del], [data-adel], [data-bdel], #r-add, #a-add, #b-add, [data-bdel2], [data-bmv], #bi-add, [data-mv], #rq-add, [data-rbdel], [data-rsadd], [data-geo], .ring-pick [data-led]'); if (t) markDirty(t); }, true);
+$('#view').addEventListener('click', e => { const t = e.target.closest('.switch, .seg button, .a-day, .chip[data-set], #r-add, #a-add, #b-add, #bi-add, #rq-add, [data-rsadd], [data-geo], .ring-pick [data-led]'); if (t) markDirty(t); }, true);
+// Mit den Änderungen verschwindet die Leiste und mit ihr der Fokus: zurück in das Feld, aus dem er kam
+let beforeSavebar = null, byKey = false;
+$('#savebar').addEventListener('focusin', e => {
+  if ($('#view').contains(e.relatedTarget)) beforeSavebar = heldFocus($('#view'), CHANGED.HERE, e.relatedTarget);
+  byKey = e.target.matches(':focus-visible');
+});
+function leaveSavebar() {
+  // nur mit der Tastatur: Nach einem Tipp aufs Handy klappte sonst dessen Tastatur auf
+  if (!byKey || dirtySavers.size) return;
+  holdFocus($('#view'), beforeSavebar);
+  if (!$('#view').contains(document.activeElement)) $('#page-title').focus();
+  beforeSavebar = null;
+}
 $('#sb-save').onclick = saveAll;
 $('#sb-discard').onclick = discardAll;
 async function refresh() { S = await api('/api/status'); tick(); }
@@ -98,7 +111,7 @@ function onHash(ev) {
     history.replaceState(null, '', lastHash || '#/'); return;
   }
   lastHash = location.hash;
-  dirtySavers.clear();
+  dirtySavers.clear(); dropUndo();
   Object.values(PAGES).forEach(p => p.leave && p.leave(nr));
   if (PAGES[nr].enter) PAGES[nr].enter(sub);
   route = nr; draft = {}; dirty = false; render();
