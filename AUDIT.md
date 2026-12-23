@@ -39,6 +39,8 @@ Aufwand: klein. Risiko: gering; das Absenken selbst hat Tests, der gleichzeitige
 Beleg: `src/leuchtfeuerd/mixer.go:78`, `src/leuchtfeuerd/mixer.go:152`, `src/leuchtfeuerd/announce.go:185`, `src/leuchtfeuerd/announce.go:209`, `src/leuchtfeuerd/voice.go:371`, `src/leuchtfeuerd/voice.go:383`.
 
 ### 3. Die eingebauten Töne stehen im Dienst an vier Stellen
+Behoben: #108
+
 Eine Liste nennt die Namen der Töne, zwei weitere Stellen ordnen denselben Namen dieselben Noten zu, und eine vierte Liste nennt die Töne für Durchsagen. Dazu kommen zwei Listen mit Beschriftungen in der Weboberfläche. Ein neuer Ton muss überall nachgetragen werden. Fehlt er in der Weboberfläche bei den Klängen, bricht der Aufbau dieser Einstellungsseite ab, weil es keinen Ersatztext gibt.
 
 Vorschlag: Der Dienst führt eine Tabelle mit Name, Noten und der Angabe „für Durchsagen“, aus der die anderen Stellen lesen. Die Weboberfläche zeigt für unbekannte Töne den Namen, wie sie es bei den Durchsagen schon tut.
@@ -71,6 +73,8 @@ Aufwand: klein bis mittel. Risiko: gering.
 Beleg: `src/leuchtfeuerd/app.go:323`, `src/leuchtfeuerd/sources.go:314`, `src/leuchtfeuerd/sched.go:514`, `src/leuchtfeuerd/ring.go:131`, `src/leuchtfeuerd/web.go:302`, `src/leuchtfeuerd/sounds_api.go:59`, `src/leuchtfeuerd/backup_api.go:24`, `src/leuchtfeuerd/backup.go:94`, `src/leuchtfeuerd/web.go:440`, `src/leuchtfeuerd/web.go:490`, `src/leuchtfeuerd/control.go:84`, `docs/API.md:132`.
 
 ### 5. Sicheres Speichern ist 13-mal einzeln gebaut
+Behoben: #113
+
 Damit eine Datei beim Speichern nie halb geschrieben zurückbleibt, schreibt der Dienst erst eine Zwischendatei und benennt sie dann um. Dafür gibt es eine gemeinsame Funktion, die aber nur Tonausgabe, Soundkarten und Netzwerk-Ports nutzen. An 13 weiteren Stellen steht derselbe Ablauf noch einmal, mit verschiedenen Endungen. Zwei davon, die Anmeldungen und die Lautstärke auf allgemeinen Linux-Geräten, verschweigen einen Fehler. Eine Verbesserung am Speichern muss man heute überall einzeln einbauen.
 
 Vorschlag: Die gemeinsame Funktion bekommt die Zugriffsrechte als Angabe, alle Stellen nutzen sie, und Fehler kommen ins Protokoll. Wichtig ist, dass Dateien mit Geheimnissen weiter nur für den Administrator lesbar sind.

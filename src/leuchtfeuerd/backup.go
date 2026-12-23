@@ -143,11 +143,7 @@ func restoreBackup(r io.Reader) (int, error) {
 	for _, f := range files {
 		dst := filepath.Join(dataDir, filepath.FromSlash(f.name))
 		os.MkdirAll(filepath.Dir(dst), 0o700)
-		tmp := dst + ".restore"
-		if err := os.WriteFile(tmp, f.data, 0o600); err != nil {
-			return 0, err
-		}
-		if err := os.Rename(tmp, dst); err != nil {
+		if err := writeFileAtomic(dst, f.data, permPrivate); err != nil {
 			return 0, err
 		}
 	}

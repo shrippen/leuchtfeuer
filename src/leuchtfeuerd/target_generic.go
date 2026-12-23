@@ -70,10 +70,7 @@ func (v *softVolume) apply() {
 	b, _ := json.Marshal(v)
 	cb := v.onChg
 	v.mu.Unlock()
-	tmp := v.path + ".new"
-	if os.WriteFile(tmp, b, 0o600) == nil {
-		os.Rename(tmp, v.path)
-	}
+	logSave("Lautstärke", writeFileAtomic(v.path, b, permPrivate))
 	if cb != nil {
 		cb()
 	}

@@ -160,10 +160,7 @@ func (l *loginState) saveLocked() {
 		return
 	}
 	b, _ := json.Marshal(l.sessions)
-	tmp := l.path + ".new"
-	if os.WriteFile(tmp, b, 0o600) == nil {
-		os.Rename(tmp, l.path)
-	}
+	logSave("Anmeldungen", writeFileAtomic(l.path, b, permPrivate))
 }
 
 // cleanup entfernt abgelaufene Sitzungen und Fehlversuche, die älter als 10 Minuten sind.

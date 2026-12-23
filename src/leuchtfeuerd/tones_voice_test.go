@@ -16,7 +16,7 @@ var (
 	haVoiceStates = regexp.MustCompile(`(?s)VOICE_STATES: Final = \[(.*?)\]`)
 	haToneOptions = regexp.MustCompile(`options:\n((?:\s+- \w+\n)+)\s+translation_key: tone\n`)
 	webVoiceTable = regexp.MustCompile(`const VSTATE = \{(.*?)\};`)
-	webToneTable  = regexp.MustCompile(`const ANN_TONES = \{(.*?)\};`)
+	webToneTable  = regexp.MustCompile(`const TONE_LABELS = \{(.*?)\};`)
 	webTableKey   = regexp.MustCompile(`(\w+): \[`)
 )
 
@@ -127,6 +127,15 @@ func TestVoiceStatesMatchHA(t *testing.T) {
 	}
 }
 
+// allTones: die Namen aller eingebauten Töne.
+func allTones() []string {
+	var out []string
+	for _, t := range builtinTones {
+		out = append(out, t.name)
+	}
+	return out
+}
+
 // Beschriftungen der Oberfläche: je Ton und je Zustand genau eine.
 func TestToneAndVoiceLabelsInWeb(t *testing.T) {
 	for _, c := range []struct {
@@ -134,7 +143,7 @@ func TestToneAndVoiceLabelsInWeb(t *testing.T) {
 		re   *regexp.Regexp
 		want []string
 	}{
-		{"web/pages/overview.js", webToneTable, toneNames()},
+		{"web/core.js", webToneTable, allTones()},
 		{"web/core.js", webVoiceTable, voiceStates},
 	} {
 		b, err := os.ReadFile(c.file)
