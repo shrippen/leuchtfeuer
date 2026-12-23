@@ -77,9 +77,11 @@ function viewAlarms() {
   <div class="row" style="margin-top:1.2rem"><button class="btn btn-outline btn-sm" id="a-add" data-for="a-save">${ico('plus')}${T('Add alarm', 'Wecker hinzufügen')}</button>
     <button class="btn btn-accent btn-sm" id="a-save" data-scope="[data-ai]">${ico('save')}${T('Save alarms', 'Wecker speichern')}</button></div>`;
 }
+// Die Karten in der Reihenfolge der Liste: Bei mehreren Spalten stehen sie anders im Dokument (layoutGrids).
+const alarmCards = () => $$('#view [data-ai]').sort((a, b) => a.dataset.ai - b.dataset.ai);
 function collectAlarms() {
   const date = (i, time) => segVal('a-rep-' + i) === 'once' ? onceDate($(`#a-date-${i}`).value, time, swVal('a-en-' + i), (draft.alarms[i] || {}).id) : '';
-  return $$('#view [data-ai]').map((c, i) => ({
+  return alarmCards().map((c, i) => ({
     id: (draft.alarms[i] || {}).id || '', time: $('.a-time', c).value || '07:00',
     name: $(`#a-name-${i}`).value, enabled: swVal('a-en-' + i), source: $(`#a-src-${i}`).value,
     onDate: date(i, $('.a-time', c).value || '07:00'),
@@ -92,7 +94,7 @@ function collectAlarms() {
 function bindAlarms() {
   bindSw($('#view'));
   $$('.a-day').forEach(b => b.onclick = () => b.setAttribute('aria-pressed', b.getAttribute('aria-pressed') !== 'true'));
-  $$('#view [data-ai]').forEach((c, i) => {
+  alarmCards().forEach((c, i) => {
     bindSeg(c);
     $('#a-rep-' + i).addEventListener('change', () => {
       const rep = segVal('a-rep-' + i), date = $('#a-date-' + i);
