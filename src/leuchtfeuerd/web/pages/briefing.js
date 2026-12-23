@@ -9,10 +9,11 @@ const BTYPES = {
 };
 let pollenRegions = null;
 function briefItemHTML(it, i, n) {
-  const head = `<div class="row between"><b>${grip()}${T(...BTYPES[it.type])}</b><div class="row">${sw('bi-on-' + i, it.on, 'On', 'An')}
-    <button class="btn btn-outline btn-sm" data-bmv="${i}" data-d="-1" ${i ? '' : 'disabled'} aria-label="${tt('Up', 'Nach oben')}">${ico('arrowUp')}</button>
-    <button class="btn btn-outline btn-sm" data-bmv="${i}" data-d="1" ${i < n - 1 ? '' : 'disabled'} aria-label="${tt('Down', 'Nach unten')}">${ico('arrowDown')}</button>
-    <button class="btn btn-outline btn-sm" data-bdel2="${i}" aria-label="${tt('Delete', 'Löschen')}">${ico('trash')}</button></div></div>`;
+  const name = tt(...BTYPES[it.type]);
+  const head = `<div class="row between"><b>${grip()}${T(...BTYPES[it.type])}</b><div class="row">${sw('bi-on-' + i, it.on, 'On', 'An', name)}
+    <button class="btn btn-outline btn-sm" data-bmv="${i}" data-d="-1" ${i ? '' : 'disabled'}${named(tt('Up', 'Nach oben'), name)}>${ico('arrowUp')}</button>
+    <button class="btn btn-outline btn-sm" data-bmv="${i}" data-d="1" ${i < n - 1 ? '' : 'disabled'}${named(tt('Down', 'Nach unten'), name)}>${ico('arrowDown')}</button>
+    <button class="btn btn-outline btn-sm" data-bdel2="${i}"${named(tt('Delete', 'Löschen'), name)}>${ico('trash')}</button></div></div>`;
   let body = '';
   if (it.type === 'calendar') body = `<div class="alarm">${fld('bi-name-' + i, 'Name (spoken)', 'Name (wird gesprochen)', it.name)}
       <div class="field"><label for="bi-days-${i}">${T('Day', 'Tag')}</label><select class="select" id="bi-days-${i}">${[[0, 'today', 'heute'], [1, 'tomorrow (e.g. waste collection)', 'morgen (z. B. Müllabfuhr)'], [2, 'in 2 days', 'übermorgen']].map(([v, en, de]) => `<option value="${v}" ${+it.days === v ? 'selected' : ''}>${tt(en, de)}</option>`).join('')}</select></div>

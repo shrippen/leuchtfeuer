@@ -9,7 +9,7 @@ const ok = (got, want, msg) => { console.log((got === want ? 'ok     ' : 'FEHLER
 
 const now = '2026-12-31T08:00:00+01:00';
 const stored = [{ id: 'a', enabled: true, time: '07:00', onDate: '2026-12-31' }, { id: 'b', enabled: false, time: '07:00', onDate: '2026-12-01' }];
-const ctx = { T: en => en, tt: en => en, esc: x => x, ico: () => '', PAGES: {}, S: { now }, CFG: { settings: { alarms: stored } } };
+const ctx = { named: () => '', T: en => en, tt: en => en, esc: x => x, ico: () => '', PAGES: {}, S: { now }, CFG: { settings: { alarms: stored } } };
 vm.createContext(ctx);
 vm.runInContext(fs.readFileSync(path.join(__dirname, '../src/leuchtfeuerd/web/pages/alarms.js'), 'utf8'), ctx);
 const date = (...args) => ctx.onceDate(...args);

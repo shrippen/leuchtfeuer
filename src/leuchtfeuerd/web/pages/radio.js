@@ -15,10 +15,10 @@ function viewRadio() {
       <div class="stack"><div class="field"><label for="r-name-${i}">${grip()}${i < 5 ? `<span class="pill" data-state="applied">${i + 1}</span> ` : ''}${T('Name', 'Name')}</label><input class="input r-name" id="r-name-${i}" value="${esc(p.name)}"></div>
       <div class="field"><label for="r-url-${i}">${T('Stream address', 'Stream-Adresse')}</label><input class="input r-url" id="r-url-${i}" value="${esc(p.url)}" placeholder="https://"></div>
       ${cur === p.name ? `<span class="pill" data-state="applied">${stateLabel(S.player.state)}</span>` : ''}</div>
-      <div class="stack"><button class="btn btn-outline btn-sm" data-play="${i}">${ico('play')}${T('Play', 'Abspielen')}</button>
-      <div class="row"><button class="btn btn-outline btn-sm" data-mv="${i}" data-d="-1" aria-label="${tt('Up', 'Nach oben')}" ${i ? '' : 'disabled'}>${ico('arrowUp')}</button>
-      <button class="btn btn-outline btn-sm" data-mv="${i}" data-d="1" aria-label="${tt('Down', 'Nach unten')}" ${i < R.length - 1 ? '' : 'disabled'}>${ico('arrowDown')}</button>
-      <button class="btn btn-outline btn-sm" data-del="${i}" aria-label="${tt('Delete', 'Löschen')}">${ico('trash')}</button></div></div></div>`).join('')}</div>
+      <div class="stack"><button class="btn btn-outline btn-sm" data-play="${i}"${named(tt('Play', 'Abspielen'), p.name)}>${ico('play')}${T('Play', 'Abspielen')}</button>
+      <div class="row"><button class="btn btn-outline btn-sm" data-mv="${i}" data-d="-1"${named(tt('Up', 'Nach oben'), p.name)} ${i ? '' : 'disabled'}>${ico('arrowUp')}</button>
+      <button class="btn btn-outline btn-sm" data-mv="${i}" data-d="1"${named(tt('Down', 'Nach unten'), p.name)} ${i < R.length - 1 ? '' : 'disabled'}>${ico('arrowDown')}</button>
+      <button class="btn btn-outline btn-sm" data-del="${i}"${named(tt('Delete', 'Löschen'), p.name)}>${ico('trash')}</button></div></div></div>`).join('')}</div>
     <div class="row"><button class="btn btn-outline btn-sm" id="r-add">${ico('plus')}${T('Add station', 'Sender hinzufügen')}</button>
       <button class="btn btn-accent btn-sm" id="r-save">${ico('save')}${T('Save', 'Speichern')}</button>
       <button class="btn btn-outline btn-sm" id="r-stop">${ico('stop')}${T('Stop', 'Stopp')}</button></div></div>
@@ -55,8 +55,8 @@ function bindRadio() {
     const box = $('#rs-list');
     box.innerHTML = rsResults.map((r, i) => `<div class="item" data-key="${esc(r.stationuuid)}"><div><div class="t">${esc(r.name)}</div>
       <div class="s">${esc(r.countrycode || '')} · ${esc(r.codec || '?')} ${r.bitrate ? r.bitrate + ' kbit/s' : ''}${r.tags ? ' · ' + esc(r.tags.split(',').slice(0, 3).join(', ')) : ''}</div></div>
-      <div class="row"><button class="btn btn-outline btn-sm" data-rsplay="${i}" aria-label="${tt('Listen', 'Anhören')}">${ico('play')}</button>
-      <button class="btn btn-outline btn-sm" data-rsadd="${i}" ${draft.radio.some(p => p.url === r.url) ? 'disabled' : ''}>${ico('plus')}${T('Add', 'Hinzufügen')}</button></div></div>`).join('') || `<p>${T('Nothing found.', 'Nichts gefunden.')}</p>`;
+      <div class="row"><button class="btn btn-outline btn-sm" data-rsplay="${i}"${named(tt('Listen', 'Anhören'), r.name)}>${ico('play')}</button>
+      <button class="btn btn-outline btn-sm" data-rsadd="${i}" ${draft.radio.some(p => p.url === r.url) ? 'disabled' : ''}${named(tt('Add', 'Hinzufügen'), r.name)}>${ico('plus')}${T('Add', 'Hinzufügen')}</button></div></div>`).join('') || `<p>${T('Nothing found.', 'Nichts gefunden.')}</p>`;
     $$('[data-rsplay]', box).forEach(b => b.onclick = () => { const r = rsResults[+b.dataset.rsplay]; act(() => api('/api/radio/url', 'POST', { name: r.name, url: r.url, uuid: r.stationuuid })); });
     $$('[data-rsadd]', box).forEach(b => b.onclick = () => {
       const r = rsResults[+b.dataset.rsadd]; keep();

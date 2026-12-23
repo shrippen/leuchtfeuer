@@ -108,8 +108,9 @@ const ERRHINTS = [
   [/device or resource busy/i, ['The microphone is in use (voice assistant). Try again in a moment.', 'Das Mikrofon ist belegt (Sprachassistent). Gleich noch einmal versuchen.']],
 ];
 const friendly = text => { const msg = errMsg(text), h = ERRHINTS.find(([re]) => re.test(msg)); return h ? `${tt(...h[1])} (${msg})` : msg; };
+// okMsg: Text oder Funktion, die ihn nach fn liefert
 async function act(fn, okMsg) {
-  try { await fn(); if (okMsg) toast(okMsg, 'ok'); await refresh(); }
+  try { await fn(); const msg = typeof okMsg === 'function' ? okMsg() : okMsg; if (msg) toast(msg, 'ok'); await refresh(); }
   catch (e) { toast(friendly(e.message), 'error'); }
 }
 // Ziehen zum Sortieren (Kante .is-picked / .drop-gap): Griff [data-grip] in einem Eintrag [data-di]; die Pfeile bleiben
@@ -144,7 +145,8 @@ function bindPresets(root = document) {
 // ---------------------------------------------------------------- Bausteine
 const STATES = { playing: ['playing', 'spielt'], paused: ['paused', 'pausiert'], stopped: ['stopped', 'gestoppt'], idle: ['idle', 'bereit'], buffering: ['buffering', 'lädt'], reconnecting: ['reconnecting …', 'verbindet neu …'] };
 const stateLabel = st => (STATES[st] ? T(...STATES[st]) : esc(st));
-const sw = (id, on, en, de) => `<button class="switch" role="switch" id="${id}" aria-checked="${!!on}" type="button"><span class="switch-track"></span><span class="switch-label">${T(en, de)}</span></button>`;
+// of: wozu der Schalter gehört, wenn es mehrere gleiche gibt (für den Vorleser)
+const sw = (id, on, en, de, of = '') => `<button class="switch" role="switch" id="${id}" aria-checked="${!!on}"${of ? named(tt(en, de), of) : ''} type="button"><span class="switch-track"></span><span class="switch-label">${T(en, de)}</span></button>`;
 const GLOSS = {
   https: ['Own certificate: encrypted at once, the browser warns on the first visit. Let\'s Encrypt: a trusted certificate for a domain of yours, fetched over the DNS challenge - the speaker does not have to be reachable from the internet.', 'Eigenes Zertifikat: sofort verschlüsselt, der Browser warnt beim ersten Besuch. Let\'s Encrypt: ein vertrauenswürdiges Zertifikat für eine eigene Domain, abgeholt über die DNS-Challenge - der Lautsprecher muss dafür nicht aus dem Internet erreichbar sein.'],
   acmedomain: ['A name in a domain you manage at the DNS provider, e.g. speaker.example.com. In your own network it must point to the speaker (router, Pi-hole or local DNS); a public entry is not needed.', 'Ein Name in einer Domain, die du beim DNS-Anbieter verwaltest, z. B. lautsprecher.example.de. Im eigenen Netz muss er auf den Lautsprecher zeigen (Router, Pi-hole oder eigener DNS); ein öffentlicher Eintrag ist nicht nötig.'],
@@ -171,6 +173,8 @@ const GLOSS = {
   apikey: ['A key for programs (Home Assistant, scripts, other speakers): "full" may change settings, "read" only read.', 'Ein Schlüssel für Programme (Home Assistant, Skripte, andere Lautsprecher): „voll“ darf Einstellungen ändern, „lesen“ nur lesen.'],
 };
 const hp = (k, right) => GLOSS[k] ? `<details class="help${right ? ' is-right' : ''}"><summary aria-label="${tt('Explain', 'Erklären')}">?</summary><div class="help-text">${T(...GLOSS[k])}</div></details>` : '';
+// Knöpfe in Listen: „Löschen: Frühschicht“ statt lauter gleicher „Löschen“
+const named = (what, of) => ` aria-label="${esc(what)}: ${esc(of)}"`;
 const fld = (id, en, de, val, extra = '', help = '') => `<div class="field"><label for="${id}">${T(en, de)}${hp(help)}</label><input class="input" id="${id}" value="${esc(val)}" ${extra}></div>`;
 const kpi = (v, en, de) => `<div class="kpi"><b>${v}</b><span>${T(en, de)}</span></div>`;
 function seg(id, opts, val) {
@@ -198,13 +202,15 @@ const fmtNext = iso => Date.parse(iso) - Date.parse(S.now) < WEEK_MS ? fmtTime(i
 // ---------------------------------------------------------------- Speichern-Leiste
 // Statt eines Knopfs je Karte sammelt eine Leiste unten alle ungespeicherten Änderungen der Ansicht. Jede Karte meldet
 // ihre Speicher-Funktion mit saver(id, fn) an; Bereich ist die Karte des Knopfs oder data-scope (Selektor). Was
+// Liefert fn einen Text, meldet ihn die Leiste statt „Gespeichert“. Was
 // geändert wurde, steht in dirtySavers (bleibt beim Neuzeichnen erhalten), bis gespeichert oder verworfen ist.
 let SAVERS = [];
 const dirtySavers = new Set();
 function saver(id, fn, okMsg) {
   const b = $('#' + id); if (!b) return;
   b.classList.add('card-save');
-  b.onclick = () => act(async () => { await fn(); dirtySavers.delete(id); showSavebar(); }, okMsg);
+  let said;
+  b.onclick = () => act(async () => { said = await fn(); dirtySavers.delete(id); showSavebar(); }, () => said || okMsg);
   SAVERS.push({ id, b, fn });
 }
 const scopesOf = b => b.dataset.scope ? $$(b.dataset.scope) : [b.closest('.card') || $('#view')];
@@ -224,12 +230,13 @@ function showSavebar() {
 async function saveAll() {
   const btn = $('#sb-save'); btn.classList.add('is-busy');
   try {
+    const said = [];
     for (const id of [...dirtySavers]) {
       const s = SAVERS.find(x => x.id === id);
-      if (s) await s.fn();
+      if (s) said.push(await s.fn());
       dirtySavers.delete(id);
     }
-    toast(tt('Saved', 'Gespeichert'), 'ok');
+    toast(said.filter(Boolean).join(' ') || tt('Saved', 'Gespeichert'), 'ok');
     dirty = false; draft = {}; await refresh(); render(); leaveSavebar(LEFT.SAVE);
   } catch (e) { toast(friendly(e.message), 'error'); }
   btn.classList.remove('is-busy'); showSavebar();
@@ -241,6 +248,9 @@ window.addEventListener('beforeunload', e => { if (unsaved()) { e.preventDefault
 const SRC = { spotify: 'Spotify', upnp: 'UPnP/DLNA', cast: 'Cast', airplay: 'AirPlay', bluetooth: 'Bluetooth', sendspin: 'Sendspin', tidal: 'Tidal', snapcast: 'Snapcast', radio: ['Web radio', 'Webradio'], group: ['Group', 'Gruppe'], alarm: ['Alarm', 'Wecker'], announce: ['Announcement', 'Durchsage'], briefing: 'Briefing', measure: ['Room measurement', 'Raummessung'] };
 // einmal verschobener Wecker (alarm.move): gilt das Verschieben für den Termin at (ohne at: für einen künftigen)?
 const isMoved = (a, at) => !!(a && a.move && a.move.from === a.time && (at ? Date.parse(a.move.to) === Date.parse(at) : Date.parse(a.move.to) > Date.parse(S.now)));
+function bindTimerCancel(root = document) {
+  $$('[data-tcancel]', root).forEach(b => b.onclick = () => act(() => api('/api/timers/cancel', 'POST', { id: b.dataset.tcancel }), tt('Timer cancelled', 'Timer abgebrochen')));
+}
 function bindMove(done) {
   $$('[data-amove]').forEach(b => b.onclick = () => act(async () => { await api('/api/alarms/move', 'POST', { id: b.dataset.id, minutes: +b.dataset.amove }); await loadCfg(); if (done) done(); }));
 }

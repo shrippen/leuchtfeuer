@@ -52,6 +52,7 @@ curl -H "Authorization: Bearer $KEY" -H 'Content-Type: application/json' -d '{"v
 | `activeSource` | the source in front (`""` = none) |
 | `alarm` | `{active, name, state: ringing\|snoozed\|idle, snoozeUntil, reason?}`. `reason`: why the built-in tone rings instead of the chosen sound: `station_gone`, `stream_failed`, `briefing_empty` |
 | `nextAlarm`, `nextAlarmName`, `nextAlarmId` | next alarm (RFC 3339), with a one-time move applied |
+| `alarmTimes` | next ring of every enabled alarm: `{<alarm id>: <RFC 3339>}`; an alarm that does not ring within two weeks is missing |
 | `timers` | `[{id, name, remaining, total, paused?}]` (seconds); `paused` only for a paused voice timer (Home Assistant) |
 | `sleepSecs` | time left on the sleep timer, 0 = off |
 | `quiet` | quiet hours apply right now |

@@ -384,6 +384,20 @@ func (s *scheduler) NextAlarm() (time.Time, Alarm) {
 	return best, next
 }
 
+// ringTimes: Id des Weckers -> nächster Weckzeitpunkt (RFC 3339).
+type ringTimes map[string]string
+
+// AlarmTimes liefert die nächste Weckzeit jedes aktiven Weckers; wer in 2 Wochen nicht klingelt, fehlt.
+func (s *scheduler) AlarmTimes() ringTimes {
+	now, times := s.Now(), ringTimes{}
+	for _, a := range s.app.st.Snapshot().Alarms {
+		if t := s.nextOccurrence(a, now); a.Enabled && !t.IsZero() {
+			times[a.ID] = t.Format(time.RFC3339)
+		}
+	}
+	return times
+}
+
 // SkipNext lässt den nächsten Termin eines Weckers einmal ausfallen (oder hebt das wieder auf).
 func (s *scheduler) SkipNext(id string, skip bool) (string, error) {
 	now := s.Now()

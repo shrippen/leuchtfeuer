@@ -174,7 +174,7 @@ function roomBandsHTML(bands) {
     <label class="sr-only" for="rb-hz-${i}">${tt('Filter', 'Filter')} ${i + 1}: Hz</label><input class="input rb-hz" id="rb-hz-${i}" type="number" min="20" max="20000" step="1" value="${b.hz}">
     <label class="sr-only" for="rb-db-${i}">${tt('Filter', 'Filter')} ${i + 1}: dB</label><input class="input rb-db" id="rb-db-${i}" type="number" min="-15" max="6" step="0.1" value="${b.db}">
     <label class="sr-only" for="rb-q-${i}">${tt('Filter', 'Filter')} ${i + 1}: ${tt('Q (width)', 'Güte (Breite)')}</label><input class="input rb-q" id="rb-q-${i}" type="number" min="0.3" max="10" step="0.1" value="${b.q}">
-    <button class="btn btn-outline btn-sm" data-rbdel="${i}" aria-label="${tt('Delete', 'Löschen')}">${ico('trash')}</button></div>`).join('');
+    <button class="btn btn-outline btn-sm" data-rbdel="${i}"${named(tt('Delete', 'Löschen'), tt('Filter', 'Filter') + ' ' + (i + 1))}>${ico('trash')}</button></div>`).join('');
 }
 function roomHTML() {
   const e = CFG.settings.eq || {};

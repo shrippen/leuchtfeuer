@@ -57,6 +57,15 @@ function nextAlarmHTML(s) {
     <p class="small">${isMoved(a, s.nextAlarm) ? T(`Moved once, usually ${esc(a.time)}.`, `Einmal verschoben, sonst ${esc(a.time)}.`) : T('Move just this once:', 'Nur dieses eine Mal verschieben:')}</p>
     <div class="chips">${chip(-30, '30 min earlier', '30 min früher')}${chip(30, '30 min later', '30 min später')}${chip(60, '1 h later', '1 h später')}${isMoved(a, s.nextAlarm) ? chip(0, 'Undo', 'Zurücknehmen') : ''}</div>`;
 }
+// was nach dem nächsten Wecker kommt und was einmal ausfällt
+const MAX_LATER = 3;
+function laterAlarmsHTML(s) {
+  const line = (a, text) => `<p class="small">${esc(a.name)}: ${text}</p>`;
+  const list = CFG.settings.alarms || [], at = a => Date.parse(ringTime(a));
+  const later = list.filter(a => a.enabled && ringTime(a) && a.id !== s.nextAlarmId).sort((a, b) => at(a) - at(b)).slice(0, MAX_LATER);
+  const skipped = list.filter(a => isSkipped(a) && !later.includes(a));
+  return later.map(a => line(a, ringHTML(a))).join('') + skipped.map(a => line(a, T(esc(skipText(a, 'en')), esc(skipText(a, 'de'))))).join('');
+}
 // warum statt des gewählten Tons der Signalton klingelt (alarm.reason)
 const ALARMWHY = {
   station_gone: ['Beeps, because the chosen station was deleted.', 'Signalton, weil der gewählte Sender gelöscht wurde.'],
@@ -123,18 +132,20 @@ function playHTML(s) {
       ${S.voice && S.voice.state !== 'off' ? `<button class="btn btn-outline btn-sm" id="vo-go" ${S.voice.connected && !S.voice.muted ? '' : 'disabled'}>${ico('mic')}${T('Listen', 'Zuhören')}</button>` : ''}</div>`;
 }
 function timeHTML(s) {
-  const timers = s.timers.map(t => `<div class="item"><div><div class="t">${esc(t.name)}</div><div class="s">${fmtDur(t.remaining)} / ${fmtDur(t.total)}${t.paused ? ' · ' + T('paused', 'angehalten') : ''}</div>
+  const timers = s.timers.map(t => `<div class="item"><div><div class="t">${esc(timerName(t))}</div><div class="s">${fmtDur(t.remaining)} / ${fmtDur(t.total)}${t.paused ? ' · ' + T('paused', 'angehalten') : ''}</div>
       <div class="bar"><i style="width:${t.total ? (100 - 100 * t.remaining / t.total) : 0}%"></i></div></div>
-      <button class="btn btn-outline btn-sm" data-tcancel="${t.id}" aria-label="${tt('Cancel timer', 'Timer abbrechen')}: ${esc(t.name)}">${ico('trash')}</button></div>`).join('');
+      <button class="btn btn-outline btn-sm" data-tcancel="${t.id}" ${named(tt('Cancel timer', 'Timer abbrechen'), timerName(t))}>${ico('trash')}</button></div>`).join('');
   return `
     <h3>${T('Alarms & timers', 'Wecker & Timer')}</h3>
     ${nextAlarmHTML(s)}
+    ${laterAlarmsHTML(s)}
+    <div role="group" aria-labelledby="ti-h"><h4 class="part" id="ti-h">${T('Timer (rings at the end)', 'Timer (klingelt am Ende)')}</h4>
     <div class="list">${timers || `<p>${T('No timer running.', 'Kein Timer läuft.')}</p>`}</div>
-    <div class="chips">${[1, 5, 10, 15, 30, 60].map(m => `<button class="chip is-filter" data-quick="${m}">${m} min</button>`).join('')}</div>
-    <p class="mono">${T('Sleep timer', 'Schlummertimer')}: <b class="muted">${s.sleepSecs ? fmtDur(s.sleepSecs) : T('off', 'aus')}</b></p>
-    <div class="chips">${[15, 30, 45, 60, 90].map(m => `<button class="chip is-filter" data-sleep="${m}">${m} min</button>`).join('')}${s.sleepSecs ? `<button class="chip is-filter" data-sleep="0">${T('Off', 'Aus')}</button>` : ''}</div>
+    <div class="chips">${[1, 5, 10, 15, 30, 60].map(m => `<button class="chip is-filter" data-quick="${m}"${named(tt('Start timer', 'Timer starten'), m + ' min')}>${m} min</button>`).join('')}</div></div>
+    <div role="group" aria-labelledby="sl-h"><h4 class="part" id="sl-h">${T('Sleep timer (stops the music)', 'Schlummertimer (beendet die Musik)')}: <b class="muted">${s.sleepSecs ? fmtDur(s.sleepSecs) : T('off', 'aus')}</b></h4>
+    <div class="chips">${[15, 30, 45, 60, 90].map(m => `<button class="chip is-filter" data-sleep="${m}"${named(tt('Sleep timer', 'Schlummertimer'), m + ' min')}>${m} min</button>`).join('')}${s.sleepSecs ? `<button class="chip is-filter" data-sleep="0"${named(tt('Sleep timer', 'Schlummertimer'), tt('off', 'aus'))}>${T('Off', 'Aus')}</button>` : ''}</div>
     <form class="row" id="sl-form" data-nodirty><div class="field"><label for="sl-min">${T('Other time (minutes)', 'Andere Zeit (Minuten)')}</label><input class="input" id="sl-min" type="number" min="1" max="600" required value="${esc(sleepMin)}"></div>
-      <button class="btn btn-outline btn-sm" style="align-self:end">${ico('play')}${T('Start', 'Start')}</button></form>`;
+      <button class="btn btn-outline btn-sm" style="align-self:end">${ico('play')}${T('Start', 'Start')}</button></form></div>`;
 }
 function btHTML(s) {
   const bt = s.bluetooth;
@@ -187,7 +198,7 @@ function bindOverview() {
   f('#p-stop', () => act(() => api('/api/radio/stop', 'POST', {})));
   f('#bt-toggle', () => act(() => api('/api/bluetooth/pairing', 'POST', { action: 'toggle' })));
   $$('[data-quick]').forEach(b => b.onclick = () => act(() => api('/api/timers', 'POST', { seconds: b.dataset.quick * 60 }), tt('Timer started', 'Timer gestartet')));
-  $$('[data-tcancel]').forEach(b => b.onclick = () => act(() => api('/api/timers/cancel', 'POST', { id: b.dataset.tcancel })));
+  bindTimerCancel();
   bindMove();
   bindNow();
   $$('[data-ssp]').forEach(b => b.onclick = () => act(() => api('/api/sendspin/pairing', 'POST', { action: b.dataset.ssp })));

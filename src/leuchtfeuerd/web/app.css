@@ -15,6 +15,9 @@
 .card[data-tier="cyan"]{border-top-color:var(--cyan)}
 .card[data-tier="red"]{border-top-color:var(--danger)}
 .card h3{font-family:var(--font-heading);font-weight:700;font-size:var(--title-s);letter-spacing:var(--title-track);text-transform:uppercase;color:var(--fg0)}
+/* Teil einer Karte mit eigener Überschrift (Timer, Schlummertimer) */
+.card [role="group"]:has(>.part){display:flex;flex-direction:column;gap:.6rem;padding-top:.8rem;border-top:1px solid var(--bg2)}
+.part{margin:0;font-size:.9rem;font-weight:700}
 .card p,.hint{color:var(--fg3);font-size:.85rem}
 .row{display:flex;align-items:center;gap:.7rem;flex-wrap:wrap}
 .row.between{justify-content:space-between}
@@ -34,7 +37,7 @@
 .chips{display:flex;flex-wrap:wrap;gap:.4rem}
 .alarm{display:grid;gap:.9rem 1.2rem;grid-template-columns:repeat(2,minmax(0,1fr));align-items:end}
 .alarm .wide{grid-column:1/-1}
-.time-in{font-family:var(--font-heading);font-weight:700;font-size:1.7rem;width:10rem;max-width:100%;padding-right:.4rem;letter-spacing:.04em}
+.time-in{font-family:var(--font-heading);font-weight:700;font-size:1.7rem;width:auto;min-width:10rem;max-width:100%;padding-right:.4rem;letter-spacing:.04em}
 .vol{width:100%}
 .log{white-space:pre-wrap;word-break:break-all;background:var(--bg-hard);border:1px solid var(--bg2);padding:.7rem .9rem;font-family:var(--font-mono);font-size:.72rem;color:var(--fg2);max-height:22rem;overflow:auto}
 .log.log-code{white-space:pre;word-break:normal;overflow-x:auto}
@@ -77,6 +80,8 @@ textarea.input.mono{font-family:var(--font-mono);font-size:.78rem}
 /* Die Speichern-Leiste ersetzt die Knöpfe der einzelnen Karten */
 .card-save{display:none!important}
 body:has(#savebar:not([hidden])) .app{padding-bottom:6rem}
+/* Meldungen stehen über der Speichern-Leiste. Am Handy hat sie zwei Zeilen und liegt über den Reitern (Kante rechnet mit einer) */
+@media (max-width:600px){:root:has(#savebar:not([hidden])){--bar-h:8rem}}
 .set-subs{margin-bottom:1.2rem}
 #restart:not(:empty){margin-bottom:1.2rem}
 .presets{margin-top:.4rem}

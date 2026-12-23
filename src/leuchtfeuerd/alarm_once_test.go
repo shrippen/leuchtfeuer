@@ -145,3 +145,17 @@ func TestEnableAlarm(t *testing.T) {
 		t.Error("unbekannter Wecker angenommen")
 	}
 }
+
+// Der Status nennt die Zeit jedes aktiven Weckers, nicht nur des frühesten.
+func TestAlarmTimes(t *testing.T) {
+	ta := onceApp(t, "2026-10-01 20:00:00", "2026-10-03")
+	ta.st.Update(func(s *Settings) {
+		s.Alarms = append(s.Alarms, Alarm{ID: "b", Enabled: true, Time: "06:00"}, Alarm{ID: "c", Time: "05:00"})
+	})
+	want := ringTimes{s0(ta): "2026-10-03T07:00:00+02:00", "b": "2026-10-02T06:00:00+02:00"}
+	if got := ta.sch.AlarmTimes(); !reflect.DeepEqual(got, want) {
+		t.Errorf("%v statt %v", got, want)
+	}
+}
+
+func s0(ta *testApp) string { return ta.st.Snapshot().Alarms[0].ID }

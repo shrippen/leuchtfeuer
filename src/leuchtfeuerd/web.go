@@ -66,6 +66,7 @@ type statusResp struct {
 	NextAlarm  string          `json:"nextAlarm"`
 	NextName   string          `json:"nextAlarmName"`
 	NextID     string          `json:"nextAlarmId"`
+	AlarmTimes ringTimes       `json:"alarmTimes"` // nächster Weckzeitpunkt je Wecker
 	Timers     []timerView     `json:"timers"`
 	Wifi       wifiStatus      `json:"wifi"`
 	Sys        sysStatus       `json:"sys"`
@@ -137,6 +138,7 @@ func (w *webServer) status() statusResp {
 	if t, n := a.sch.NextAlarm(); !t.IsZero() {
 		s.NextAlarm, s.NextName, s.NextID = t.Format(time.RFC3339), n.Name, n.ID
 	}
+	s.AlarmTimes = a.sch.AlarmTimes()
 	s.Timers = []timerView{} // nie null ausliefern: die Oberfläche geht von Listen aus
 	for _, t := range set.Timers {
 		rem := int(t.End.Sub(a.clock()).Seconds())
