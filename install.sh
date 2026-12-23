@@ -215,7 +215,7 @@ password. If you set none, a random one is generated on the first install and sh
 existing one is kept. You can change it later in the web interface (System > Web password) or with scripts/set-web-password.sh." \
        "Die Weboberfläche (http://$IP/) ist durch eine Anmeldeseite geschützt. Der Lautsprecher speichert nur einen gesalzenen
 Hash des Passworts. Ohne Eingabe wird bei der Erstinstallation ein zufälliges erzeugt und am Ende angezeigt; bei einem
-Update bleibt das vorhandene. Du kannst es später in der Weboberfläche (Einstellungen) oder mit
+Update bleibt das vorhandene. Du kannst es später in der Weboberfläche (System > Web-Passwort) oder mit
 scripts/set-web-password.sh ändern."
   ask_web_password WEBPASS
 fi
