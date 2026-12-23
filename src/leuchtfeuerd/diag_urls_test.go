@@ -91,15 +91,21 @@ func TestDiagShortensAddresses(t *testing.T) {
 
 func TestShortenURLs(t *testing.T) {
 	for in, want := range map[string]string{
-		`"HTTPS://a.example/x?k=1"`:                     `"https://a.example/…"`,
-		`a 'http://b.example/x y' c`:                    `a 'http://b.example/…' c`,
-		`http://ich:geheim@a.example:8000 und weiter`:   `http://a.example:8000/…`,
-		`"http://ich:12/x@a.example"} http://b.example`: `"(entfernt)`, // 12 ist das Passwort, kein Port
-		`Rechner 10.0.0.2:8123, 12:30 Uhr, a@b.example`: `Rechner 10.0.0.2:8123, 12:30 Uhr, a@b.example`,
-		`http://10.0.0.2:8123 nicht erreichbar`:         `http://10.0.0.2:8123/…`,
-		`http://ich:ge heim@a.example`:                  `(entfernt)`,
-		"http://a.example/x\nzweite Zeile":              "http://a.example/…\nzweite Zeile",
-		`"http://a.example/1", "http://b.example/2"`:    `"http://a.example/…", "http://b.example/…"`,
+		`"HTTPS://a.example/x?k=1"`:                                                 `"https://a.example/…"`,
+		`a 'http://b.example/x y' c`:                                                `a 'http://b.example/…' c`,
+		`http://ich:geheim@a.example:8000 und weiter`:                               `http://a.example:8000/… und weiter`,
+		`"http://ich:12/x@a.example"} http://b.example`:                             `"(entfernt)`, // 12 ist das Passwort, kein Port
+		`Rechner 10.0.0.2:8123, 12:30 Uhr, a@b.example`:                             `Rechner 10.0.0.2:8123, 12:30 Uhr, a@b.example`,
+		`parse "https://ich:12\"geheim@k.example/a.ics": net/url: invalid userinfo`: `parse "(entfernt)`,
+		`parse "https://k.example/a\"b/geheim%zz.ics": invalid URL escape "%zz"`:    `parse "(entfernt)`,
+		`{"contentId":"https://a.example/x\"geheim"} danach`:                        `{"contentId":"https://a.example/…"} danach`,
+		`msg="{\"url\":\"http://a.example/x\\\"geheim\",\"t\":1}"`:                  `msg="{\"url\":\"http://a.example/…\",\"t\":1}"`,
+		`parse "https://ich: :geheim": invalid port ": :geheim" after host`:         `parse "(entfernt)`,
+		`'http://a.example/it's?key=geheim' x`:                                      `'http://a.example/…' x`,
+		`http://10.0.0.2:8123 nicht erreichbar`:                                     `http://10.0.0.2:8123/… nicht erreichbar`,
+		`http://ich:ge heim@a.example`:                                              `(entfernt)`,
+		"http://a.example/x\nzweite Zeile":                                          "http://a.example/…\nzweite Zeile",
+		`"http://a.example/1", "http://b.example/2"`:                                `"http://a.example/…", "http://b.example/…"`,
 	} {
 		if got := string(shortenURLs([]byte(in))); got != want {
 			t.Errorf("%s: %s statt %s", in, got, want)
@@ -109,7 +115,7 @@ func TestShortenURLs(t *testing.T) {
 
 // Geheimnisse der config auch dort, wo jemand sie von Hand eingerückt, auskommentiert oder exportiert hat
 func TestDiagHidesConfigSecrets(t *testing.T) {
-	for _, line := range []string{`ACME_DNS_TOKEN="geheim"`, `# ACME_DNS_TOKEN="geheim"`, "\tACME_DNS_TOKEN=geheim", `export MQTT_PASS=geheim`, `ACME_DNS_USER="geheim"`} {
+	for _, line := range []string{`ACME_DNS_TOKEN="geheim"`, `# ACME_DNS_TOKEN="geheim"`, "\tACME_DNS_TOKEN=geheim", `export MQTT_PASS=geheim`, `ACME_DNS_USER="geheim"`, `# ACME_NETCUP_CUSTOMER="1"  ACME_NETCUP_PASSWORD="geheim"   nur netcup`, `A="1"; MQTT_PASS2=geheim`} {
 		if out := string(hideSecrets([]byte(line + "\nDEVICE_NAME=\"A\"\n"))); strings.Contains(out, "geheim") || !strings.Contains(out, `DEVICE_NAME="A"`) {
 			t.Errorf("%s: %s", line, out)
 		}

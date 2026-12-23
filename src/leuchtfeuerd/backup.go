@@ -172,7 +172,8 @@ func restartAllServices() {
 	}
 }
 
-var secretKeys = regexp.MustCompile(`(?m)^([ \t]*(?:#[# \t]*)?(?:export[ \t]+)?(?:WEB_PASSWORD_HASH|WEB_PASSWORD|UPDATE_PUBKEY|[A-Z_]*(?:PASS|SECRET|TOKEN|KEY|USER)[A-Z_]*)=).*$`)
+// Ab dem ersten Geheimnis fällt der Rest der Zeile weg, auch in Kommentaren: # NAME="x"  PASSWORT="…"
+var secretKeys = regexp.MustCompile(`(?m)([A-Z0-9_]*(?:PASS|SECRET|TOKEN|KEY|USER)[A-Z0-9_]*=).*$`)
 
 func hideSecrets(b []byte) []byte { return secretKeys.ReplaceAll(b, []byte("${1}\""+removed+"\"")) }
 
