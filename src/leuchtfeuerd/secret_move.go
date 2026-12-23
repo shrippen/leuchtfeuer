@@ -62,7 +62,7 @@ func putMQTT(w *webServer, r *http.Request) error {
 		same := strings.EqualFold(v.Host, s.MQTT.Host)
 		switch {
 		case v.Pass != "":
-		case same: // leer = unverändert
+		case same, v.Host == "": // leer = unverändert
 			v.Pass = s.MQTT.Pass
 		case v.User != "" && s.MQTT.Pass != "":
 			moved = errText("Anderer Rechner: bitte das MQTT-Passwort noch einmal eingeben", "Different computer: please enter the MQTT password again")

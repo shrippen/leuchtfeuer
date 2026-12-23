@@ -39,6 +39,7 @@ func TestSecretStaysWithAddress(t *testing.T) {
 		{"MQTT anderer Rechner ohne Passwort", "mqtt", `{"enabled":true,"host":"10.0.0.9","user":"u"}`, false},
 		{"MQTT anderer Rechner mit Passwort", "mqtt", `{"enabled":true,"host":"10.0.0.9","user":"u","pass":"neu"}`, true},
 		{"MQTT anderer Rechner ohne Anmeldung", "mqtt", `{"enabled":true,"host":"10.0.0.9"}`, true},
+		{"MQTT Adresse geleert", "mqtt", `{"enabled":false,"host":"","user":"u"}`, true},
 		{"MQTT gleicher Rechner", "mqtt", `{"enabled":true,"host":"192.168.1.10","port":8883,"user":"u"}`, true},
 	}
 	for _, c := range cases {
@@ -55,6 +56,25 @@ func TestSecretStaysWithAddress(t *testing.T) {
 		s := ta.st.Snapshot()
 		if s.MQTT.Host == "10.0.0.9" && s.MQTT.Pass == "geheim" || strings.Contains(s.HA.URL, "10.0.0.9") && s.HA.Token == "geheim" {
 			t.Errorf("%s: altes Geheimnis an neuer Adresse", c.name)
+		}
+	}
+}
+
+// Von einer Fehlerseite kommt nur die Meldung mit, die Home Assistant selbst schreibt: Die Adresse ist frei wählbar, der Rest
+// könnte von irgendeinem Gerät im Heimnetz sein.
+func TestHAErrorHidesPage(t *testing.T) {
+	cases := []struct{ page, want string }{
+		{"INTERNE SEITE", "Home Assistant /api/template: 400 Bad Request"},
+		{`{"message":"Error rendering template: x"}`, "Home Assistant /api/template: 400 Bad Request: Error rendering template: x"},
+	}
+	for _, c := range cases {
+		srv := httptest.NewServer(http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) {
+			http.Error(rw, c.page, http.StatusBadRequest)
+		}))
+		_, err := newHA(srv.Client(), HASettings{URL: srv.URL, Token: "x"}).template(t.Context(), "x")
+		srv.Close()
+		if err == nil || err.Error() != c.want {
+			t.Errorf("Meldung %v, erwartet %q", err, c.want)
 		}
 	}
 }

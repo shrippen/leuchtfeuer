@@ -29,7 +29,7 @@ func haTestServer(t *testing.T, templateStatus int) *httptest.Server {
 	mux.HandleFunc("/api/template", auth(func(w http.ResponseWriter, r *http.Request) {
 		if templateStatus != http.StatusOK {
 			w.WriteHeader(templateStatus)
-			io.WriteString(w, "nope")
+			io.WriteString(w, `{"message":"nope"}`)
 			return
 		}
 		io.WriteString(w, "3\n")

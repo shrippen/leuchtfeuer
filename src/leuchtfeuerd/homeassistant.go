@@ -60,9 +60,21 @@ func (c haClient) post(ctx context.Context, path string, body any) ([]byte, erro
 		return nil, err
 	}
 	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("Home Assistant %s: %s %s", path, resp.Status, strings.TrimSpace(string(out)))
+		return nil, fmt.Errorf("Home Assistant %s: %s%s", path, resp.Status, haReason(out))
 	}
 	return out, nil
+}
+
+// haReason liefert die Meldung, die Home Assistant einem Fehler mitgibt ({"message": …}), z. B. zu einer falschen Vorlage.
+// Jede andere Antwort bleibt weg: Unter der eingetragenen Adresse kann irgendein Gerät im Heimnetz stehen.
+func haReason(page []byte) string {
+	var v struct {
+		Message string `json:"message"`
+	}
+	if json.Unmarshal(page, &v) != nil || v.Message == "" {
+		return ""
+	}
+	return ": " + v.Message
 }
 
 func (c haClient) template(ctx context.Context, tpl string) (string, error) {
