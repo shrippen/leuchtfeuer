@@ -57,7 +57,7 @@ Wo nichts anderes steht, in frischer Sitzung nachgestellt. Belege unter `~/.cach
 - **Erwartet:** Die Seite bleibt stehen.
 - **Beleg:** jonas/actions.log Z. 80–86, Bild 31, 32
 - **Einordnung:** Auch in 1.0.4.
-- **Status:** behoben in #132, noch nicht gemergt
+- **Status:** behoben in #132
 
 ### Q1-02 Nach „Speichern“, „Verwerfen“, „Timer abbrechen“ und „Löschen“ (Tasten) verliert die Tastatur ihre Stelle
 
@@ -67,7 +67,7 @@ Wo nichts anderes steht, in frischer Sitzung nachgestellt. Belege unter `~/.cach
 - **Erwartet:** Die Stelle bleibt oder rückt zum Nachbarn.
 - **Beleg:** miriam/actions.log Z. 382, 615, 632, 652, 656, 668
 - **Einordnung:** #119 behandelt das Neuzeichnen, diese Fälle nicht. Beim Aussetzen bleibt die Stelle inzwischen.
-- **Status:** offen
+- **Status:** behoben in #142
 
 ### Q1-03 Wecker klingen für den Vorleser alle gleich
 
@@ -77,7 +77,7 @@ Wo nichts anderes steht, in frischer Sitzung nachgestellt. Belege unter `~/.cach
 - **Erwartet:** Name und Uhrzeit des Weckers gehören dazu.
 - **Beleg:** miriam/tabs.log
 - **Einordnung:** Ebenso ohne Namen: Sender, Briefing-Bausteine, Filter.
-- **Status:** offen
+- **Status:** behoben in #143
 
 ### Q1-04 Ein neuer Wecker entsteht außerhalb des Bilds und ohne Meldung
 
@@ -86,7 +86,7 @@ Wo nichts anderes steht, in frischer Sitzung nachgestellt. Belege unter `~/.cach
 - **Gesehen:** „Wecker hinzufügen“ steht ganz unten, der neue Wecker weiter oben; zu merken ist nur „Ungespeicherte Änderungen“.
 - **Erwartet:** Der neue Wecker ist zu sehen und die Stelle springt dorthin.
 - **Beleg:** miriam/actions.log Z. 13; renate/actions.log Z. 11–31
-- **Status:** offen
+- **Status:** behoben in #143
 
 ### Q1-05 Nach dem Speichern ist nicht zu sehen, wann der eigene Wecker klingelt
 
@@ -95,7 +95,7 @@ Wo nichts anderes steht, in frischer Sitzung nachgestellt. Belege unter `~/.cach
 - **Gesehen:** Die Meldung sagt nur „Gespeichert“. Die Übersicht nennt nur den frühesten Wecker („Drehtag · Do., 05:45“); der neue um 06:00 fehlt dort.
 - **Erwartet:** „Klingelt morgen um 06:00“.
 - **Beleg:** renate Bild 12, 14; Bild 42 erst nach dem Aussetzen des früheren Weckers
-- **Status:** offen
+- **Status:** behoben in #143
 
 ### Q1-06 Timer und Schlummertimer sind auf der Übersicht nicht zu unterscheiden
 
@@ -104,7 +104,7 @@ Wo nichts anderes steht, in frischer Sitzung nachgestellt. Belege unter `~/.cach
 - **Gesehen:** „15 min“, „30 min“ und „60 min“ stehen zweimal untereinander.
 - **Erwartet:** Klar getrennt, auch für den Vorleser.
 - **Beleg:** renate/actions.log Z. 33–43
-- **Status:** offen
+- **Status:** behoben in #143
 
 ### Q1-07 Die Ruhezeit ist schwer zu finden, „Nachtmodus“ führt in die Irre
 
@@ -114,7 +114,7 @@ Wo nichts anderes steht, in frischer Sitzung nachgestellt. Belege unter `~/.cach
 - **Erwartet:** Bei „nachts leise“ landet man richtig.
 - **Beleg:** renate/actions.log Z. 46–72, Bild 21, 28
 - **Einordnung:** Vorhanden, aber nicht auffindbar.
-- **Status:** offen
+- **Status:** behoben in #141
 
 ### Q1-08 Hilfetexte ragen am Handy aus dem Bild
 
@@ -124,7 +124,7 @@ Wo nichts anderes steht, in frischer Sitzung nachgestellt. Belege unter `~/.cach
 - **Erwartet:** Ganz lesbar.
 - **Beleg:** renate Bild 21; runde-1b/jonas Bild 34
 - **Einordnung:** Der Baustein kommt aus Kante; dort zu beheben.
-- **Status:** offen
+- **Status:** behoben in #144
 
 ### Q1-09 Snapcast lässt sich einschalten, läuft aber nie
 
@@ -134,7 +134,7 @@ Wo nichts anderes steht, in frischer Sitzung nachgestellt. Belege unter `~/.cach
 - **Erwartet:** Ein Feld für den Server oder ein Hinweis, was fehlt.
 - **Beleg:** runde-1b/jonas Bild 29–32
 - **Einordnung:** Am Code geprüft: Der Server steht nur in der Datei `config` (`SNAPCAST_SERVER`); in der Oberfläche fehlt das Feld.
-- **Status:** offen
+- **Status:** behoben in #141
 
 ### Q1-10 Der Gerätename gilt nicht für den Namen im Router
 
@@ -143,7 +143,7 @@ Wo nichts anderes steht, in frischer Sitzung nachgestellt. Belege unter `~/.cach
 - **Gesehen:** Nach „Workshop“ bleibt „leuchtfeuer“ unter Netzwerk stehen, ohne Verweis.
 - **Erwartet:** Ein Verweis oder eine Frage beim Umbenennen.
 - **Beleg:** runde-1b/jonas Bild 18, 21
-- **Status:** offen
+- **Status:** behoben in #141
 
 ### Q1-11 „API-Schlüssel anlegen“ bei Home Assistant erzeugt keinen
 
@@ -152,7 +152,7 @@ Wo nichts anderes steht, in frischer Sitzung nachgestellt. Belege unter `~/.cach
 - **Gesehen:** Der Knopf springt nur zur Seite System. Dort lässt sich ein zweiter Schlüssel gleichen Namens anlegen, und die Rückfrage beim Löschen nennt den Namen nicht.
 - **Erwartet:** Schlüssel sofort, doppelte Namen abgefangen, Name in der Rückfrage.
 - **Beleg:** runde-1b/jonas Bild 13–15
-- **Status:** offen
+- **Status:** behoben in #141
 
 ### Q1-12 Verweise auf „System > Access“, die Karte heißt „API keys“
 
@@ -162,7 +162,7 @@ Wo nichts anderes steht, in frischer Sitzung nachgestellt. Belege unter `~/.cach
 - **Erwartet:** Gleiche Namen.
 - **Beleg:** runde-1b/jonas Bild 13
 - **Einordnung:** Steht bei Home Assistant und bei Lautsprechern.
-- **Status:** offen
+- **Status:** behoben in #141
 
 ### Q1-13 „Authorization: Bearer “ ohne Platzhalter
 
@@ -171,7 +171,7 @@ Wo nichts anderes steht, in frischer Sitzung nachgestellt. Belege unter `~/.cach
 - **Gesehen:** Nach „Bearer“ kommt nichts.
 - **Erwartet:** „Bearer <Schlüssel>“.
 - **Beleg:** runde-1b/jonas Bild 15
-- **Status:** offen
+- **Status:** behoben in #141
 
 ### Q1-14 Bei 12-Stunden-Anzeige ist AM/PM abgeschnitten
 
@@ -181,7 +181,7 @@ Wo nichts anderes steht, in frischer Sitzung nachgestellt. Belege unter `~/.cach
 - **Erwartet:** AM oder PM lesbar, sonst klingelt der Wecker zwölf Stunden falsch.
 - **Beleg:** runde-1b/jonas Bild 35
 - **Einordnung:** Nur mit 12-Stunden-Uhr im Browser.
-- **Status:** offen
+- **Status:** behoben in #143
 
 ### Q1-15 Die Liste der Lautsprecher ist gequetscht
 
@@ -190,7 +190,7 @@ Wo nichts anderes steht, in frischer Sitzung nachgestellt. Belege unter `~/.cach
 - **Gesehen:** Adresse und Status in einer schmalen Spalte, dazu rohe Meldungen wie „dial tcp … i/o timeout“.
 - **Erwartet:** Eine Zeile, verständliche Meldung.
 - **Beleg:** runde-1b/jonas Bild 9, 12
-- **Status:** offen
+- **Status:** behoben in #141
 
 ### Q1-16 Eine gescheiterte Gruppe meldet sich nur fünf Sekunden
 
@@ -199,7 +199,7 @@ Wo nichts anderes steht, in frischer Sitzung nachgestellt. Belege unter `~/.cach
 - **Gesehen:** Die Meldung verschwindet, danach ist nichts zu sehen.
 - **Erwartet:** Der Fehler bleibt an der Gruppe stehen.
 - **Beleg:** runde-1b/jonas Bild 11
-- **Status:** offen
+- **Status:** behoben in #141
 
 ### Q1-17 Ausgesetzter Wecker: Datum als „2026-09-17“
 
@@ -208,7 +208,7 @@ Wo nichts anderes steht, in frischer Sitzung nachgestellt. Belege unter `~/.cach
 - **Gesehen:** Kein Wochentag, der Knopf bricht um; die Übersicht sagt nichts vom Aussetzen.
 - **Erwartet:** „Fällt Donnerstag, 17. September, aus“.
 - **Beleg:** miriam/actions.log Z. 621
-- **Status:** offen
+- **Status:** behoben in #143
 
 ### Q1-18 Kein Wort nach „Timer abbrechen“ und „Aussetzen“
 
@@ -217,7 +217,7 @@ Wo nichts anderes steht, in frischer Sitzung nachgestellt. Belege unter `~/.cach
 - **Gesehen:** Es passiert, aber keine Meldung.
 - **Erwartet:** Kurze Bestätigung.
 - **Beleg:** miriam/actions.log Z. 621, 632
-- **Status:** offen
+- **Status:** behoben in #143
 
 ### Q1-19 Nach „Rückgängig“ bleibt „Ungespeicherte Änderungen“
 
@@ -226,7 +226,7 @@ Wo nichts anderes steht, in frischer Sitzung nachgestellt. Belege unter `~/.cach
 - **Gesehen:** Die Belegung ist wieder da, die Leiste bleibt, und beim Seitenwechsel wird gewarnt.
 - **Erwartet:** Nichts mehr offen.
 - **Beleg:** miriam/actions.log Z. 652–660
-- **Status:** offen
+- **Status:** behoben in #142
 
 ### Q1-20 Der erste Besuch ist englisch, auch mit deutschem Browser
 
@@ -235,7 +235,7 @@ Wo nichts anderes steht, in frischer Sitzung nachgestellt. Belege unter `~/.cach
 - **Gesehen:** Die Sprache muss von Hand umgestellt werden.
 - **Erwartet:** Sprache des Browsers.
 - **Beleg:** renate Bild 1
-- **Status:** offen
+- **Status:** behoben in #140
 
 ### Q1-21 Deutsch in der englischen Oberfläche
 
@@ -245,7 +245,7 @@ Wo nichts anderes steht, in frischer Sitzung nachgestellt. Belege unter `~/.cach
 - **Erwartet:** Englisch.
 - **Beleg:** runde-1b/jonas Bild 18, 26
 - **Einordnung:** Name der Sicherungsdatei laut Jonas ebenso; nicht nachgestellt.
-- **Status:** offen
+- **Status:** behoben in #140
 
 ## Nicht bestätigt
 
@@ -262,5 +262,59 @@ Einrichtungsassistent, HTTPS und Passwort. Miriams Vorleser war nachgebildet, ke
 
 ## Vorfälle (Testumgebung)
 
-- Im ersten Lauf konnte der Dienst der Demo ins Netz und das Diagnosepaket enthielt Angaben des Testrechners (behoben in #131, noch nicht gemergt).
+- Im ersten Lauf konnte der Dienst der Demo ins Netz und das Diagnosepaket enthielt Angaben des Testrechners (behoben in #131).
 - Miriam brauchte rund 370 statt 90 Aktionen.
+
+# Nachtest, 23.12.2026, Stand fda112d
+
+Drei neue Tester spielten R1 bis R4, J1, J2, J4 bis J6 und M1 bis M5 auf dem Zweig `entwicklung-1.2`, ohne die Änderungen zu
+kennen. Belege unter `~/.cache/claude/leuchtfeuer-qa/nachtest-1/`.
+
+## Ergebnis
+
+Alle prüfbaren Aufgaben erreicht, zwei davon mit Umweg. Eieruhr und Ruhezeit gelingen Renate jetzt ohne Umweg. Miriam behält nach
+Speichern, Aussetzen und Abbrechen ihre Stelle.
+
+| Aufgabe | Runde 1 | Nachtest |
+|---|---|---|
+| R1, R4 | erreicht | erreicht |
+| R2, R3 | mit Umweg | erreicht |
+| J1 | mit Umweg | mit Umweg: der Name im Router bleibt ein eigenes Feld, jetzt mit Verweis darauf |
+| J2, J5 | erreicht | erreicht |
+| J4 | in der Demo nicht möglich | in der Demo nicht möglich |
+| M1, M3, M4 | erreicht | erreicht |
+| M2 | mit Umweg | mit anderem Umweg: Feiertagskalender steht auf „Keine“ (Q1-22) |
+
+Im Nachtest nicht berührt: Q1-08, Q1-14 (im PR von Hand am Browser geprüft) und bei Q1-09 der Hinweis beim Einschalten.
+
+## Neue Funde
+
+In frischer Sitzung nachgestellt oder auf dem genannten Bild zu sehen, Q1-23 am Code geprüft. Alle **offen**.
+
+| Id | Fund | Art, Stufe | Beleg |
+|---|---|---|---|
+| Q1-22 | „Nicht an Feiertagen“ lässt sich einschalten, obwohl kein Feiertagskalender gewählt ist. Der Wecker klingelt dann an Feiertagen; weder Schalter noch Meldung sagen es. | greift nicht ineinander, mittel | miriam/actions.log Z. 56–60 |
+| Q1-23 | „Jetzt neu starten“ hört beim ersten Dienst auf, der sich nicht neu starten lässt; die übrigen startet er nicht neu, und die Meldung nennt nur den ersten. | Fehler, mittel | jonas Bild 6, 7; `core.js`, `renderRestart` |
+| Q1-24 | „Nachts leiser: Ruhezeit“ auf der Übersicht sieht tagsüber gleich aus, ob die Ruhezeit an oder aus ist. | unverständlich, mittel | renate Bild 1, 16, 26 |
+| Q1-25 | In der Senderliste gehört „spielt“ für den Vorleser nicht zum Sender; nach „Abspielen“ kommt keine Meldung. | fehlt in der Oberfläche, mittel | miriam/actions.log Z. 97 |
+| Q1-26 | Solange eine Änderung ungespeichert ist, sagt kein Wecker mehr, wann er klingelt, auch kein unveränderter. Ein neuer behält als Titel „07:00“, bis er gespeichert ist. | Reibung, niedrig | miriam/actions.log Z. 18–59, 119–121 |
+| Q1-28 | Enter im Namensfeld des Timers startet ihn nicht. | Reibung, niedrig | miriam/actions.log Z. 116, 126 |
+| Q1-29 | Den Feiertagskalender ändern zählt als zwei ungespeicherte Änderungen. | Fehler, niedrig | miriam/actions.log Z. 67–70 |
+| Q1-30 | Bundesländer stehen nur als Kürzel da („DE-HH“). | unverständlich, niedrig | miriam/actions.log Z. 62–68 |
+| Q1-31 | Beim Speichern eines Weckers sagt nichts, dass vorher schon ein anderer klingelt. | Reibung, niedrig | renate Bild 9, 23 |
+| Q1-32 | Neue API-Schlüssel haben „full“ vorgewählt. „API-Schlüssel anlegen“ bei Home Assistant legt ohne Hinweis einen zweiten an, wenn es schon einen gibt. | Reibung, niedrig | jonas Bild 8, 11, 16, 20 |
+| Q1-33 | Die Karte der API-Schlüssel nennt keine Adresse, die ein Skript abfragen könnte. | fehlt in der Oberfläche, niedrig | jonas Bild 8 |
+| Q1-34 | „Gemeinsam spielen“ sagt nicht, welcher Lautsprecher führt. | unverständlich, niedrig | jonas Bild 13, 14 |
+| Q1-35 | Am Handy sind Sendernamen und Adressen abgeschnitten. | Reibung, niedrig | renate Bild 19 |
+
+## Nicht bestätigt
+
+- Alter Titel nach dem Senderwechsel, springende Restzeiten, „no PID“ beim Neustart, deutsches WLAN-Protokoll (Renate, Jonas): liegen an der Demo; das Programm setzt Titel und Sprache richtig.
+- Sicherung ohne Bluetooth und Spotify (Jonas): In der Demo gibt es diese Dateien nicht.
+- Gleiche Namen „Mo“, „Nicht an Feiertagen“ je Wecker (Miriam): Sie stehen in einer Gruppe mit Namen und Uhrzeit des Weckers.
+- Q1-27, nach „Löschen“ liest der Vorleser den ganzen Nachbarwecker vor (Miriam): Das Testwerkzeug gab die ganze Karte aus; ihr Name für Vorleser ist nur „Wecker, 06:30“.
+- Doppelte Geräte durch MQTT und Integration, Schlummertimer weit vom Radio (Jonas, Renate): Fragen und Wünsche, kein Fehler.
+
+## Vorfälle
+
+Keine.
