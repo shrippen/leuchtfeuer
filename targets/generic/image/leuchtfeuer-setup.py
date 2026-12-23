@@ -222,7 +222,8 @@ class Setup:
         if bad:
             return bad
         if not new and not self.speaker.check_password(password):
-            return "Wrong password.", "Falsches Passwort."
+            return "Wrong password, or sign-in is locked after too many attempts (then wait up to an hour).", \
+                "Falsches Passwort, oder die Anmeldung ist nach zu vielen Versuchen gesperrt (dann bis zu einer Stunde warten)."
         self.answer = {**wifi, "name": name, "password": password} if new else wifi
         self.phase = "join" if self.wifi_dev else "install"
         self.arrived.set()

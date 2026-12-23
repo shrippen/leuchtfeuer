@@ -60,6 +60,9 @@ func checkLocked(t *testing.T, want string) {
 			t.Errorf("%s: %d %s", body, rw.Code, rw.Body)
 		}
 	}
+	if len(l.fails) != 0 { // sonst hieße es bald „zu viele Versuche“ statt, wie man ein Passwort setzt
+		t.Error("ohne Passwort zählen Versuche für die Sperre")
+	}
 }
 
 // Bis 1.0.4 stand das erzeugte Passwort im Protokoll; es darf das Gerät von dort nicht verlassen.
