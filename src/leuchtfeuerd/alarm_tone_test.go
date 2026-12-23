@@ -73,6 +73,7 @@ func TestTimerSurvivesOutputChange(t *testing.T) {
 	if err := ta.out.Set("card:vc4hdmi"); err != nil {
 		t.Fatal(err)
 	}
+	ta.sch.tick()
 	if ta.pl.kind != "timer" || ta.pl.name != "Tee" {
 		t.Fatalf("Timer verstummt: %+v", ta.pl)
 	}
@@ -81,14 +82,111 @@ func TestTimerSurvivesOutputChange(t *testing.T) {
 // „Stopp“ in der Wiedergabe beendet den klingelnden Wecker, sonst finge der Ton gleich wieder an.
 func TestStopEndsRingingAlarm(t *testing.T) {
 	ta := ringing(t)
-	mux := (&webServer{app: ta.app}).newMux()
-	rec := httptest.NewRecorder()
-	mux.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/api/radio/stop", strings.NewReader("{}")))
-	if rec.Code != http.StatusOK {
-		t.Fatalf("Antwort %d: %s", rec.Code, rec.Body)
-	}
+	postStop(t, ta)
 	ta.sch.tick()
 	if ta.pl.kind != "" || ta.sch.State().Active {
 		t.Fatalf("klingelt weiter: %+v", ta.pl)
+	}
+}
+
+func postStop(t *testing.T, ta *testApp) {
+	t.Helper()
+	rec := httptest.NewRecorder()
+	(&webServer{app: ta.app}).newMux().ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/api/radio/stop", strings.NewReader("{}")))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("Antwort %d: %s", rec.Code, rec.Body)
+	}
+}
+
+// Hat jemand während des Klingelns ein Radio gestartet, bleibt es nach dessen Ende still.
+func TestAlarmToneStaysReplaced(t *testing.T) {
+	ta := ringing(t)
+	ta.pl.PlayURL("radio", "Sender", "http://x")
+	ta.sch.tick()
+	postStop(t, ta)
+	ta.sch.tick()
+	if ta.pl.kind != "" {
+		t.Fatalf("Weckton kommt zurück: %+v", ta.pl)
+	}
+}
+
+// Ein Wecker mit Sender verdrängt ein von Hand gestartetes Radio nicht.
+func TestAlarmStreamLeavesOthersAlone(t *testing.T) {
+	ta := ringing(t)
+	ta.sch.run.stream, ta.sch.run.tone = true, false
+	ta.pl.PlayURL("radio", "Sender", "http://x")
+	ta.sch.tick()
+	if ta.pl.kind != "radio" {
+		t.Fatalf("Radio verdrängt: %+v", ta.pl)
+	}
+}
+
+// „Stopp“ beendet den Wecker auch, wenn der Ton gerade abgebrochen ist oder das Briefing spielt.
+func TestStopEndsAlarmWithoutTone(t *testing.T) {
+	for _, kind := range []string{"", "briefing"} {
+		ta := ringing(t)
+		ta.pl.Stop()
+		ta.pl.kind = kind
+		postStop(t, ta)
+		if kind == "briefing" {
+			ta.pl.Stop() // hier läuft kein echtes Briefing, das seinen Ton selbst beendet
+		}
+		ta.sch.tick()
+		if ta.pl.kind != "" || ta.sch.State().Active {
+			t.Fatalf("%q: klingelt weiter: %+v", kind, ta.pl)
+		}
+	}
+}
+
+// racePlayer stoppt den Wecker genau dann, wenn der Ton neu beginnt.
+type racePlayer struct {
+	*fakePlayer
+	stop func()
+}
+
+func (p *racePlayer) PlayTone(kind, name string, seq []note, repeat bool) {
+	if stop := p.stop; stop != nil {
+		p.stop = nil
+		stop()
+	}
+	p.fakePlayer.PlayTone(kind, name, seq, repeat)
+}
+
+func TestAlarmStoppedWhileToneStarts(t *testing.T) {
+	ta := ringing(t)
+	ta.pl.Stop()
+	ta.app.pl = &racePlayer{fakePlayer: ta.pl, stop: func() { ta.sch.StopAlarm() }}
+	ta.sch.tick()
+	if ta.pl.kind != "" {
+		t.Fatalf("Ton ohne Wecker: %+v", ta.pl)
+	}
+}
+
+// Der Timer klingelt eine Minute, auch wenn die Ausgabe erst später bereit ist; Beenden wirkt auch dazwischen.
+func TestTimerToneRestarts(t *testing.T) {
+	ta := newTestApp(t, "2026-10-05 07:00:00")
+	ring := func() {
+		ta.sch.fireTimer(Timer{ID: "t"}) // ohne Namen
+		ta.pl.Stop()
+	}
+	ring()
+	ta.sch.tick()
+	if ta.pl.kind != "timer" {
+		t.Fatalf("Timer verstummt: %+v", ta.pl)
+	}
+	ta.at("2026-10-05 07:01:01")
+	ta.sch.tick()
+	if ta.pl.kind != "" {
+		t.Fatalf("Timer klingelt nach einer Minute weiter: %+v", ta.pl)
+	}
+	for name, stop := range map[string]func(){
+		"beenden": func() { ta.sch.DismissTimer() }, "abbrechen": func() { ta.sch.CancelTimer("*") }, "Stopp": func() { postStop(t, ta) },
+	} {
+		ring()
+		stop()
+		ta.sch.tick()
+		if ta.pl.kind != "" {
+			t.Fatalf("%s: Timer klingelt weiter: %+v", name, ta.pl)
+		}
 	}
 }

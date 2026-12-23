@@ -299,16 +299,7 @@ func (w *webServer) playRoutes(mux *http.ServeMux) {
 		}
 		return a.PlayStream(v.Name, v.URL, v.UUID)
 	})
-	post("/api/radio/stop", func(r *http.Request) error { // stoppt auch ein laufendes Briefing
-		if a.brief != nil {
-			a.brief.Stop()
-		}
-		if kind, _, _, _ := a.pl.Info(); kind == "alarm" { // nur angehalten, finge der Weckton gleich wieder an
-			return a.Do("alarm_stop")
-		}
-		a.pl.Stop()
-		return nil
-	})
+	post("/api/radio/stop", func(r *http.Request) error { a.sch.StopPlayback(); return nil })
 	post("/api/alarm/stop", func(r *http.Request) error { return a.Do("alarm_stop") })
 	post("/api/alarm/snooze", func(r *http.Request) error { return a.Do("alarm_snooze") })
 	// Sendersuche

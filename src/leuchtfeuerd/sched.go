@@ -40,6 +40,10 @@ type scheduler struct {
 	tdone     map[string]bool
 	tlocal    *time.Location
 
+	// klingelnder Timer (ring.go): Name und Ende, null = keiner
+	timerRing  string
+	timerUntil time.Time
+
 	// Schlummertimer: zu diesem Zeitpunkt leiser werden und alles anhalten
 	sleepEnd  time.Time
 	sleepBusy bool
@@ -101,6 +105,7 @@ func (s *scheduler) tick() {
 			s.ring(run.Alarm, run.due, true)
 		}
 	}
+	s.checkTimerTone()
 	s.forgetPast(set.Alarms, now)
 	s.ringDue(set, now)
 	// Schlummertimer
@@ -201,9 +206,14 @@ func (s *scheduler) checkAlarmStream(r *alarmRun) {
 	kind, _, state, _ := s.app.pl.Info()
 	why := ""
 	switch {
-	case kind != "alarm":
+	case kind == "":
 		why = "Stream beendet"
-	case kind == "alarm" && state != "playing" && s.app.clock().Sub(at) > alarmStreamWait:
+	case kind == "timer" || kind == "briefing":
+		return
+	case kind != "alarm":
+		s.dropAlarmSound(r)
+		return
+	case state != "playing" && s.app.clock().Sub(at) > alarmStreamWait:
 		why = "Stream startet nicht"
 	}
 	if why == "" {
@@ -215,27 +225,6 @@ func (s *scheduler) checkAlarmStream(r *alarmRun) {
 	log.Printf("Wecker %q: %s, Ersatzton", r.Name, why)
 	s.playTone(r)
 	s.app.emit("alarm", map[string]any{"name": r.Name, "state": "ringing", "fallback": true})
-}
-
-func (s *scheduler) playTone(r *alarmRun) {
-	s.mu.Lock()
-	r.tone = true
-	s.mu.Unlock()
-	s.app.pl.PlayTone("alarm", r.Name, toneAlarm, true)
-}
-
-// checkAlarmTone: Der Signalton beginnt neu, wenn er abbricht, bevor der Wecker gestoppt wurde (Ausgabe gewechselt,
-// Bluetooth-Lautsprecher weg). Spielt inzwischen etwas anderes, bleibt es dabei.
-func (s *scheduler) checkAlarmTone(r *alarmRun) {
-	s.mu.Lock()
-	need := r.Ringing && r.tone && s.run == r
-	s.mu.Unlock()
-	if !need {
-		return
-	}
-	if kind, _, _, _ := s.app.pl.Info(); kind == "" {
-		s.playTone(r)
-	}
 }
 
 // BriefingDone: Das Weck-Briefing ist zu Ende. Mit einem Anschluss-Sender spielt der als Weckton weiter (mit Ersatz),
@@ -628,25 +617,14 @@ func (s *scheduler) CancelTimer(id string) {
 		}
 		st.Timers = keep
 	}))
-	if k, _, _, _ := s.app.pl.Info(); k == "timer" {
-		s.app.pl.Stop()
-		s.app.led.Off()
-	}
+	s.DismissTimer()
 }
 
 func (s *scheduler) fireTimer(t Timer) {
 	log.Printf("Timer %q abgelaufen", t.Name)
-	s.app.pl.PlayTone("timer", t.Name, toneTimer, true)
+	s.ringTimer(t.Name)
 	s.app.led.Animate("timer", true)
 	s.app.emit("timer", map[string]any{"name": t.Name, "state": "finished"})
-	// Ton nach 60 s von selbst beenden; Timer aus der Liste nehmen
-	go func() {
-		time.Sleep(60 * time.Second)
-		if k, n, _, _ := s.app.pl.Info(); k == "timer" && n == t.Name {
-			s.app.pl.Stop()
-			s.app.led.Off()
-		}
-	}()
 	logSave("Timer", s.app.st.Update(func(st *Settings) {
 		var keep []Timer
 		for _, x := range st.Timers {
@@ -656,16 +634,6 @@ func (s *scheduler) fireTimer(t Timer) {
 		}
 		st.Timers = keep
 	}))
-}
-
-// DismissTimer beendet einen klingelnden Timer.
-func (s *scheduler) DismissTimer() bool {
-	if k, _, _, _ := s.app.pl.Info(); k == "timer" {
-		s.app.pl.Stop()
-		s.app.led.Off()
-		return true
-	}
-	return false
 }
 
 // checkAlarms vergibt fehlende Ids und hält Werte in Grenzen; ein ungültiges Aussetz-Datum entfällt.
