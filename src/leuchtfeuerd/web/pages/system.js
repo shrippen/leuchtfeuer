@@ -27,11 +27,8 @@ function httpsStatusHTML() {
   if (!h.notAfter) return `<p class="mono small">${T('Fetching the certificate from Let\'s Encrypt …', 'Zertifikat wird bei Let\'s Encrypt abgeholt …')}</p>`;
   return ok;
 }
-function viewSystem() {
-  const sl = CFG.settings.syslog || {};
-  const HS = CFG.https || {};
-  return `<div class="grid">
-  <div class="card" data-tier="yellow"><h3>${T('API keys', 'API-Schlüssel')}${hp('apikey')}</h3>
+function apiKeysHTML() {
+  return `<div class="card" data-tier="yellow"><h3>${T('API keys', 'API-Schlüssel')}${hp('apikey')}</h3>
     <p>${T('For Home Assistant, scripts, other speakers and Prometheus: header "Authorization: Bearer <key>". "read" may only read (status, metrics). Keys cannot manage access. See docs/API.md.', 'Für Home Assistant, Skripte, andere Lautsprecher und Prometheus: Kopfzeile „Authorization: Bearer <Schlüssel>“. „lesen“ darf nur lesen (Status, Metriken). Schlüssel können den Zugang nicht verwalten. Siehe docs/API.md.')}</p>
     ${newToken ? `<div class="callout"><b>${T('New key - shown only now:', 'Neuer Schlüssel - nur jetzt sichtbar:')}</b><div class="log" id="tk-new">${esc(newToken)}</div><div class="row"><button class="btn btn-outline btn-sm" id="tk-copy">${ico('copy')}${T('Copy', 'Kopieren')}</button></div></div>` : ''}
     <div class="list" id="tk-list">${tokensList ? tokensList.map(k => `<div class="item"><div><div class="t">${esc(k.name)} <span class="pill" data-state="${k.scope === 'full' ? 'pending' : 'applied'}">${k.scope === 'full' ? T('full', 'voll') : T('read', 'lesen')}</span></div>
@@ -39,18 +36,24 @@ function viewSystem() {
       <button class="btn btn-outline btn-sm" data-tkdel="${esc(k.id)}" aria-label="${tt('Delete', 'Löschen')}">${ico('trash')}</button></div>`).join('') || `<p class="small">${T('No keys.', 'Keine Schlüssel.')}</p>` : `<p>${T('Loading …', 'Lädt …')}</p>`}</div>
     <div class="row"><label class="sr-only" for="tk-name">${tt('Name of the key', 'Name des Schlüssels')}</label><input class="input" id="tk-name" placeholder="${tt('Name, e.g. Home Assistant', 'Name, z. B. Home Assistant')}" style="flex:1 1 100%">
       ${seg('tk-scope', [['full', 'full', 'voll'], ['read', 'read', 'lesen']], 'full')}
-      <button class="btn btn-accent btn-sm" id="tk-add">${ico('key')}${T('Create', 'Anlegen')}</button></div></div>
-  <div class="card" data-tier="yellow"><h3>${T('SSH keys', 'SSH-Schlüssel')}</h3>
+      <button class="btn btn-accent btn-sm" id="tk-add">${ico('key')}${T('Create', 'Anlegen')}</button></div></div>`;
+}
+function sshKeysHTML() {
+  return `<div class="card" data-tier="yellow"><h3>${T('SSH keys', 'SSH-Schlüssel')}</h3>
     <p>${T('Public keys that may log in as root (ed25519, ECDSA or RSA). Active within 30 seconds. The last key stays, so access is never lost.', 'Öffentliche Schlüssel, die sich als root anmelden dürfen (ed25519, ECDSA oder RSA). Gilt binnen 30 Sekunden. Der letzte Schlüssel bleibt, damit der Zugang nie verloren geht.')}</p>
     <div class="list" id="ssh-list">${sshKeys ? sshKeys.map(k => `<div class="item"><div><div class="t">${esc(k.comment || k.type)}</div><div class="s">${esc(k.type)} · ${esc(k.fingerprint)}</div></div>
       <button class="btn btn-outline btn-sm" data-sshdel="${esc(k.fingerprint)}" ${sshKeys.length > 1 ? '' : 'disabled'} aria-label="${tt('Delete', 'Löschen')}">${ico('trash')}</button></div>`).join('') : `<p>${T('Loading …', 'Lädt …')}</p>`}</div>
     <div class="field"><label for="ssh-new">${T('Add public key (one line from .pub)', 'Öffentlichen Schlüssel hinzufügen (eine Zeile aus der .pub)')}</label><textarea class="input mono" id="ssh-new" rows="2" placeholder="ssh-ed25519 AAAA… name@rechner"></textarea></div>
-    <div class="row"><button class="btn btn-accent btn-sm" id="ssh-add">${ico('plus')}${T('Add', 'Hinzufügen')}</button></div></div>
-  <div class="card"><h3>${T('Web password', 'Web-Passwort')}</h3>
+    <div class="row"><button class="btn btn-accent btn-sm" id="ssh-add">${ico('plus')}${T('Add', 'Hinzufügen')}</button></div></div>`;
+}
+function passwordHTML() {
+  return `<div class="card"><h3>${T('Web password', 'Web-Passwort')}</h3>
     <p>${T('At least 6 characters. Stored only as a salted hash. Changing it signs out every browser.', 'Mindestens 6 Zeichen. Wird nur als gesalzener Hash gespeichert. Ein Wechsel meldet alle Browser ab.')}</p>
     <div class="field"><label for="pw">${T('New password', 'Neues Passwort')}</label><input class="input" id="pw" type="password" autocomplete="new-password"></div>
-    <div class="row"><button class="btn btn-accent btn-sm" id="pw-save">${ico('save')}${T('Change', 'Ändern')}</button><button class="btn btn-outline btn-sm" id="logout">${T('Sign out', 'Abmelden')}</button></div></div>
-  <div class="card" data-tier="cyan" data-nodirty><h3>HTTPS${hp('https')}</h3>
+    <div class="row"><button class="btn btn-accent btn-sm" id="pw-save">${ico('save')}${T('Change', 'Ändern')}</button><button class="btn btn-outline btn-sm" id="logout">${T('Sign out', 'Abmelden')}</button></div></div>`;
+}
+function httpsCardHTML(HS) {
+  return `<div class="card" data-tier="cyan" data-nodirty><h3>HTTPS${hp('https')}</h3>
     <div id="hs-st">${httpsStatusHTML()}</div>
     ${seg('hs-mode', [['', 'Off', 'Aus'], ['on', 'Own certificate', 'Eigenes Zertifikat'], ['acme', 'Let\'s Encrypt', 'Let\'s Encrypt']], HS.mode || '')}
     <div id="hs-on" class="stack ${HS.mode ? '' : 'hidden'}">${fld('hs-port', 'HTTPS port', 'HTTPS-Port', HS.port || 443, 'type="number" min="1" max="65535"')}</div>
@@ -66,8 +69,10 @@ function viewSystem() {
       <p class="small mono" id="hs-cname">${cnameHint(HS.domain, HS.alias)}</p>
       <div class="row">${sw('hs-staging', HS.staging, 'Test certificate (staging)', 'Test-Zertifikat (Staging)')}${hp('staging')}</div></div>
     <p class="small">${T('Saving restarts the web interface; the page then opens at the new address.', 'Speichern startet die Weboberfläche neu; die Seite öffnet sich danach unter der neuen Adresse.')}</p>
-    <div class="row"><button class="btn btn-accent btn-sm" id="hs-save">${ico('save')}${T('Save and restart', 'Speichern und neu starten')}</button></div></div>
-  <div class="card" data-tier="cyan"><h3>${T('Monitoring', 'Überwachung')}</h3>
+    <div class="row"><button class="btn btn-accent btn-sm" id="hs-save">${ico('save')}${T('Save and restart', 'Speichern und neu starten')}</button></div></div>`;
+}
+function monitorHTML(sl) {
+  return `<div class="card" data-tier="cyan"><h3>${T('Monitoring', 'Überwachung')}</h3>
     <p>${T('Prometheus metrics at /metrics (temperature, Wi-Fi, CPU, services, restarts, audio dropouts, volume …), with a "read" key:', 'Prometheus-Metriken unter /metrics (Temperatur, WLAN, CPU, Dienste, Neustarts, Tonaussetzer, Lautstärke …), mit einem Schlüssel „lesen“:')}</p>
     <div class="log log-code">scrape_configs:
   - job_name: leuchtfeuer
@@ -77,12 +82,25 @@ function viewSystem() {
     ${sw('sl-en', sl.enabled, 'Enabled', 'Aktiv')}
     <div class="alarm">${fld('sl-host', 'Server', 'Server', sl.host || '', 'placeholder="192.168.1.10"')}${fld('sl-port', 'Port', 'Port', sl.port || 514, 'type="number" min="1" max="65535"')}</div>
     ${seg('sl-proto', [['udp', 'UDP', 'UDP'], ['tcp', 'TCP', 'TCP']], sl.proto || 'udp')}
-    <div class="row"><button class="btn btn-accent btn-sm" id="sl-save">${ico('save')}${T('Save', 'Speichern')}</button></div></div></div>
-  <div class="card" style="margin-top:1.2rem"><h3>${T('Live log', 'Protokoll live')}</h3>
+    <div class="row"><button class="btn btn-accent btn-sm" id="sl-save">${ico('save')}${T('Save', 'Speichern')}</button></div></div>`;
+}
+function liveLogHTML() {
+  return `<div class="card" style="margin-top:1.2rem"><h3>${T('Live log', 'Protokoll live')}</h3>
     <div class="row"><select class="select" id="lg-svc" aria-label="${tt('Service', 'Dienst')}" style="max-width:14rem"><option value="">${tt('All services', 'Alle Dienste')}</option>${logNames.map(n => `<option ${n === logSvc ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select>
       <label class="sr-only" for="lg-filter">${tt('Filter', 'Filter')}</label><input class="input" id="lg-filter" placeholder="${tt('Filter', 'Filter')}" value="${esc(logFilter)}" style="flex:1;min-width:8rem">
       <button class="btn btn-outline btn-sm" id="lg-clear">${T('Clear', 'Leeren')}</button></div>
     <div class="log" id="lg-box" style="max-height:28rem">${logBoxHTML()}</div></div>`;
+}
+function viewSystem() {
+  const sl = CFG.settings.syslog || {};
+  const HS = CFG.https || {};
+  return `<div class="grid">
+  ${apiKeysHTML()}
+  ${sshKeysHTML()}
+  ${passwordHTML()}
+  ${httpsCardHTML(HS)}
+  ${monitorHTML(sl)}</div>
+  ${liveLogHTML()}`;
 }
 function logBoxHTML() {
   const f = logFilter.toLowerCase();

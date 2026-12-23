@@ -23,5 +23,5 @@ func (a *app) writePorts() {
 	if b, err := os.ReadFile(portsFile); err == nil && string(b) == body {
 		return
 	}
-	logSave("Ports", writeFileAtomic(portsFile, []byte(body)))
+	logSave("Ports", writeFileAtomic(portsFile, []byte(body), permShared))
 }

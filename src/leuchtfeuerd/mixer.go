@@ -234,25 +234,41 @@ func (x *mixSync) reference() (int, bool) {
 }
 
 func (x *mixSync) sync(full bool) {
-	if v, ok := x.reference(); ok && x.ensure("Leuchtfeuer Music", "leuchtfeuer_music") {
-		if cur, ok := x.m.Get("Leuchtfeuer Music"); ok && cur != v {
-			x.m.Set("Leuchtfeuer Music", v)
-		}
-		x.mu.Lock()
-		av := v
-		if x.annPct > 0 {
-			av = softvolMax * x.annPct / 100
-		}
-		x.mu.Unlock()
-		if x.ensure("Leuchtfeuer Announce", "leuchtfeuer_announce") && (full || x.written["Leuchtfeuer Announce"] != av) {
-			x.m.Set("Leuchtfeuer Announce", av)
-			x.written["Leuchtfeuer Announce"] = av
-		}
+	x.syncMusic(full)
+	x.crossfade(x.syncSources(full))
+}
+
+// syncMusic gleicht "Leuchtfeuer Music" an und setzt die Lautstärke der Durchsagen.
+func (x *mixSync) syncMusic(full bool) {
+	v, ok := x.reference()
+	if !ok || !x.ensure("Leuchtfeuer Music", "leuchtfeuer_music") {
+		return
 	}
-	type ramp struct {
-		ctl      string
-		from, to int
+	if cur, ok := x.m.Get("Leuchtfeuer Music"); ok && cur != v {
+		x.m.Set("Leuchtfeuer Music", v)
 	}
+
+	x.mu.Lock()
+	av := v
+	if x.annPct > 0 {
+		av = softvolMax * x.annPct / 100
+	}
+	x.mu.Unlock()
+
+	if x.ensure("Leuchtfeuer Announce", "leuchtfeuer_announce") && (full || x.written["Leuchtfeuer Announce"] != av) {
+		x.m.Set("Leuchtfeuer Announce", av)
+		x.written["Leuchtfeuer Announce"] = av
+	}
+}
+
+// ramp: ein Quellen-Regler, der überblendet werden soll.
+type ramp struct {
+	ctl      string
+	from, to int
+}
+
+// syncSources setzt die Quellen-Regler; große Sprünge gibt es zum Überblenden zurück.
+func (x *mixSync) syncSources(full bool) []ramp {
 	var ramps []ramp
 	for _, s := range sourceNames {
 		ctl := "Quelle " + s
@@ -272,7 +288,11 @@ func (x *mixSync) sync(full bool) {
 			x.written[ctl] = want
 		}
 	}
-	// Überblenden: alle betroffenen Regler gemeinsam in gleichen Schritten (linear in dB)
+	return ramps
+}
+
+// crossfade: alle betroffenen Regler gemeinsam in gleichen Schritten (linear in dB).
+func (x *mixSync) crossfade(ramps []ramp) {
 	for i := 1; i <= rampSteps && len(ramps) > 0; i++ {
 		for _, r := range ramps {
 			v := r.from + (r.to-r.from)*i/rampSteps

@@ -2,6 +2,9 @@ package main
 
 import (
 	"encoding/json"
+	"io"
+	"net/http"
+	"net/http/httptest"
 	"path/filepath"
 	"sync"
 	"testing"
@@ -145,4 +148,13 @@ func toJSON(t *testing.T, v any) string {
 		t.Fatal(err)
 	}
 	return string(b)
+}
+
+// apiPost ruft eine Adresse der Weboberfläche auf, ohne Anmeldung davor.
+func (ta *testApp) apiPost(routes func(*webServer, *http.ServeMux), path string, body io.Reader) *httptest.ResponseRecorder {
+	mux := http.NewServeMux()
+	routes(&webServer{app: ta.app}, mux)
+	rec := httptest.NewRecorder()
+	mux.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, path, body))
+	return rec
 }

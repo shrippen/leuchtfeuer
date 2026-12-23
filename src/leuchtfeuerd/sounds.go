@@ -6,6 +6,7 @@ import (
 	"crypto/sha256"
 	"encoding/binary"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"io"
 	"io/fs"
@@ -363,11 +364,7 @@ func (s *soundStore) writeMap(m map[string]string) error {
 		fmt.Fprintf(&b, "%s\t%s\n", k, m[k])
 	}
 	os.MkdirAll(soundDir(), 0o755)
-	tmp := filepath.Join(soundDir(), "vendor.map.new")
-	if err := os.WriteFile(tmp, []byte(b.String()), 0o644); err != nil {
-		return err
-	}
-	return os.Rename(tmp, filepath.Join(soundDir(), "vendor.map"))
+	return writeFileAtomic(filepath.Join(soundDir(), "vendor.map"), []byte(b.String()), permShared)
 }
 
 // Scan sucht WAV-Dateien der Hersteller-Software (Ergebnis 10 Minuten gültig).
@@ -469,10 +466,7 @@ func (s *soundStore) ReplaceVendor(path string, in []byte) error {
 	}
 	os.MkdirAll(soundDir(), 0o755)
 	dst := filepath.Join(soundDir(), name)
-	if err := os.WriteFile(dst+".new", out, 0o644); err != nil {
-		return err
-	}
-	if err := os.Rename(dst+".new", dst); err != nil {
+	if err := writeFileAtomic(dst, out, permShared); err != nil {
 		return err
 	}
 	m := s.readMap()
@@ -545,11 +539,11 @@ func replaceTone(id string, in []byte) error {
 	}
 	os.MkdirAll(soundDir(), 0o755)
 	dst := filepath.Join(soundDir(), "tone-"+id+".wav")
-	if err := os.WriteFile(dst+".new", d.convert(pcmFormat{Rate: 48000, Channels: 2, Bits: 16}).wav(), 0o644); err != nil {
+	if err := writeFileAtomic(dst, d.convert(pcmFormat{Rate: 48000, Channels: 2, Bits: 16}).wav(), permShared); err != nil {
 		return err
 	}
 	log.Printf("Ton %s ersetzt (%.1f s)", id, d.seconds())
-	return os.Rename(dst+".new", dst)
+	return nil
 }
 
 func resetTone(id string) error {
@@ -601,6 +595,37 @@ func (s *soundStore) soundSource(target string, original bool) (string, []byte, 
 		return filepath.Base(p), b, err
 	}
 	return "", nil, errText("Ziel tone:<Name> oder vendor:<Pfad>", "target tone:<name> or vendor:<path>")
+}
+
+// previewLifetime: so lange bleibt die Zwischendatei des Vorhörens liegen.
+const previewLifetime = 5 * time.Minute
+
+// previewSound spielt einen Klang über die Durchsage auf dem Lautsprecher vor (Ziele wie soundSource).
+func (a *app) previewSound(target string, original bool) error {
+	name, b, err := a.sounds.soundSource(target, original)
+	if err != nil {
+		return err
+	}
+	path, err := writePreview(b)
+	if err != nil {
+		return err
+	}
+	time.AfterFunc(previewLifetime, func() { os.Remove(path) })
+	return a.ann.Play(announceReq{file: path, Name: name})
+}
+
+// writePreview legt die Zwischendatei an; nach einem Fehler bleibt kein halber Rest liegen.
+func writePreview(b []byte) (string, error) {
+	f, err := os.CreateTemp("", "lf-preview-*.wav")
+	if err != nil {
+		return "", err
+	}
+	_, err = f.Write(b)
+	if err = errors.Join(err, f.Close()); err != nil {
+		os.Remove(f.Name())
+		return "", err
+	}
+	return f.Name(), nil
 }
 
 // limitReader für Uploads

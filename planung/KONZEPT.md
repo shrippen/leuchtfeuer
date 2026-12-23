@@ -47,8 +47,8 @@ Reihenfolge: 1.1, 1.2 und 1.3. Die Sprachsteuerung folgt danach.
 ### 1.3 Updates, die ankommen
 
 - **Problem A:** Der Prüfschlüssel (`UPDATE_PUBKEY`) ist in beiden Vorlagen der Konfiguration leer. `install.sh` trägt ihn nur ein, wenn die Zeile ganz fehlt, bei Neuinstallationen also nie. Ohne ihn lehnt die Weboberfläche jedes Update ab.
-- **Problem B:** Das Gerät sagt nie von selbst, dass es eine neue Version gibt (offener Punkt in `ROADMAP.md`).
-- **Vorschlag:** Neue Installationen bekommen den Schlüssel aus `docs/release-key.pub`. Bestehende bieten ihn einmal zur Bestätigung an, statt ihn still zu setzen. Dazu der Update-Hinweis, wie in der Roadmap beschrieben.
+- **Problem B:** Das Gerät sagt nie von selbst, dass es eine neue Version gibt (seit 1.1.0 erledigt).
+- **Vorschlag:** Neue Installationen bekommen den Schlüssel aus `docs/release-key.pub`. Bestehende bieten ihn einmal zur Bestätigung an, statt ihn still zu setzen. Dazu der Update-Hinweis, wie in `shrippen.github.io/overview/VERSIONS.md` beschrieben.
 - **Aufwand:** klein.
 
 ### 1.4 „Alles stoppen“ stoppt das Briefing nicht (erledigt)

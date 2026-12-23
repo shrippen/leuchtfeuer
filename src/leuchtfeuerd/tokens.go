@@ -49,12 +49,11 @@ func (ts *tokenStore) saveLocked() error {
 		return nil
 	}
 	b, _ := json.MarshalIndent(ts.list, "", "  ")
-	tmp := ts.path + ".new"
-	if err := os.WriteFile(tmp, b, 0o600); err != nil {
+	if err := writeFileAtomic(ts.path, b, permPrivate); err != nil {
 		return err
 	}
 	ts.dirty = false
-	return os.Rename(tmp, ts.path)
+	return nil
 }
 
 // Create legt einen Schlüssel an und liefert ihn im Klartext (einmalig).
@@ -132,7 +131,7 @@ func (ts *tokenStore) flush() {
 	ts.mu.Lock()
 	defer ts.mu.Unlock()
 	if ts.dirty {
-		ts.saveLocked()
+		logSave("API-Schlüssel", ts.saveLocked())
 	}
 }
 

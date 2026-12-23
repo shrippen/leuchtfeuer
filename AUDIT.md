@@ -50,7 +50,9 @@ Aufwand: klein. Risiko: gering; das Ersetzen von Tönen hat Tests, die Seite der
 Beleg: `src/leuchtfeuerd/sounds.go:36`, `src/leuchtfeuerd/sounds.go:45`, `src/leuchtfeuerd/sounds.go:560`, `src/leuchtfeuerd/announce.go:59`, `src/leuchtfeuerd/web/pages/overview.js:8`, `src/leuchtfeuerd/web/pages/settings.js:252`, `src/leuchtfeuerd/web/pages/settings.js:265`.
 
 ### 4. Der Schlummertimer hält nicht alles an, und vier Adressen der Weboberfläche fügen eigene Schritte hinzu (Rest des alten Funds 1)
-**Schlummertimer behoben am 23.12.2026** (c168d1f, 10201de), mit Tests: Er beendet ein Briefing; ein klingelnder Wecker klingelt in voller Lautstärke weiter. Die vier Adressen sind offen.
+Behoben: #114
+
+**Schlummertimer behoben am 23.12.2026** (c168d1f, 10201de), mit Tests: Er beendet ein Briefing; ein klingelnder Wecker klingelt in voller Lautstärke weiter. Die vier Adressen folgten mit #114.
 
 Der Stopp-Knopf der Weboberfläche ist inzwischen in Ordnung: Seine Adresse ruft nur noch eine Funktion des Wecker-Teils auf. Was „alles anhalten“ bedeutet, steht aber weiter zweimal da, mit verschiedenem Ergebnis:
 - Die Aktion „alles anhalten“ beendet Briefing, Wecker, Timer und Radio.
@@ -71,6 +73,8 @@ Aufwand: klein bis mittel. Risiko: gering.
 Beleg: `src/leuchtfeuerd/app.go:323`, `src/leuchtfeuerd/sources.go:314`, `src/leuchtfeuerd/sched.go:514`, `src/leuchtfeuerd/ring.go:131`, `src/leuchtfeuerd/web.go:302`, `src/leuchtfeuerd/sounds_api.go:59`, `src/leuchtfeuerd/backup_api.go:24`, `src/leuchtfeuerd/backup.go:94`, `src/leuchtfeuerd/web.go:440`, `src/leuchtfeuerd/web.go:490`, `src/leuchtfeuerd/control.go:84`, `docs/API.md:132`.
 
 ### 5. Sicheres Speichern ist 13-mal einzeln gebaut
+Behoben: #113
+
 Damit eine Datei beim Speichern nie halb geschrieben zurückbleibt, schreibt der Dienst erst eine Zwischendatei und benennt sie dann um. Dafür gibt es eine gemeinsame Funktion, die aber nur Tonausgabe, Soundkarten und Netzwerk-Ports nutzen. An 13 weiteren Stellen steht derselbe Ablauf noch einmal, mit verschiedenen Endungen. Zwei davon, die Anmeldungen und die Lautstärke auf allgemeinen Linux-Geräten, verschweigen einen Fehler. Eine Verbesserung am Speichern muss man heute überall einzeln einbauen.
 
 Vorschlag: Die gemeinsame Funktion bekommt die Zugriffsrechte als Angabe, alle Stellen nutzen sie, und Fehler kommen ins Protokoll. Wichtig ist, dass Dateien mit Geheimnissen weiter nur für den Administrator lesbar sind.
@@ -96,6 +100,8 @@ Aufwand: mittel, je Punkt ein kleiner PR. Risiko: gering bis mittel; für andere
 Beleg: Kennung `src/leuchtfeuerd/mqtt.go:35`, `src/leuchtfeuerd/peers.go:74`, `src/leuchtfeuerd/group.go:94`; Suche `src/leuchtfeuerd/peers.go:353`, `src/leuchtfeuerd/options.go:132`; Soundkarten `src/leuchtfeuerd/soundcard.go:36`, `src/leuchtfeuerd/soundcard.go:57`, `src/leuchtfeuerd/options.go:39`; Bluetooth `src/btagent/sink.go:111` (Funktion), `src/btagent/main.go:112`, `src/btagent/pairing.go:47`, `src/btagent/media.go:42`.
 
 ### 7. Drei große Dateien enthalten mehrere Themen
+Behoben: #115
+
 - **Wecker und Timer** hat 633 Zeilen. Weckzeiten, Verschieben, Klingeln und Ausblenden haben inzwischen eigene Dateien. Schlummertimer und Küchentimer stehen aber noch zwischen dem Wecker und der Prüfung seiner Einstellungen, und das Klingeln des Küchentimers liegt in einer anderen Datei als der Rest des Timers.
 - **Quellen** (528 Zeilen) enthält neben der Regel, welche Quelle spielen darf, auch die Übersetzung der Meldungen von Spotify und AirPlay und die Erkennung laufender Programme.
 - **Der Rahmen der Weboberfläche** (598 Zeilen) enthält noch die Adressen für Radio, Wecker, Timer, Lautstärke, WLAN und Bluetooth. Laut `ARCHITECTURE.md` gehören sie in je eine Datei pro Thema, wie es bei anderen Themen schon ist.
@@ -109,6 +115,8 @@ Aufwand: mittel, je Datei ein PR. Risiko: gering, weil nur verschoben wird; für
 Beleg: `src/leuchtfeuerd/sched.go:476`, `src/leuchtfeuerd/sched.go:529`, `src/leuchtfeuerd/sched.go:604`, `src/leuchtfeuerd/ring.go:77`, `src/leuchtfeuerd/sources.go:352`, `src/leuchtfeuerd/sources.go:391`, `src/leuchtfeuerd/sources.go:426`, `src/leuchtfeuerd/web.go:257`.
 
 ### 8. Bestandsliste: was sich noch teilen lässt und was in Ordnung ist
+Behoben: #117
+
 Die Bestandsliste nennt die Stellen, die heute über den Grenzen der Strukturprüfung liegen. Sie hat 37 Einträge.
 
 An einer natürlichen Naht teilen lassen sich:
@@ -152,6 +160,9 @@ Aufwand: mittel. Risiko: gering bis mittel; für Klingeln, Schlummern und Ausble
 
 Beleg: Ton beenden `src/leuchtfeuerd/sched.go:307`, `src/leuchtfeuerd/sched.go:349`; Ablösen `src/leuchtfeuerd/sched.go:219`, `src/leuchtfeuerd/ring.go:47`, `src/leuchtfeuerd/ring.go:137`; Zustand `src/leuchtfeuerd/sched.go:14`, `src/leuchtfeuerd/sched.go:341`, `src/leuchtfeuerd/ring.go:73`, `src/leuchtfeuerd/fade.go:21`; Korrekturen 2a7e534, f24d90f, 4f1acf7, 35518f2, 5bba933.
 
+## Sicherheit
+Geprüft am 23.12.2026, Stand 5f90035 (Zweig `ha-ausbau`, Entwicklung 1.2), abgeglichen mit `release-1.1.0`: alle Eingänge aus dem Netz, Anmeldung und Rechte, Eingaben, Anfragen über Dritte, Geheimnisse, Auslieferung und bekannte Lücken der Go-Bibliotheken. Am Code geprüft, nicht an einem laufenden Lautsprecher.
+
 ## Seit dem letzten Audit
 - Behoben:
   - Fund 2, Namen nach der Technik des Invoke (370ee99, 566753c): Die alten Namen bleiben bis Version 2.0 als veraltet erhalten.
@@ -160,7 +171,7 @@ Beleg: Ton beenden `src/leuchtfeuerd/sched.go:307`, `src/leuchtfeuerd/sched.go:3
   - Fund 5, Leuchtring über Home Assistant ohne Prüfung (2b3bc27): Der Weg nutzt jetzt die gemeinsame Prüfung und hat einen Test.
 - Zum größten Teil behoben, Rest offen:
   - Fund 1, Grenzen und Schritte in den Eingangswegen (7fd23ae, f24d90f): Die Grenzen liegen jetzt beim zuständigen Teil, das Briefing beendet seinen Ton selbst, und der Stopp-Knopf ruft nur noch eine Funktion auf. Der Rest ist Fund 4.
-  - Fund 6, Bestandsliste (01a80cc): Start des Dienstes und Kalender sind geteilt. Übersicht und Systemseite sind noch offen und stehen in Fund 8.
+  - Fund 6, Bestandsliste (01a80cc): Start des Dienstes und Kalender sind geteilt. Übersicht und Systemseite stehen in Fund 8.
 - Neu erfasst sind die Funde 1, 2, 3, 5, 6, 7, 9 und 10.
-- Vom Eigentümer vor 1.1.0 ausgewählt und behoben: die Funde 1 und 2 und aus Fund 4 der Schlummertimer. Die übrigen sind offen.
+- Vom Eigentümer vor 1.1.0 ausgewählt und behoben: die Funde 1 und 2 und aus Fund 4 der Schlummertimer. Danach für 1.2 ausgewählt: alle übrigen; bei den behobenen steht der PR am Fund.
 - Vom Eigentümer abgelehnt: keiner.

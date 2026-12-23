@@ -2,9 +2,7 @@ package main
 
 import (
 	"net/http"
-	"os"
 	"strings"
-	"time"
 )
 
 // soundRoutes: Klänge austauschen.
@@ -52,18 +50,7 @@ func (w *webServer) soundRoutes(mux *http.ServeMux) {
 		if err := decode(r, &v); err != nil {
 			return err
 		}
-		name, b, err := a.sounds.soundSource(v.Target, v.Original)
-		if err != nil {
-			return err
-		}
-		f, err := os.CreateTemp("", "lf-preview-*.wav")
-		if err != nil {
-			return err
-		}
-		f.Write(b)
-		f.Close()
-		time.AfterFunc(5*time.Minute, func() { os.Remove(f.Name()) })
-		return a.ann.Play(announceReq{file: f.Name(), Name: name})
+		return a.previewSound(v.Target, v.Original)
 	})
 	mux.HandleFunc("/api/sounds/file", func(rw http.ResponseWriter, r *http.Request) { // im Browser anhören
 		name, b, err := a.sounds.soundSource(r.URL.Query().Get("target"), r.URL.Query().Get("original") == "1")
