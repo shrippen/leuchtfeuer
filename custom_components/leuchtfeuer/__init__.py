@@ -1,4 +1,4 @@
-"""Leuchtfeuer: Harman Kardon Invoke mit eigener Firmware als Home-Assistant-Integration."""
+"""Leuchtfeuer: Lautsprecher mit eigener Firmware als Home-Assistant-Integration."""
 
 from __future__ import annotations
 

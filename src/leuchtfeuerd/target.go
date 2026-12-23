@@ -122,10 +122,17 @@ func (t target) has(c string) bool {
 
 type deviceStatus struct {
 	ID           string   `json:"id"`
+	Manufacturer string   `json:"manufacturer"`
 	Model        string   `json:"model"`
 	Capabilities []string `json:"capabilities"`
 	Link         string   `json:"link"`   // Name der Verbindung zur Hersteller-Software; leer = keine
 	LinkOK       bool     `json:"linkOK"` // verbunden
+}
+
+// status: das Gerät, wie es /api/status nennt.
+func (t target) status(a *app) deviceStatus {
+	return deviceStatus{ID: t.ID, Manufacturer: t.Manufacturer, Model: t.Model, Capabilities: t.capabilities(), Link: t.Link,
+		LinkOK: t.linkOK == nil || t.linkOK(a)}
 }
 
 // noLED: Gerät ohne Leuchtring.

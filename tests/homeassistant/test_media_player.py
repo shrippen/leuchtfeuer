@@ -44,6 +44,7 @@ from homeassistant.const import (
 )
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ServiceValidationError
+from homeassistant.helpers import device_registry as dr
 
 from custom_components.leuchtfeuer.api import CannotConnect, InvalidAuth
 from custom_components.leuchtfeuer.coordinator import LeuchtfeuerData
@@ -315,3 +316,25 @@ async def test_player_controls(hass: HomeAssistant, setup, aioclient_mock) -> No
     for service, action in ((SERVICE_MEDIA_PAUSE, "pause"), (SERVICE_MEDIA_NEXT_TRACK, "next")):
         await hass.services.async_call(MP_DOMAIN, service, {ATTR_ENTITY_ID: MP}, blocking=True)
         assert _last_post(aioclient_mock) == ("/api/source/control", {"source": "bluetooth", "action": action})
+
+
+@pytest.mark.parametrize(
+    ("device", "manufacturer", "model"),
+    [
+        ({"manufacturer": "Harman Kardon", "model": "Invoke"}, "Harman Kardon", "Invoke (Leuchtfeuer)"),
+        ({"manufacturer": "Leuchtfeuer", "model": "Linux"}, "Leuchtfeuer", "Linux (Leuchtfeuer)"),
+        ({"model": "Linux"}, "Leuchtfeuer", "Linux (Leuchtfeuer)"),  # Dienst bis 1.0.4
+        (None, "Leuchtfeuer", "Leuchtfeuer"),
+    ],
+)
+async def test_device_info(hass: HomeAssistant, aioclient_mock, mock_entry, device, manufacturer, model) -> None:
+    """Hersteller und Modell kommen vom Lautsprecher."""
+    aioclient_mock.get(f"{HOST}/api/status", json={**STATUS, "device": device} if device else STATUS)
+    aioclient_mock.get(f"{HOST}/api/settings", json=SETTINGS)
+    mock_entry.add_to_hass(hass)
+    with patch(EVENTS, _idle_events):
+        assert await hass.config_entries.async_setup(mock_entry.entry_id)
+        await hass.async_block_till_done()
+        dev = dr.async_get(hass).async_get_device(identifiers={("leuchtfeuer", mock_entry.unique_id)})
+        assert (dev.manufacturer, dev.model) == (manufacturer, model)
+        assert await hass.config_entries.async_unload(mock_entry.entry_id)

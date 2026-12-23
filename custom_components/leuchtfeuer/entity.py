@@ -10,7 +10,7 @@ from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from .api import LeuchtfeuerError
-from .const import DOMAIN, MANUFACTURER, MODEL
+from .const import DOMAIN, PROJECT
 from .coordinator import LeuchtfeuerCoordinator
 
 
@@ -25,11 +25,13 @@ class LeuchtfeuerEntity(CoordinatorEntity[LeuchtfeuerCoordinator]):
         uid = entry.unique_id or entry.entry_id
         self._attr_unique_id = f"{uid}_{key}"
         status = coordinator.data.status if coordinator.data else {}
+        device = status.get("device") or {}
+        model = device.get("model")
         self._attr_device_info = DeviceInfo(
             identifiers={(DOMAIN, uid)},
             name=status.get("name") or entry.title,
-            manufacturer=MANUFACTURER,
-            model=MODEL,
+            manufacturer=device.get("manufacturer") or PROJECT,
+            model=f"{model} ({PROJECT})" if model else PROJECT,
             sw_version=status.get("version") or None,
             configuration_url=coordinator.client.base_url,
         )
