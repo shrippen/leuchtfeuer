@@ -197,6 +197,9 @@ const fmtDur = s => { s = Math.max(0, Math.round(s)); const h = Math.floor(s / 3
 const fmtUp = s => { const d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60); return d ? `${d}d ${h}h` : h ? `${h}h ${m}m` : `${m}m`; };
 const band = f => (f > 4000 ? '5 GHz' : f ? '2.4 GHz' : '–');
 const fmtTime = iso => iso ? new Date(iso).toLocaleString([], { weekday: 'short', hour: '2-digit', minute: '2-digit' }) : '–';
+// Ab einer Woche mit Datum: „Do 06:00“ hieße sonst nächsten Donnerstag
+const WEEK_MS = 7 * 24 * 3600 * 1000;
+const fmtNext = iso => Date.parse(iso) - Date.parse(S.now) < WEEK_MS ? fmtTime(iso) : new Date(iso).toLocaleString([], { weekday: 'short', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
 
 // ---------------------------------------------------------------- Speichern-Leiste
 // Statt eines Knopfs je Karte sammelt eine Leiste unten alle ungespeicherten Änderungen der Ansicht. Jede Karte meldet

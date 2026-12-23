@@ -158,6 +158,7 @@ func (s *scheduler) forgetFuture(set Settings, now time.Time) {
 
 // markRung hält fest, dass dieser Weckzeitpunkt erledigt ist; Einträge gelöschter Wecker entfallen.
 func (s *scheduler) markRung(r *alarmRun) {
+	ended := false
 	logSave("Wecker", s.app.st.Update(func(st *Settings) {
 		rung := map[string]time.Time{}
 		for i, a := range st.Alarms {
@@ -170,8 +171,12 @@ func (s *scheduler) markRung(r *alarmRun) {
 			rung[a.ID] = r.due
 			if at, ok := a.onceAt(r.due.Location()); ok && at.Equal(r.due) {
 				st.Alarms[i].Enabled = false // einmalig: erledigt
+				ended = true
 			}
 		}
 		st.Rung = rung
 	}))
+	if ended {
+		s.app.emit("settings", nil)
+	}
 }
