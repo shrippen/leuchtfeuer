@@ -48,6 +48,7 @@ live updates. A **setup assistant** asks for name, time zone, place, stations an
   such as *tagesschau in 100 Sekunden*, Home Assistant templates; spoken via Home Assistant TTS; also as an alarm sound
 - **Sound** (bass, treble, loudness, night mode, applied at once) and **room correction** measured with your phone
 - **Source rules** (the newest source plays, the others fade out and pause), **volume limits** and a **level trim** per source
+- **Quiet hours**: quieter music and announcements and a dimmer light ring at night; alarms stay loud
 - **Announcements** over the music (text-to-speech, door bell), on this speaker or all added ones
 - **Home Assistant**: MQTT discovery (volume, mute, web radio, Bluetooth pairing, timers, alarm buttons, announcements, now
   playing, sensors), a [custom integration](docs/HOMEASSISTANT.md) with a real media player, and a **voice satellite** for

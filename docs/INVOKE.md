@@ -273,6 +273,9 @@ keeps its own software volume on top). Logs are in `/data/leuchtfeuer/log/` on t
   source (e.g. Bluetooth always starts at 25 %).
 - **Sound** (Settings): bass and treble (±12 dB), *loudness* (more bass and treble the quieter it plays) and *night mode*
   (evens out loud and quiet passages). Works for every source, changes apply at once.
+- **Quiet hours** (Settings > Sound): between two times of day the volume stays below a limit, announcements are quieter
+  and the light ring is dimmer. Alarms keep their volume, the sunrise light its brightness. The animations of the original
+  software (volume knob, buttons) are not dimmed.
 - **Announcements:** Home Assistant sends an audio address (text-to-speech, door bell) or `chime` / `bell` / `beep` to the
   *Announcement* text entity; the music is lowered meanwhile (Settings > Sources: by how many dB). The Overview has test
   buttons, a button can be mapped to the chime.

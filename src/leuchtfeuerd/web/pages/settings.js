@@ -97,7 +97,8 @@ function viewSettings() {
       <label class="sr-only" for="q-lmax-${n}">${srcNameT(n)}: ${tt('highest volume %', 'höchste Lautstärke %')}</label><input class="input q-lmax" id="q-lmax-${n}" data-n="${n}" type="number" min="0" max="100" value="${(lim[n] || {}).max || 0}" style="width:3.9rem">
       <label class="sr-only" for="q-lst-${n}">${srcNameT(n)}: ${tt('start volume %', 'Lautstärke beim Start %')}</label><input class="input q-lst" id="q-lst-${n}" data-n="${n}" type="number" min="0" max="100" value="${(lim[n] || {}).start || 0}" style="width:3.9rem">
       <label class="sr-only" for="q-trim-${n}">${srcNameT(n)}: ${tt('quieter by dB', 'leiser um dB')}</label><input class="input q-trim" id="q-trim-${n}" data-n="${n}" type="number" min="0" max="20" value="${(lim[n] || {}).trimDB || 0}" style="width:3.9rem"></div></div>`).join('')}</div>
-    <div class="row"><button class="btn btn-accent btn-sm" id="q-save">${ico('save')}${T('Save', 'Speichern')}</button></div></div>`,
+    <div class="row"><button class="btn btn-accent btn-sm" id="q-save">${ico('save')}${T('Save', 'Speichern')}</button></div></div>
+  ${quietHTML()}`,
     output: () => `<div class="card" data-tier="yellow"><h3>${T('Speaker', 'Lautsprecher')}</h3>
     ${fld('s-name', 'Name (Spotify, UPnP, Cast, AirPlay, Bluetooth)', 'Name (Spotify, UPnP, Cast, AirPlay, Bluetooth)', d.name)}
     <div class="field"><span class="field-label">${T('Bluetooth pairing', 'Bluetooth-Kopplung')}</span>${seg('s-bt', [['button', can('buttons') ? 'Only after button press' : 'Only after opening (here or Home Assistant)', can('buttons') ? 'Nur nach Knopfdruck' : 'Nur nach Öffnen (hier oder Home Assistant)'], ['always', 'Always open', 'Immer offen']], d.bluetoothPairing)}</div>
@@ -142,6 +143,26 @@ function viewSettings() {
     <div class="row"><button class="btn btn-outline btn-sm" id="u-back">${ico('restart')}${T('Roll back last update', 'Letztes Update zurücknehmen')}</button></div></div>`,
   };
   return nav + `<div class="grid">${cards[setSub]()}</div>`;
+}
+// ---------------------------------------------------------------- Ruhezeit (quiet.go)
+function quietHTML() {
+  const q = CFG.settings.quiet, time = (id, en, de, v) => fld(id, en, de, v, 'type="time" required');
+  const pct = (id, en, de, v) => fld(id, en, de, v, 'type="number" min="0" max="100"');
+  return `<div class="card" data-tier="cyan"><h3>${T('Quiet hours', 'Ruhezeit')}</h3>
+    <p>${T('Every day at these times the speaker stays quieter. Alarms ring as loud as set, and afterwards the volume stays where it is.', 'Jeden Tag zu dieser Zeit bleibt der Lautsprecher leiser. Wecker klingeln so laut wie eingestellt, und danach bleibt die Lautstärke, wie sie ist.')}</p>
+    ${sw('qt-on', q.enabled, 'Quiet hours on', 'Ruhezeit an')}
+    <div class="alarm">${time('qt-from', 'From', 'Von', q.from)}${time('qt-to', 'To', 'Bis', q.to)}
+      ${pct('qt-max', 'Highest volume % (0 = no limit)', 'Höchste Lautstärke % (0 = keine Grenze)', q.max)}
+      ${pct('qt-ann', 'Announcements at most % (0 = no limit)', 'Durchsagen höchstens % (0 = keine Grenze)', q.announce)}
+      ${can('ring') ? pct('qt-ring', 'Light ring: % of its brightness (0 = off)', 'Leuchtring: % seiner Helligkeit (0 = aus)', q.ring) : ''}</div>
+    <div class="row"><button class="btn btn-accent btn-sm" id="qt-save">${ico('save')}${T('Save', 'Speichern')}</button></div></div>`;
+}
+function bindQuiet() {
+  saver('qt-save', async () => {
+    const ring = $('#qt-ring') ? +$('#qt-ring').value || 0 : CFG.settings.quiet.ring;
+    await api('/api/settings/quiet', 'PUT', { enabled: swVal('qt-on'), from: $('#qt-from').value, to: $('#qt-to').value, max: +$('#qt-max').value || 0, announce: +$('#qt-ann').value || 0, ring });
+    await loadCfg();
+  }, tt('Saved', 'Gespeichert'));
 }
 // ---------------------------------------------------------------- Raumkorrektur
 let roomCurves = [], roomNoise = null, roomSuggest = null, roomBusy = false;
@@ -334,6 +355,7 @@ function bindSettings() {
       CFG.sourceNames.forEach(n => { limits[n] = { max: +$(`.q-lmax[data-n="${n}"]`).value || 0, start: +$(`.q-lst[data-n="${n}"]`).value || 0, trimDB: +$(`.q-trim[data-n="${n}"]`).value || 0 }; });
       await api('/api/settings/sources', 'PUT', { policy: segVal('q-pol'), max: +$('#q-max').value || 0, duckDB: +$('#q-duck').value || 0, limits }); await loadCfg();
     }, tt('Saved', 'Gespeichert'));
+    bindQuiet();
     bindRoom();
   }
   if (setSub === 'output') {

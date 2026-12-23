@@ -110,6 +110,7 @@ func (s *scheduler) tick() {
 	s.checkTimerTone()
 	s.forgetPast(set.Alarms, now)
 	s.endOnce(set.Alarms, now)
+	s.app.checkQuiet(set.Quiet, now)
 	s.ringDue(set, now)
 	// Schlummertimer
 	s.mu.Lock()

@@ -54,6 +54,7 @@ curl -H "Authorization: Bearer $KEY" -H 'Content-Type: application/json' -d '{"v
 | `nextAlarm`, `nextAlarmName`, `nextAlarmId` | next alarm (RFC 3339), with a one-time move applied |
 | `timers` | `[{id, name, remaining, total, paused?}]` (seconds); `paused` only for a paused voice timer (Home Assistant) |
 | `sleepSecs` | time left on the sleep timer, 0 = off |
+| `quiet` | quiet hours apply right now |
 | `wifi` | `{ssid, bssid, freq, rssi, linkMbps, gateway, lossPct, rttMs, good, log[]}` |
 | `sys` | `{tempC, uptimeSecs, load1, memTotalMB, memFreeMB, dataFreeMB, dataSizeMB, services[]}`; each service is `{name, title, group, process, ports, requires, running, enabled, missing, fails, restarts, waitSecs, failing}`; `missing`: a program from `requires` is not installed |
 | `bluetooth`, `btMode` | pairing window `{open, until}`; `button` or `always` |
@@ -198,6 +199,7 @@ speakers.
 | `alarms` | `[{id, name, time "07:30", days [0-6], onDate? "2026-12-24", enabled, source "tone"\|"radio:<station id>"\|"url:<address>"\|"briefing", volume, rampSecs, snoozeMin, maxMins, sunriseMin, fadeOutSecs, skipHolidays, skipDate, move? {day, from, to, prev?}}]` (`onDate` makes the alarm ring only on that day and then disables it; `days` is then set to its weekday. `move` is set by `/api/alarms/move`; send it back unchanged). If a stream does not start within 15 s or ends early, the built-in alarm tone rings; also if the station was deleted. `radio:<n>` (position in the list, up to 1.0.4) is still accepted and stored as the station's id |
 | `buttons` | `{"<button>": {"short\|long\|double\|triple\|<value>": "<action>"}}` |
 | `sources` | `{policy "last"\|"mix", max, duckDB, limits {"<source>": {max, start, trimDB}}}`. `trimDB` (0-20) permanently lowers a source to even out loudness. |
+| `quiet` | quiet hours `{enabled, from "22:00", to "07:00", max, announce, ring}`: every day between `from` and `to`, also over midnight, the volume stays at or below `max` % and announcements at or below `announce` % (0 = no limit); `ring` is the brightness of the light ring in % of the set one (0 = off). A ringing alarm and its sunrise light are not limited |
 | `eq` | `{bass, treble, loudness, night, roomOn, room [{hz, db, q}]}`, room filters: up to 6, -15…+6 dB, Q 0.3…10 |
 | `viz` | light ring `{mode, color, rgb, brightness, rotate, timerRing}` (only meaningful with capability `ring`) |
 | `briefing` | `{lang "de"\|"en", place, lat, lon, items [{type, on, name, url, days, text, region}], then ""\|"radio:<station id>" (or `radio:<n>` as in `alarms`), tts ""\|"ha"\|"url", ttsUrl}`. Item types: `greeting weather warnings pollen calendar podcast ha text` |

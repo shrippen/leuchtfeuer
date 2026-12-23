@@ -81,6 +81,7 @@ type statusResp struct {
 	Sources    []sourceInfo    `json:"sources"`
 	Active     string          `json:"activeSource"`
 	SleepSecs  int             `json:"sleepSecs"`
+	Quiet      bool            `json:"quiet"` // gerade Ruhezeit
 	Clock      clockStatus     `json:"clock"`
 	Update     updateInfo      `json:"update"`
 	Holiday    string          `json:"holiday"` // heute Feiertag (Name) in der eingestellten Region
@@ -114,6 +115,7 @@ func (w *webServer) status() statusResp {
 		Sources: a.src.List(), Active: a.src.Active(), SleepSecs: a.sch.SleepRemaining(), Clock: a.clkFn(),
 		Update: a.updateStatus(), Holiday: holidayName(set.Holidays, a.sch.Now()), Output: a.out.Status(), Sendspin: a.spin.Status(),
 	}
+	_, s.Quiet = a.quiet.now()
 	s.Sys.Services = a.svcFn()
 	s.HTTPS = w.https.Status()
 	if a.voice != nil {

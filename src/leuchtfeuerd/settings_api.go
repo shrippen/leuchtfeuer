@@ -44,6 +44,7 @@ var sections = map[string]sectionFn{
 	"wifi":    section((*WifiSettings).check, func(s *Settings, v WifiSettings) { s.Wifi = v }),
 	"viz":     section((*VizSettings).check, func(s *Settings, v VizSettings) { s.Viz = v }),
 	"sources": section((*SourceSettings).check, func(s *Settings, v SourceSettings) { s.Sources = v }),
+	"quiet":   putQuiet,
 	"eq":      section((*EqSettings).check, func(s *Settings, v EqSettings) { s.Eq = v }),
 	"briefing": section((*BriefingSettings).check, func(s *Settings, v BriefingSettings) {
 		s.Briefing = v
@@ -86,6 +87,17 @@ func putVoice(w *webServer, r *http.Request) error {
 	if w.app.voice != nil {
 		go w.app.voice.Apply()
 	}
+	return nil
+}
+
+var putQuietSettings = section((*QuietSettings).check, func(s *Settings, v QuietSettings) { s.Quiet = v })
+
+// putQuiet speichert und wendet die Ruhezeit gleich an.
+func putQuiet(w *webServer, r *http.Request) error {
+	if err := putQuietSettings(w, r); err != nil {
+		return err
+	}
+	w.app.checkQuiet(w.app.st.Snapshot().Quiet, w.app.sch.Now())
 	return nil
 }
 

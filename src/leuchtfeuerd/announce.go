@@ -185,7 +185,7 @@ func (an *announcer) run(r announceReq) {
 	duck := a.st.Snapshot().Sources.DuckDB
 	if a.mix != nil {
 		a.mix.Duck(duckAnnounce, duck)
-		a.mix.SetAnnounceLevel(r.Volume)
+		a.mix.SetAnnounceLevel(a.quietAnnounce(r.Volume))
 		time.Sleep(150 * time.Millisecond) // Absenkung wirkt, bevor die Durchsage beginnt
 	}
 	a.src.Update("announce", "playing", map[string]string{"title": name})

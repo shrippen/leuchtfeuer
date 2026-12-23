@@ -156,6 +156,7 @@ func (v *visualizer) step(now time.Time) {
 	}
 	if set.Mode == "static" {
 		renderRing(&fr, nil, set, 0)
+		v.app.quietDim(&fr)
 		if err := v.ring.Write(&fr); err == nil {
 			v.active = true
 			v.showing.Store(false)
@@ -183,6 +184,7 @@ func (v *visualizer) step(now time.Time) {
 	}
 	v.phase += 0.004
 	renderRing(&fr, v.vals[:], set, v.phase)
+	v.app.quietDim(&fr)
 	if err := v.ring.Write(&fr); err != nil {
 		return
 	}
@@ -381,6 +383,7 @@ func (a *app) timerScene(now time.Time, fr *ringFrame) bool {
 			fr[p][k] = byte(math.Round(255 * scale * x * col[k]))
 		}
 	}
+	a.quietDim(fr)
 	return true
 }
 

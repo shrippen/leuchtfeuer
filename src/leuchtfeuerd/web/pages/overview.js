@@ -100,6 +100,12 @@ function playingHTML(pl) {
 function outputLineHTML() {
   return S.output && S.output.id !== 'default' ? `<p class="mono small">${T('Output', 'Ausgabe')}: <b class="${S.output.ok ? 'muted' : ''}">${esc(S.output.name)}</b>${S.output.ok ? '' : ' — ' + T('not connected', 'nicht verbunden')}</p>` : '';
 }
+// warum es gerade nicht lauter wird
+function quietLineHTML() {
+  const q = CFG.settings.quiet;
+  if (!S.quiet) return '';
+  return `<p class="mono small"><a href="#/settings/sound">${T('Quiet hours', 'Ruhezeit')}</a> ${T('until', 'bis')} ${esc(q.to)}${q.max ? ' · ' + T(`at most ${q.max} %`, `höchstens ${q.max} %`) : ''}</p>`;
+}
 function playHTML(s) {
   return `
     <h3>${T('Playback', 'Wiedergabe')}</h3>
@@ -109,6 +115,7 @@ function playHTML(s) {
       ${sw('mute', s.muted, 'Mute', 'Stumm')}
       <button class="btn btn-outline btn-sm" id="vm">−5</button><button class="btn btn-outline btn-sm" id="vp">+5</button>
     </div>
+    ${quietLineHTML()}
     ${alarmBoxHTML(s.alarm)}
     ${playingHTML(s.player)}
     ${outputLineHTML()}

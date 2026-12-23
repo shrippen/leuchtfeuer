@@ -333,12 +333,15 @@ func (h *sourceHub) StopAll() {
 	}
 }
 
-// EnforceMax senkt die Lautstärke auf die Grenze der spielenden Quelle bzw. die Gesamtgrenze.
+// EnforceMax senkt die Lautstärke auf die Grenze der spielenden Quelle, die Gesamtgrenze oder die der Ruhezeit.
 func (h *sourceHub) EnforceMax() {
 	set := h.settings()
 	max := set.Max
 	if l, ok := set.Limits[h.Active()]; ok && l.Max > 0 && (max == 0 || l.Max < max) {
 		max = l.Max
+	}
+	if q := h.a.quietMax(); q > 0 && (max == 0 || q < max) {
+		max = q
 	}
 	if max <= 0 || max >= 100 {
 		return

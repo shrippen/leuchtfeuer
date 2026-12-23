@@ -284,6 +284,9 @@ Das Drehrad regelt alle Quellen; der Lautstärkeregler in Spotify, AirPlay, Cast
   je Quelle, Startlautstärke je Quelle (z. B. Bluetooth beginnt immer mit 25 %).
 - **Klang** (Einstellungen): Bass und Höhen (±12 dB), *Loudness* (mehr Bass und Höhen, je leiser er spielt) und
   *Nachtmodus* (gleicht laute und leise Stellen an). Gilt für alle Quellen, wirkt sofort.
+- **Ruhezeit** (Einstellungen > Klang): Zwischen zwei Uhrzeiten bleibt die Lautstärke unter einer Grenze, Durchsagen sind
+  leiser und der Leuchtring dunkler. Wecker behalten ihre Lautstärke, der Lichtwecker seine Helligkeit. Die Animationen der
+  Originalsoftware (Drehrad, Tasten) werden nicht dunkler.
 - **Durchsagen:** Home Assistant schickt eine Audio-Adresse (Sprachausgabe, Türklingel) oder `chime` / `bell` / `beep` an die
   Text-Entität *Durchsage*; die Musik wird solange leiser (Einstellungen > Quellen: um wie viel dB). Die Übersicht hat
   Probe-Knöpfe, eine Taste lässt sich auf den Gong legen.

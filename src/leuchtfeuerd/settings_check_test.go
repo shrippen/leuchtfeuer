@@ -131,6 +131,13 @@ func TestPutMQTTWifiViz(t *testing.T) {
 
 func TestPutSourcesEqBriefing(t *testing.T) {
 	runPutCases(t, []putCase{
+		{name: "ruhezeit Uhrzeit", section: "quiet", body: `{"from":"25:00","to":"07:00"}`, err: `ungültige Uhrzeit "25:00"`},
+		{name: "ruhezeit leer", section: "quiet", body: `{"from":"07:00","to":"7:00"}`, err: "Beginn und Ende der Ruhezeit sind gleich"},
+		{name: "ruhezeit Grenzen", section: "quiet", body: `{"enabled":true,"from":"22:00","to":"7:00","max":500,"announce":-3,"ring":101}`, check: func(t *testing.T, s Settings) {
+			if want := (QuietSettings{Enabled: true, From: "22:00", To: "07:00", Max: 100, Ring: 100}); s.Quiet != want {
+				t.Fatalf("%+v", s.Quiet)
+			}
+		}},
 		{name: "quellen Regel", section: "sources", body: `{"policy":"x"}`, err: "Quellen-Regel last oder mix"},
 		{name: "quellen Grenzen", section: "sources", body: `{"policy":"mix","max":500,"duckDB":99,"limits":{"a":{"max":200,"start":-1,"trimDB":50},"b":{"max":0,"start":0,"trimDB":0}}}`,
 			check: func(t *testing.T, s Settings) {
