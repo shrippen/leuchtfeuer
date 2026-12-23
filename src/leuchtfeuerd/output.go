@@ -255,7 +255,7 @@ func (m *outputMgr) Set(id string) error {
 	if cur.ID == id {
 		return nil
 	}
-	if err := writeFileAtomic(m.confFile(), []byte(m.confFor(id))); err != nil {
+	if err := writeFileAtomic(m.confFile(), []byte(m.confFor(id)+m.groupPart())); err != nil {
 		return err
 	}
 	if err := m.a.st.Update(func(s *Settings) { s.Output = OutputSettings{ID: id, Name: name} }); err != nil {
@@ -320,10 +320,17 @@ func (m *outputMgr) ensureConf() {
 	m.migrateCard()
 	id := m.a.st.Snapshot().Output.ID
 	b, err := os.ReadFile(m.confFile())
-	if err == nil && m.keepConf(id, string(b)) {
+	conf, _, led := strings.Cut(string(b), groupConfMark)
+	if led { // leuchtfeuerd endete als Leitung einer Gruppe: Laufende Dienste spielen noch in deren Pipes
+		defer func() { go m.restart() }()
+	}
+	if err == nil && !led && m.keepConf(id, conf) {
 		return
 	}
 	want := m.confFor(id)
+	if m.keepConf(id, conf) {
+		want = conf
+	}
 	if err != nil || string(b) != want {
 		if err := writeFileAtomic(m.confFile(), []byte(want)); err != nil {
 			log.Printf("output.conf: %v", err)
@@ -353,6 +360,29 @@ func (m *outputMgr) migrateCard() {
 		return
 	}
 	logSave("Ausgabe", m.a.st.Update(func(s *Settings) { s.Output = OutputSettings{ID: "card:" + c.ID, Name: c.Name} }))
+}
+
+// groupPart: Zusatz zu output.conf, solange dieser Lautsprecher eine Gruppe leitet (group.go).
+func (m *outputMgr) groupPart() string {
+	if !m.a.grp.Leading() {
+		return ""
+	}
+	return groupALSA(runDir)
+}
+
+// Reroute lenkt die Quellen in die Gruppe oder zurück auf die Karte; die Wiedergabe endet dabei, ein Wecker nicht.
+func (m *outputMgr) Reroute() {
+	b, err := os.ReadFile(m.confFile())
+	if err != nil {
+		b = []byte(m.confFor(m.a.st.Snapshot().Output.ID))
+	}
+	conf, _, _ := strings.Cut(string(b), groupConfMark)
+	if err := writeFileAtomic(m.confFile(), []byte(conf+m.groupPart())); err != nil {
+		log.Printf("output.conf: %v", err)
+		return
+	}
+	m.a.RadioStop()
+	go m.restart()
 }
 
 func writeFileAtomic(path string, b []byte) error {

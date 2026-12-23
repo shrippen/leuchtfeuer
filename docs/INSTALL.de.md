@@ -120,6 +120,27 @@ geht: HTTPS läuft über eine aktuelle curl mit mbedTLS, sein eigenes TLS über 
 Debian-Sicherheitsupdates (SSLv3 bleibt aus), FFmpeg 3.4.13 ist ohne Netzwerk und TLS gebaut. Das Programm selbst lässt
 sich nicht aktualisieren; es lauscht im Netz auf Port 2019/tcp.
 
+### Gruppen: dieselbe Musik in mehreren Räumen
+
+Mehrere Leuchtfeuer können gleichzeitig dieselbe Musik spielen. Jeder Lautsprecher braucht `snapclient`, der leitende
+auch `snapserver`. Deren eigene Systemdienste braucht es nicht, sie würden die Soundkarte belegen:
+
+```sh
+sudo apt install snapclient snapserver
+sudo systemctl disable --now snapclient snapserver
+```
+
+Die anderen Lautsprecher unter **Lautsprecher** eintragen, in der Karte **Gruppe** wählen und **Gemeinsam spielen**
+drücken. Ein Raspberry Pi leitet vor einem Invoke; unter Gleichen leitet der, den du gerade bedienst.
+
+- Was auf dem leitenden Lautsprecher spielt, spielt auf allen, rund eine Sekunde später. Webradio, Spotify, AirPlay und
+  die anderen Quellen gehen an den leitenden Lautsprecher.
+- Lautstärke, Wecker, Timer, Durchsagen und Briefing bleiben je Raum. Wecker, Timer und Briefing auf dem leitenden
+  Lautsprecher beenden dessen Webradio und damit das der Gruppe; ein Sender nach einem von Hand gestarteten Briefing spielt in allen Räumen.
+- Die anderen müssen den leitenden über TCP-Port 1714 und seine Weboberfläche erreichen. Der Ton ist nicht verschlüsselt.
+- Die Gruppe gilt, bis du sie auflöst oder der leitende Lautsprecher neu startet. Ist er eine Minute lang nicht
+  erreichbar, spielen die anderen wieder für sich.
+
 ## 4. Erster Start
 
 `http://<gerät>:8080/` öffnen und anmelden. Eine frische Installation beginnt mit dem **Einrichtungsassistenten**: Name, Soundkarte (auf jeder einen Testton abspielen und die hörbare wählen; später auch unter Einstellungen > Lautsprecher & Ausgabe),

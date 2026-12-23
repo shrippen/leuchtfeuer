@@ -17,6 +17,7 @@ done
 step "go vet leuchtfeuerd (Demo)" sh -c "cd src/leuchtfeuerd && go vet -tags demo ./..."
 step "Klang-Plugin" sh -c "cc -O2 -Wall -Wextra -Werror -o /tmp/leuchtfeuer-eq-test tests/eq_test.c device/src/leuchtfeuer-eq.c -lm && /tmp/leuchtfeuer-eq-test"
 step "Visualizer-Plugin übersetzt" sh -c "cc -shared -fPIC -O2 -Wall -Wextra -Werror -o /tmp/leuchtfeuer-tap.so device/src/leuchtfeuer-viz-tap.c"
+step "Gruppen-Plugin" sh tests/pipe_test.sh
 step "Hook" sh tests/hook_test.sh
 step "apply-update.sh" sh tests/apply_update_test.sh
 step "Umzug älterer Installationen" sh tests/migrate_test.sh

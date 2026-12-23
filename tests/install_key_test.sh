@@ -12,7 +12,7 @@ cp "$ROOT/docs/release-key.pub" "$T/repo/docs/"
 KEY=$(grep -v '^#' "$ROOT/docs/release-key.pub" | head -n 1)
 # Programme als Attrappen, damit install.sh das Paket wirklich zusammenstellt
 for f in dropbear/dropbearmulti librespot/librespot gmrender/gmediarender sendspin/sendspin-player castrecv/castrecv \
-  btagent/btagent leuchtfeuerd/leuchtfeuerd shairport/shairport-sync snapclient/snapclient shim/avahi-user-shim.so \
+  btagent/btagent leuchtfeuerd/leuchtfeuerd shairport/shairport-sync snapclient/snapclient snapclient/snapserver viztap/leuchtfeuer-pipe.so shim/avahi-user-shim.so \
   bluez/bluetoothd bluez/bluealsa bluez/bluealsa-aplay bluez/hciconfig bluez/hcitool bluez/lib/libsbc.so.1 \
   bluez/libasound_module_pcm_bluealsa.so viztap/leuchtfeuer-viz-tap.so viztap/leuchtfeuer-eq.so; do
   mkdir -p "$(dirname "$T/repo/build/$f")"; echo x > "$T/repo/build/$f"

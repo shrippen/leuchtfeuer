@@ -14,7 +14,7 @@ and Prometheus can do through it as well.
 
 - Keys are shown once when they are created. The speaker stores only their SHA-256 (`/data/leuchtfeuer/tokens.json`).
 - Access management needs a session and never works with a key. This covers API keys (`/api/tokens*`), SSH keys
-  (`/api/ssh-keys*`), other speakers (`/api/peers*`), the device section with the web password
+  (`/api/ssh-keys*`), other speakers (`/api/peers*`), creating a group (`/api/group/create`), the device section with the web password
   (`PUT /api/settings/device`), backup and restore, trusting the update key (`/api/update/trust-key`).
 - **Cross-origin protection:** a request with a session cookie that changes something (`POST`, `PUT`) must come from
   the speaker's own page. The `Origin` (or `Referer`) host must match `Host`; otherwise the answer is `403`. Requests
@@ -45,7 +45,7 @@ curl -H "Authorization: Bearer $KEY" -H 'Content-Type: application/json' -d '{"v
 | `wamp` | same as `device.linkOK` (kept for older clients) |
 | `output` | chosen output of the sound chain: `{id: "default"\|"card:<ID>"\|"bt:<MAC>", name, ok}`; `ok` is false while a Bluetooth speaker is not connected or the chosen card is missing |
 | `player` | the speaker's own player: `{kind, name, state, title}`; `kind` is `radio`, `alarm`, `timer`, `briefing` or `""`; `state` is `idle`, `buffering`, `playing` or `reconnecting` |
-| `sources` | sources that are playing or paused, playing first: `[{name, state, title, artist, album, since, muted}]`. Names: `spotify upnp cast airplay bluetooth sendspin tidal snapcast radio alarm announce briefing measure`. `muted` means paused because another source took over |
+| `sources` | sources that are playing or paused, playing first: `[{name, state, title, artist, album, since, muted}]`. Names: `spotify upnp cast airplay bluetooth sendspin tidal snapcast radio group alarm announce briefing measure`. `muted` means paused because another source took over |
 | `spotify` | problem found in the librespot log: `""` (none), `account` (Spotify refused the key for three tracks in a row: this account is probably not allowed), `service` (503 at sign-in). Cleared once a track plays, `service` also after a sign-in that works |
 | `activeSource` | the source in front (`""` = none) |
 | `alarm` | `{active, name, state: ringing\|snoozed\|idle, snoozeUntil}` |
@@ -245,6 +245,12 @@ Further helpers for the settings:
 | `POST /api/peers/copy {url, sections [...]}` | copy settings sections to the other speaker (`copySections` in `/api/settings`) |
 | `POST /api/peers/update {url}` | starts the update there (needs a release key on that speaker) |
 | `POST /api/peers/action {url, action}` | run an action there |
+| `GET /api/group` | group of this speaker: `{id, name, role ""\|"lead"\|"member", leader, members [{id, name, self, online}], canLead, canJoin, rank, missing}`; `members` only on the leading speaker |
+| `POST /api/group/create {members [url], leader?}` | this speaker and the added ones with these addresses play together; `leader` is an `id`, by default the speaker with the highest `rank` leads. Session only |
+| `POST /api/group/leave` | leaves the group; on the leading speaker it dissolves it |
+| `POST /api/group/lead {members [{id, name}]}` | used between speakers: takes the lead, answers what the others need to join, with the key of the group |
+| `POST /api/group/join {name, host, port, url, fingerprint, key}` | used between speakers: joins with that answer |
+| `GET /api/group/state` | what the group plays: `{state, title, artist, album}`; no login, header `X-Leuchtfeuer-Group: <key of the group>` |
 
 ## Backup, update
 

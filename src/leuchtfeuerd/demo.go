@@ -450,6 +450,7 @@ func runDemo(listen string) {
 	a.voice.heard, a.voice.answer = sp.Voice.Heard.in(lang), sp.Voice.Answer.in(lang)
 	// andere Lautsprecher
 	a.peers = newPeerHub(a)
+	a.grp.have = func(string) bool { return true }
 	var peers []Peer
 	var statuses []peerStatus
 	for _, p := range sp.Peers {

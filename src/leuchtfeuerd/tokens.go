@@ -149,7 +149,7 @@ func bearer(r *http.Request) string {
 func sessionOnly(path string) bool {
 	return strings.HasPrefix(path, "/api/tokens") || strings.HasPrefix(path, "/api/ssh-keys") || strings.HasPrefix(path, "/api/peers") ||
 		path == "/api/settings/device" || path == "/api/settings/https" || path == "/api/restore" || path == "/api/backup" ||
-		path == "/api/update/trust-key"
+		path == "/api/update/trust-key" || path == "/api/group/create"
 }
 
 // readOnlyOK: was ein Schlüssel mit Umfang "read" darf.

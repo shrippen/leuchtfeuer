@@ -58,6 +58,7 @@ SOURCES: Final = [
     "tidal",
     "snapcast",
     "radio",
+    "group",
     "alarm",
     "announce",
     "briefing",
