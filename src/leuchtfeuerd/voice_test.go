@@ -32,6 +32,34 @@ func TestWyomingRoundtrip(t *testing.T) {
 	}
 }
 
+// micStub liefert Stille wie ein Mikrofon. Er endet, sobald ihn niemand mehr liest: Sonst überlebt er das Testprogramm,
+// hält dessen Ausgabe offen, und "go test" wartet ewig.
+const micStub = "while head -c 2048 /dev/zero; do sleep 0.02; done"
+
+func TestMicStubEndsWithReader(t *testing.T) {
+	cmd := exec.Command("sh", "-c", micStub)
+	out, err := cmd.StdoutPipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := cmd.Start(); err != nil {
+		t.Fatal(err)
+	}
+	out.Close()
+
+	done := make(chan struct{})
+	go func() {
+		cmd.Wait()
+		close(done)
+	}()
+	select {
+	case <-done:
+	case <-time.After(3 * time.Second):
+		cmd.Process.Kill()
+		t.Fatal("Stub läuft ohne Leser weiter")
+	}
+}
+
 // Home Assistant als Gegenstelle: describe, run-satellite, Ton empfangen, ping, Antwort abspielen, played.
 func TestVoiceSatellite(t *testing.T) {
 	ta := newTestApp(t, "2026-10-05 07:00:00")
@@ -45,7 +73,7 @@ func TestVoiceSatellite(t *testing.T) {
 		if dev != "plughw:9,0" {
 			t.Errorf("Mikrofon %s", dev)
 		}
-		return exec.Command("sh", "-c", "while :; do head -c 2048 /dev/zero; sleep 0.02; done")
+		return exec.Command("sh", "-c", micStub)
 	}
 	played := make(chan bool, 1)
 	v.aplay = func(rate, width, ch int) *exec.Cmd {
