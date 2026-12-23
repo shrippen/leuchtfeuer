@@ -39,7 +39,7 @@ function whenHTML(a, i) {
 function viewAlarms() {
   const A = draft.alarms || (draft.alarms = JSON.parse(JSON.stringify(CFG.settings.alarms)));
   const radios = CFG.settings.radio;
-  const alarmCard = (a, i) => `<div class="card" data-tier="${a.enabled ? 'yellow' : ''}" data-ai="${i}">
+  const alarmCard = (a, i) => `<div class="card" data-tier="${a.enabled ? 'yellow' : ''}" data-ai="${i}" data-key="${esc(a.id)}">
     <div class="row between"><input class="input date-field time-in a-time" type="time" aria-label="${tt('Time', 'Uhrzeit')}" value="${esc(a.time)}">${sw('a-en-' + i, a.enabled, 'Enabled', 'Aktiv')}</div>
     <div class="alarm">
       ${fld('a-name-' + i, 'Name', 'Name', a.name)}
@@ -79,7 +79,7 @@ function viewAlarms() {
   <h3 class="mono muted small" style="margin:1.6rem 0 .6rem">${T('ALARMS', 'WECKER')}</h3>
   <p class="hint">${T('If a station does not start within 15 s or stops early, the built-in alarm tone rings instead.', 'Startet ein Sender nicht binnen 15 s oder bricht er ab, klingelt stattdessen der eingebaute Weckton.')}</p>
   ${A.length ? '' : `<div class="empty"><p>${T('No alarm yet.', 'Noch kein Wecker.')}</p><button class="btn btn-accent btn-sm" id="a-first" data-for="a-save">${ico('plus')}${T('Alarm at 7:00 on weekdays', 'Wecker um 7:00 an Werktagen')}</button></div>`}
-  <div class="grid">${A.map(alarmCard).join('')}</div>
+  <div class="grid" id="a-list">${A.map(alarmCard).join('')}</div>
   <div class="row" style="margin-top:1.2rem"><button class="btn btn-outline btn-sm" id="a-add" data-for="a-save">${ico('plus')}${T('Add alarm', 'Wecker hinzufügen')}</button>
     <button class="btn btn-accent btn-sm" id="a-save" data-scope="[data-ai]">${ico('save')}${T('Save alarms', 'Wecker speichern')}</button></div>`;
 }

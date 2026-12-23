@@ -64,6 +64,7 @@ const row2 = (...data) => new Node('DIV', {}, [new Node('DIV', { class: 'row' },
 const cases = [
   ['Kopplung: „Erlauben“ wird nicht „Abbrechen“', [{ 'data-ssp': 'allow' }, { 'data-ssp': 'cancel' }], [{ 'data-ssp': 'cancel' }], 1, 0],
   ['Knopf davor kommt dazu', [{ 'data-sleep': '30' }], [{ 'data-amove': '60', 'data-id': 'a' }, { 'data-sleep': '30' }], 0, 1],
+  ['Lieblingssender: der Sender davor ist gelöscht', [{ 'data-fav': '0', 'data-id': 'a' }, { 'data-fav': '1', 'data-id': 'b' }, { 'data-fav': '2', 'data-id': 'c' }], [{ 'data-fav': '0', 'data-id': 'b' }, { 'data-fav': '1', 'data-id': 'c' }], 1, -1],
   ['Player: davor und danach kommt einer dazu', [{ 'data-src': 'bt', 'data-slot': 'toggle', 'data-ctl': 'pause' }], [{ 'data-src': 'bt', 'data-slot': 'previous', 'data-ctl': 'previous' }, { 'data-src': 'bt', 'data-slot': 'toggle', 'data-ctl': 'play' }, { 'data-src': 'bt', 'data-slot': 'next', 'data-ctl': 'next' }], 0, 1],
 ];
 for (const [name, from, to, was, is] of cases) {
@@ -71,6 +72,7 @@ for (const [name, from, to, was, is] of cases) {
   ctx.patchKids(v, row2(...to));
   const after = v.childNodes[0].childNodes;
   ok(after.length === to.length && to.every((d, i) => Object.entries(d).every(([k, x]) => after[i].map[k] === x)), name + ': Reihenfolge stimmt');
+  if (is < 0) { ok(before.every(b => !after.includes(b)), name + ': kein Knopf wird zu einem anderen'); continue; }
   ok(after[is] === before[was] && before.every((b, i) => i === was || !after.includes(b)), name + ': nur derselbe Knopf bleibt');
 }
 const box = new Node('DIV', {}, [new Node('P', {}, [text('Radio')]), new Node('DIV', { class: 'row' }, [button2({ id: 'br-go' })])]), briefing = box.childNodes[1].childNodes[0];

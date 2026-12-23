@@ -94,7 +94,7 @@ function playingHTML(pl) {
   return pl.kind ? `<p class="mono">${T('Now playing', 'Läuft')}: <b class="muted">${esc(pl.name)}</b> ${pl.title ? '— ' + esc(pl.title) : ''}<br><span class="small">${stateLabel(pl.state)}</span></p>
       <button class="btn btn-outline btn-sm" id="p-stop">${ico('stop')}${T('Stop', 'Stopp')}</button>` :
       `<p>${T('Sources play through the speaker: Spotify, UPnP/DLNA, Cast, AirPlay, Bluetooth, Sendspin. Web radio, alarms and timers start from here.', 'Quellen spielen über den Lautsprecher: Spotify, UPnP/DLNA, Cast, AirPlay, Bluetooth, Sendspin. Webradio, Wecker und Timer starten hier.')}</p>
-      ${CFG.settings.radio.length ? `<div class="chips">${CFG.settings.radio.slice(0, 5).map((r, i) => `<button class="chip is-filter" data-fav="${i}">${ico('play')}${esc(r.name)}</button>`).join('')}</div>` : `<p><a href="#/radio">${T('Add web radio stations', 'Webradio-Sender hinzufügen')}</a></p>`}`;
+      ${CFG.settings.radio.length ? `<div class="chips">${CFG.settings.radio.slice(0, 5).map((r, i) => `<button class="chip is-filter" data-fav="${i}" data-id="${esc(r.id)}">${ico('play')}${esc(r.name)}</button>`).join('')}</div>` : `<p><a href="#/radio">${T('Add web radio stations', 'Webradio-Sender hinzufügen')}</a></p>`}`;
 }
 // gewählte Ausgabe, nur wenn nicht Standard
 function outputLineHTML() {

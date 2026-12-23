@@ -11,7 +11,7 @@ function viewRadio() {
     <h3>${T('Web radio', 'Webradio')}</h3>
     <p>${T('Stations are plain stream addresses (MP3/AAC over http or https). The first five are favourites for the buttons (actions "Favourite 1 … 5"). If a stream breaks off, the speaker reconnects by itself.', 'Sender sind einfache Stream-Adressen (MP3/AAC über http oder https). Die ersten fünf sind Lieblingssender für die Tasten (Aktionen „Lieblingssender 1 … 5“). Bricht ein Stream ab, verbindet sich der Lautsprecher von selbst neu.')}</p>
     ${R.length ? '' : `<div class="empty"><p>${T('No stations yet. Find one on the right (or below on a phone) and add it.', 'Noch keine Sender. Rechts (am Handy darunter) einen suchen und hinzufügen.')}</p><button class="btn btn-accent btn-sm" id="r-find">${ico('search')}${T('Popular stations', 'Beliebte Sender zeigen')}</button></div>`}
-    <div class="list" id="r-list">${R.map((p, i) => `<div class="item" data-i="${i}" data-di="${i}">
+    <div class="list" id="r-list">${R.map((p, i) => `<div class="item" data-i="${i}" data-di="${i}" data-key="${esc(p.id || '')}">
       <div class="stack"><div class="field"><label for="r-name-${i}">${grip()}${i < 5 ? `<span class="pill" data-state="applied">${i + 1}</span> ` : ''}${T('Name', 'Name')}</label><input class="input r-name" id="r-name-${i}" value="${esc(p.name)}"></div>
       <div class="field"><label for="r-url-${i}">${T('Stream address', 'Stream-Adresse')}</label><input class="input r-url" id="r-url-${i}" value="${esc(p.url)}" placeholder="https://"></div>
       ${cur === p.name ? `<span class="pill" data-state="applied">${stateLabel(S.player.state)}</span>` : ''}</div>
