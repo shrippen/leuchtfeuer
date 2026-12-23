@@ -146,6 +146,9 @@ Aufwand: mittel. Risiko: gering bis mittel; für Klingeln, Schlummern und Ausble
 
 Beleg: Ton beenden `src/leuchtfeuerd/sched.go:307`, `src/leuchtfeuerd/sched.go:349`; Ablösen `src/leuchtfeuerd/sched.go:219`, `src/leuchtfeuerd/ring.go:47`, `src/leuchtfeuerd/ring.go:137`; Zustand `src/leuchtfeuerd/sched.go:14`, `src/leuchtfeuerd/sched.go:341`, `src/leuchtfeuerd/ring.go:73`, `src/leuchtfeuerd/fade.go:21`; Korrekturen 2a7e534, f24d90f, 4f1acf7, 35518f2, 5bba933.
 
+## Sicherheit
+Geprüft am 23.12.2026, Stand 5f90035 (Entwicklung 1.2), abgeglichen mit `release-1.1.0`: alle Eingänge aus dem Netz, Anmeldung und Rechte, Eingaben, Anfragen über Dritte, Geheimnisse, Auslieferung und bekannte Lücken der Go-Bibliotheken. Am Code geprüft, nicht an einem laufenden Lautsprecher.
+
 ## Seit dem letzten Audit
 - Behoben:
   - Fund 2, Namen nach der Technik des Invoke (370ee99, 566753c): Die alten Namen bleiben bis Version 2.0 als veraltet erhalten.
