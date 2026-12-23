@@ -264,7 +264,7 @@ func (m *outputMgr) Set(id string) error {
 	if addr, ok := strings.CutPrefix(id, "bt:"); ok {
 		m.a.bus.Publish("bt-sink", map[string]string{"action": "connect", "addr": addr})
 	}
-	m.a.pl.Stop() // laufende Wiedergabe von leuchtfeuerd selbst (Radio, Wecker) spielt sonst auf der alten Ausgabe zu Ende
+	m.a.pl.Stop() // laufende Wiedergabe von leuchtfeuerd selbst (Radio, Wecker) spielt sonst auf der alten Ausgabe zu Ende; Klingeln beginnt neu (ring.go)
 	go m.restart()
 	m.a.emit("output", nil)
 	return nil

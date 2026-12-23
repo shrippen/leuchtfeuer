@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"fmt"
 	"log"
 	"strings"
@@ -16,12 +17,14 @@ type alarmRun struct {
 	due       time.Time // Weckzeitpunkt, zu dem dieses Klingeln gehört (alarm_due.go)
 	Ringing   bool
 	SnoozedTo time.Time
-	prevVol   int
+	prevVol   int // Lautstärke vor dem Wecker
 	rampStop  chan struct{}
-	stream    bool      // spielt einen Stream (Sender oder Adresse)
-	streamAt  time.Time // Start des Streams
-	fallback  bool      // klingelt mit dem Ersatzton
-	reason    string    // warum (reasonStationGone ...)
+	stream    bool               // spielt einen Stream (Sender oder Adresse)
+	streamAt  time.Time          // Start des Streams
+	fallback  bool               // klingelt mit dem Ersatzton
+	tone      bool               // spielt den Signalton
+	fade      context.CancelFunc // bricht das Ausblenden ab; nil = blendet nicht aus
+	reason    string             // warum (reasonStationGone ...)
 }
 
 // Wecker-Ersatz: Startet der Stream nicht binnen alarmStreamWait oder endet er, bevor der Wecker gestoppt wurde
@@ -38,6 +41,10 @@ type scheduler struct {
 	run       *alarmRun
 	tdone     map[string]bool
 	tlocal    *time.Location
+
+	// klingelnder Timer (ring.go): Name und Ende, null = keiner
+	timerRing  string
+	timerUntil time.Time
 
 	// Schlummertimer: zu diesem Zeitpunkt leiser werden und alles anhalten
 	sleepEnd  time.Time
@@ -92,13 +99,15 @@ func (s *scheduler) tick() {
 
 	if run != nil {
 		s.checkAlarmStream(run)
-		if run.Ringing && run.MaxMins > 0 && s.app.clock().Sub(run.Started) > time.Duration(run.MaxMins)*time.Minute {
+		s.checkAlarmTone(run)
+		if s.overdue(run) {
 			log.Printf("Wecker %q: automatisch gestoppt", run.Name)
 			s.StopAlarm()
 		} else if !run.Ringing && !run.SnoozedTo.IsZero() && now.After(run.SnoozedTo) {
 			s.ring(run.Alarm, run.due, true)
 		}
 	}
+	s.checkTimerTone()
 	s.forgetPast(set.Alarms, now)
 	s.ringDue(set, now)
 	// Schlummertimer
@@ -130,26 +139,35 @@ func (s *scheduler) fireOnce(t Timer) {
 	}
 }
 
+// overdue: Der Wecker klingelt länger als erlaubt und blendet noch nicht aus.
+func (s *scheduler) overdue(r *alarmRun) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	max := time.Duration(r.MaxMins) * time.Minute
+	return r.Ringing && max > 0 && r.fade == nil && s.app.clock().Sub(r.Started) > max
+}
+
 func (s *scheduler) ring(a Alarm, due time.Time, resume bool) {
 	log.Printf("Wecker %q klingelt", a.Name)
 	vol, _, _ := s.app.vol.Get()
 	r := &alarmRun{Alarm: a, Started: s.app.clock(), due: due, Ringing: true, prevVol: vol, rampStop: make(chan struct{})}
 	s.mu.Lock()
 	old := s.run
-	if old != nil && old.rampStop != nil {
-		close(old.rampStop)
-	}
+	taken := r.takeVolume(old)
+	old.stopRamp()
+	old.cancelFade()
 	s.run = r
 	s.mu.Unlock()
 	if old != nil && old.ID != a.ID { // abgelöst
 		s.markRung(old)
 	}
-	if a.Volume > 0 {
-		if a.RampSecs > 0 && !resume {
-			go s.ramp(r, a.Volume, a.RampSecs)
-		} else {
-			s.app.vol.SetVolume(a.Volume)
-		}
+	switch {
+	case a.Volume > 0 && a.RampSecs > 0 && !resume:
+		go s.ramp(r, a.Volume, a.RampSecs)
+	case a.Volume > 0:
+		s.app.vol.SetVolume(a.Volume)
+	case taken:
+		s.app.vol.SetVolume(r.prevVol)
 	}
 	s.app.vol.SetMute(false)
 	s.app.src.Update("alarm", "playing", map[string]string{"title": a.Name})
@@ -176,7 +194,7 @@ func (s *scheduler) ring(a Alarm, due time.Time, resume bool) {
 	switch url {
 	case "-": // Briefing (briefing.go) spielt selbst
 	case "":
-		s.app.pl.PlayTone("alarm", a.Name, toneAlarm, true)
+		s.playTone(r)
 	default:
 		s.mu.Lock()
 		r.stream, r.streamAt = true, s.app.clock()
@@ -199,9 +217,14 @@ func (s *scheduler) checkAlarmStream(r *alarmRun) {
 	kind, _, state, _ := s.app.pl.Info()
 	why := ""
 	switch {
-	case kind != "alarm":
+	case kind == "timer" || kind == "briefing" || kind == "" && s.briefing():
+		return
+	case kind == "":
 		why = "Stream beendet"
-	case kind == "alarm" && state != "playing" && s.app.clock().Sub(at) > alarmStreamWait:
+	case kind != "alarm":
+		s.dropAlarmSound(r)
+		return
+	case state != "playing" && s.app.clock().Sub(at) > alarmStreamWait:
 		why = "Stream startet nicht"
 	}
 	if why == "" {
@@ -211,7 +234,7 @@ func (s *scheduler) checkAlarmStream(r *alarmRun) {
 	r.fallback, r.reason = true, reasonStreamFailed
 	s.mu.Unlock()
 	log.Printf("Wecker %q: %s, Ersatzton", r.Name, why)
-	s.app.pl.PlayTone("alarm", r.Name, toneAlarm, true)
+	s.playTone(r)
 	s.app.emit("alarm", map[string]any{"name": r.Name, "state": "ringing", "fallback": true})
 }
 
@@ -231,7 +254,7 @@ func (s *scheduler) BriefingDone(why, thenURL string) {
 		s.mu.Lock()
 		r.fallback, r.reason = true, why
 		s.mu.Unlock()
-		s.app.pl.PlayTone("alarm", r.Name, toneAlarm, true)
+		s.playTone(r)
 	case thenURL != "":
 		s.mu.Lock()
 		r.stream, r.streamAt = true, s.app.clock()
@@ -272,7 +295,10 @@ func (s *scheduler) ramp(r *alarmRun, target, secs int) {
 func (s *scheduler) endRun(restore bool) *alarmRun {
 	s.mu.Lock()
 	r := s.run
+	restore = restore && r != nil && r.Ringing // geschlummert: schon zurückgegeben (Snooze)
 	s.run = nil
+	r.stopRamp()
+	r.cancelFade()
 	s.mu.Unlock()
 	if r == nil {
 		return nil
@@ -282,66 +308,14 @@ func (s *scheduler) endRun(restore bool) *alarmRun {
 	if s.app.brief != nil {
 		s.app.brief.Stop()
 	}
-	if r.rampStop != nil {
-		select {
-		case <-r.rampStop:
-		default:
-			close(r.rampStop)
-		}
-	}
 	if k, _, _, _ := s.app.pl.Info(); k == "alarm" {
 		s.app.pl.Stop()
 	}
 	s.app.led.Off()
-	if restore && r.Volume > 0 && r.prevVol > 0 {
-		s.app.vol.SetVolume(r.prevVol)
+	if restore {
+		s.restoreVolume(r)
 	}
 	return r
-}
-
-// StopAlarm beendet den Wecker; mit "Ausblenden" (FadeOut) wird er vorher über einige Sekunden leiser.
-func (s *scheduler) StopAlarm() bool {
-	s.mu.Lock()
-	r := s.run
-	s.mu.Unlock()
-	if r != nil && r.Ringing && r.FadeOut > 0 {
-		if r.rampStop != nil {
-			select {
-			case <-r.rampStop:
-			default:
-				close(r.rampStop)
-			}
-			r.rampStop = nil
-		}
-		go func() {
-			s.fade(r.FadeOut)
-			s.mu.Lock()
-			same := s.run == r
-			s.mu.Unlock()
-			if same {
-				s.stopAlarmNow()
-			}
-		}()
-		return true
-	}
-	return s.stopAlarmNow()
-}
-
-// fade senkt die Lautstärke über secs Sekunden auf 0 (ohne sie zu speichern).
-func (s *scheduler) fade(secs int) {
-	v, _, _ := s.app.vol.Get()
-	if v <= 0 || secs <= 0 {
-		return
-	}
-	steps := v
-	if steps > 20 {
-		steps = 20
-	}
-	iv := time.Duration(secs) * time.Second / time.Duration(steps)
-	for i := 1; i <= steps; i++ {
-		time.Sleep(iv)
-		s.app.vol.SetVolume(v - v*i/steps)
-	}
 }
 
 func (s *scheduler) stopAlarmNow() bool {
@@ -366,7 +340,10 @@ func (s *scheduler) Snooze() bool {
 	}
 	s.mu.Lock() // erst den Zustand, dann den Ton: sonst hielte die Prüfung das Ende für einen Abbruch
 	r.Ringing = false
+	r.stopRamp()
+	r.cancelFade()
 	r.fallback = false
+	r.tone = false
 	r.SnoozedTo = s.Now().Add(time.Duration(mins) * time.Minute)
 	s.mu.Unlock()
 	if s.app.brief != nil {
@@ -375,6 +352,7 @@ func (s *scheduler) Snooze() bool {
 	if k, _, _, _ := s.app.pl.Info(); k == "alarm" {
 		s.app.pl.Stop()
 	}
+	s.restoreVolume(r)
 	s.app.led.Off()
 	s.app.src.Update("alarm", "idle", nil)
 	s.app.emit("alarm", map[string]any{"name": r.Name, "state": "snoozed"})
@@ -536,7 +514,7 @@ func (s *scheduler) SleepRemaining() int {
 func (s *scheduler) sleepNow() {
 	log.Printf("Schlummertimer abgelaufen: ausblenden und anhalten")
 	v, _, _ := s.app.vol.Get()
-	s.fade(30)
+	s.fade(context.Background(), 30)
 	s.app.src.StopAll()
 	time.Sleep(time.Second)
 	if v > 0 {
@@ -604,25 +582,14 @@ func (s *scheduler) CancelTimer(id string) {
 		}
 		st.Timers = keep
 	}))
-	if k, _, _, _ := s.app.pl.Info(); k == "timer" {
-		s.app.pl.Stop()
-		s.app.led.Off()
-	}
+	s.DismissTimer()
 }
 
 func (s *scheduler) fireTimer(t Timer) {
 	log.Printf("Timer %q abgelaufen", t.Name)
-	s.app.pl.PlayTone("timer", t.Name, toneTimer, true)
+	s.ringTimer(t.Name)
 	s.app.led.Animate("timer", true)
 	s.app.emit("timer", map[string]any{"name": t.Name, "state": "finished"})
-	// Ton nach 60 s von selbst beenden; Timer aus der Liste nehmen
-	go func() {
-		time.Sleep(60 * time.Second)
-		if k, n, _, _ := s.app.pl.Info(); k == "timer" && n == t.Name {
-			s.app.pl.Stop()
-			s.app.led.Off()
-		}
-	}()
 	logSave("Timer", s.app.st.Update(func(st *Settings) {
 		var keep []Timer
 		for _, x := range st.Timers {
@@ -632,16 +599,6 @@ func (s *scheduler) fireTimer(t Timer) {
 		}
 		st.Timers = keep
 	}))
-}
-
-// DismissTimer beendet einen klingelnden Timer.
-func (s *scheduler) DismissTimer() bool {
-	if k, _, _, _ := s.app.pl.Info(); k == "timer" {
-		s.app.pl.Stop()
-		s.app.led.Off()
-		return true
-	}
-	return false
 }
 
 // checkAlarms vergibt fehlende Ids und hält Werte in Grenzen; ein ungültiges Aussetz-Datum entfällt.
