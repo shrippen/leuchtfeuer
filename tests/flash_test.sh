@@ -30,7 +30,9 @@ stub "$R/tools/usb-ramboot.sh" 'sleep 60'
 stub "$R/scripts/nand-backup.sh" "[ -z \"\${BAD_READ:-}\" ] || exit 1; python3 $T/mkbackup.py backup/neu geraet1; [ -z \"\${CUT:-}\" ] || rm backup/neu/11_app.bin"
 stub "$R/tools/usb-flash.sh" "case \${1:-} in check) exit 0 ;; plan) cp \$3 $T/health; [ -z \"\${REFUSED:-}\" ] || exit 1; printf '%s\\n' \${PLAN:-rootfs app}; exit ;; esac
 echo \"\$*\" > $T/session; rm -f $T/work/.written; echo U-Boot > $T/console; echo $T/console > $T/work/.log; ln -sfn $T/work \"\$TMPDIR/invoke-flash.current\"; sleep 60"
-stub "$R/tools/uboot-send.sh" "[ -z \"\${HANGS:-}\" ] || case \$1 in l2nand*) exec /bin/sleep 60 ;; esac
+# flash.sh ignoriert SIGTERM beim Schreiben, und nicht jedes timeout hebt das für seinen Befehl auf (Ubuntu 26.04)
+stub "$R/tools/uboot-send.sh" "trap '' TERM
+[ -z \"\${HANGS:-}\" ] || case \$1 in l2nand*) exec /bin/sleep 60 ;; esac
 [ -z \"\${GARBLED:-}\" ] || case \$1 in l2nand*) exit 5 ;; esac
 echo \"\$1\" >> $T/sent
 case \$1 in 'help l2nand') [ -n \"\${OLD_BOOT:-}\" ] || printf 'burn it to NAND, without\\r\\n erase all NAND content\\n' >> $T/console ;; l2nand*) : > $T/work/.written; [ -z \"\${LATE:-}\" ] || exec /bin/sleep 60
