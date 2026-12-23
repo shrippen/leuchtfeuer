@@ -38,8 +38,16 @@ func (s *scheduler) oncePast(a Alarm, now time.Time) bool {
 	return s.run == nil || s.run.ID != a.ID // klingelt oder schlummert noch
 }
 
-// endOnce schaltet die einmaligen Wecker ab, die verpasst sind.
+// endOnce schaltet die einmaligen Wecker ab, die verpasst sind. Kurz nach dem Start kann die Uhr noch falsch gehen, bis
+// NTP sie stellt: dann abwarten.
 func (s *scheduler) endOnce(list []Alarm, now time.Time) {
+	s.mu.Lock()
+	sure := s.clockSure
+	s.mu.Unlock()
+	if !sure {
+		return
+	}
+
 	for _, a := range list {
 		if !s.oncePast(a, now) {
 			continue

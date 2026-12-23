@@ -90,3 +90,31 @@ func TestOnceCheck(t *testing.T) {
 		t.Errorf("%v %v", err, list[0].Days)
 	}
 }
+
+// Eine offene Weboberfläche erfährt, dass der Wecker nach dem Klingeln aus ist.
+func TestOnceTellsWeb(t *testing.T) {
+	ta := onceApp(t, "2026-10-01 20:00:00", "2026-10-02")
+	ta.tickAt(t, "2026-10-02T07:00:00+02:00")
+	told := 0
+	ta.Listen(func(kind string, _ map[string]any) {
+		if kind == "settings" {
+			told++
+		}
+	})
+	ta.sch.StopAlarm()
+	if told != 1 {
+		t.Errorf("%d Meldungen, erwartet 1", told)
+	}
+}
+
+// Nach dem Start geht die Uhr weit vor, bis NTP sie stellt: Der Wecker bleibt an.
+func TestOnceWrongClock(t *testing.T) {
+	ta := dueApp(t, "2027-01-01 12:00:00", "07:00")
+	ta.st.Update(func(s *Settings) { s.Alarms[0].OnDate, s.Alarms[0].Days = "2026-10-03", nil })
+	ta.sch.tick()
+	ta.at("2026-10-01 20:00:00")
+	ta.sch.tick()
+	if !onceEnabled(ta) {
+		t.Error("abgeschaltet, obwohl der Tag noch kommt")
+	}
+}
