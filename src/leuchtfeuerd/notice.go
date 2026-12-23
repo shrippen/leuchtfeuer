@@ -138,7 +138,7 @@ func (n *updateNotice) Hint() (version, url string) {
 // Dismiss blendet den Hinweis aus, bis eine andere Version erscheint.
 func (n *updateNotice) Dismiss() error {
 	if n == nil {
-		return fmt.Errorf("Update-Hinweis nicht verfügbar")
+		return errText("Update-Hinweis nicht verfügbar", "update hint not available")
 	}
 	return n.change(func(c *noticeCache) { c.Dismissed = c.Version })
 }

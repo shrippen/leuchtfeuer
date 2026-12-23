@@ -45,6 +45,17 @@ const (
 	micChunk = 2048 // Bytes = 1024 Abtastwerte = 64 ms
 )
 
+// Zustände des Sprachassistenten. Ein Test hält Home Assistant und die Oberfläche gleich.
+const (
+	voiceOff       = "off"
+	voiceIdle      = "idle"
+	voiceListening = "listening"
+	voiceThinking  = "thinking"
+	voiceSpeaking  = "speaking"
+)
+
+var voiceStates = []string{voiceOff, voiceIdle, voiceListening, voiceThinking, voiceSpeaking}
+
 type voiceStatus struct {
 	Enabled    bool   `json:"enabled"`
 	Connected  bool   `json:"connected"` // Home Assistant verbunden (run-satellite)
@@ -101,7 +112,7 @@ type voiceSat struct {
 }
 
 func newVoice(a *app) *voiceSat {
-	v := &voiceSat{a: a, state: "off", kick: make(chan struct{}, 1)}
+	v := &voiceSat{a: a, state: voiceOff, kick: make(chan struct{}, 1)}
 	v.arecord = func(dev string) *exec.Cmd {
 		return exec.Command("arecord", "-q", "-D", dev, "-f", "S16_LE", "-r", fmt.Sprint(micRate), "-c", "1", "-t", "raw")
 	}
@@ -135,7 +146,7 @@ func (v *voiceSat) Apply() {
 			return
 		}
 		v.mu.Lock()
-		v.ln, v.port, v.state, v.errText = ln, set.Port, "idle", ""
+		v.ln, v.port, v.state, v.errText = ln, set.Port, voiceIdle, ""
 		if v.zc != nil {
 			v.unzc = v.zc(set.Port)
 		}
@@ -150,7 +161,7 @@ func (v *voiceSat) Apply() {
 func (v *voiceSat) shutdown() {
 	v.mu.Lock()
 	ln, act, unzc := v.ln, v.active, v.unzc
-	v.ln, v.active, v.unzc, v.state, v.stream = nil, nil, nil, "off", false
+	v.ln, v.active, v.unzc, v.state, v.stream = nil, nil, nil, voiceOff, false
 	v.mu.Unlock()
 	if ln != nil {
 		ln.Close()
@@ -186,7 +197,7 @@ func (v *voiceSat) Status() voiceStatus {
 	defer v.mu.Unlock()
 	st := v.state
 	if !set.Enabled || set.Mic == "" {
-		st = "off"
+		st = voiceOff
 	}
 	return voiceStatus{Enabled: set.Enabled, Connected: v.active != nil, State: st, Streaming: v.micOn,
 		LastHeard: v.heard, LastAnswer: v.answer, Error: v.errText, Muted: set.Muted}
@@ -272,7 +283,7 @@ func (v *voiceSat) serve(w *wyConn) {
 			if set.Mode != "button" {
 				v.runPipeline(w, "wake")
 			}
-			v.setState("idle")
+			v.setState(voiceIdle)
 			v.wake()
 		case "pause-satellite":
 			v.mu.Lock()
@@ -283,14 +294,14 @@ func (v *voiceSat) serve(w *wyConn) {
 			v.wake()
 		case "detection", "transcribe", "voice-started":
 			v.beginInteraction()
-			v.setState("listening")
+			v.setState(voiceListening)
 		case "voice-stopped":
-			v.setState("thinking")
+			v.setState(voiceThinking)
 		case "transcript":
 			v.mu.Lock()
 			v.heard = wyStr(ev.Data, "text")
 			v.mu.Unlock()
-			v.setState("thinking")
+			v.setState(voiceThinking)
 		case "synthesize":
 			v.mu.Lock()
 			v.answer = wyStr(ev.Data, "text")
@@ -374,8 +385,8 @@ func (v *voiceSat) endInteraction(restartWake bool) {
 	if restartWake && ptt && stream && w != nil {
 		v.runPipeline(w, "wake")
 	}
-	if v.Status().State != "off" {
-		v.setState("idle")
+	if v.Status().State != voiceOff {
+		v.setState(voiceIdle)
 	}
 	v.wake()
 }
@@ -386,7 +397,7 @@ func (v *voiceSat) startOutput(rate, width, ch int) {
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 	in, err := cmd.StdinPipe()
 	if err != nil || cmd.Start() != nil {
-		v.setErr("aplay für die Antwort startet nicht")
+		v.setErr(errText("aplay für die Antwort startet nicht", "aplay for the answer does not start").Error())
 		return
 	}
 	v.mu.Lock()
@@ -394,7 +405,7 @@ func (v *voiceSat) startOutput(rate, width, ch int) {
 	v.until = time.Now().Add(2 * time.Minute)
 	v.mu.Unlock()
 	v.beginInteraction()
-	v.setState("speaking")
+	v.setState(voiceSpeaking)
 }
 
 func (v *voiceSat) stopOutput() {
@@ -431,10 +442,10 @@ func (v *voiceSat) finishOutput(w *wyConn) {
 func (v *voiceSat) PushToTalk() error {
 	set := v.settings()
 	if !set.Enabled || set.Mic == "" {
-		return fmt.Errorf("Sprachassistent ist aus")
+		return errText("Sprachassistent ist aus", "voice assistant is off")
 	}
 	if set.Muted {
-		return fmt.Errorf("Mikrofon ist aus")
+		return errText("Mikrofon ist aus", "microphone is off")
 	}
 	v.mu.Lock()
 	w := v.active
@@ -443,13 +454,13 @@ func (v *voiceSat) PushToTalk() error {
 	}
 	v.mu.Unlock()
 	if w == nil {
-		return fmt.Errorf("Home Assistant ist nicht verbunden")
+		return errText("Home Assistant ist nicht verbunden", "Home Assistant is not connected")
 	}
 	if err := v.runPipeline(w, "asr"); err != nil {
 		return err
 	}
 	v.beginInteraction()
-	v.setState("listening")
+	v.setState(voiceListening)
 	v.wake()
 	return nil
 }
@@ -506,7 +517,7 @@ func (v *voiceSat) capture(w *wyConn) {
 		err = cmd.Start()
 	}
 	if err != nil {
-		v.setErr("Mikrofon " + set.Mic + ": " + err.Error())
+		v.setErr(errText("Mikrofon %s: %v", "Microphone %s: %v", set.Mic, err).Error())
 		time.Sleep(5 * time.Second)
 		return
 	}
@@ -527,7 +538,7 @@ func (v *voiceSat) capture(w *wyConn) {
 	start := time.Now()
 	for {
 		if _, err := io.ReadFull(out, buf); err != nil {
-			v.setErr("Mikrofon " + set.Mic + " liefert nichts mehr")
+			v.setErr(errText("Mikrofon %s liefert nichts mehr", "Microphone %s delivers nothing anymore", set.Mic).Error())
 			time.Sleep(3 * time.Second)
 			return
 		}
@@ -576,19 +587,19 @@ func (a *app) voiceScene(now time.Time, fr *ringFrame) bool {
 	base := [3]float64{27, 80, 180}
 	t := float64(now.UnixNano()%int64(4*time.Second)) / float64(4*time.Second)
 	switch st {
-	case "listening":
+	case voiceListening:
 		k := 0.55 + 0.45*math.Sin(2*math.Pi*t*2)
 		for i := range fr {
 			fr[i] = [3]byte{byte(base[0] * k), byte(base[1] * k), byte(base[2] * k)}
 		}
-	case "thinking":
+	case voiceThinking:
 		head := int(t*float64(vizLEDs)*2) % vizLEDs
 		for i := range fr {
 			d := (i - head + vizLEDs) % vizLEDs
 			k := math.Max(0.08, 1-float64(d)*0.3)
 			fr[i] = [3]byte{byte(base[0] * k), byte(base[1] * k), byte(base[2] * k)}
 		}
-	case "speaking":
+	case voiceSpeaking:
 		for i := range fr {
 			fr[i] = [3]byte{byte(base[0] * 0.8), byte(base[1] * 0.8), byte(base[2] * 0.8)}
 		}
@@ -610,7 +621,7 @@ func (v *VoiceSettings) check() error {
 	}
 	v.Mic = strings.TrimSpace(v.Mic)
 	if strings.ContainsAny(v.Mic, " \t'\"$`;|&") {
-		return fmt.Errorf("Mikrofon: ALSA-Gerätename wie leuchtfeuer_mic oder plughw:2,0")
+		return errText("Mikrofon: ALSA-Gerätename wie leuchtfeuer_mic oder plughw:2,0", "microphone: ALSA device name like leuchtfeuer_mic or plughw:2,0")
 	}
 	return nil
 }

@@ -3,7 +3,6 @@ package main
 import (
 	"fmt"
 	"log"
-	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -14,6 +13,7 @@ import (
 type alarmRun struct {
 	Alarm
 	Started   time.Time
+	due       time.Time // Weckzeitpunkt, zu dem dieses Klingeln gehört (alarm_due.go)
 	Ringing   bool
 	SnoozedTo time.Time
 	prevVol   int
@@ -21,6 +21,7 @@ type alarmRun struct {
 	stream    bool      // spielt einen Stream (Sender oder Adresse)
 	streamAt  time.Time // Start des Streams
 	fallback  bool      // klingelt mit dem Ersatzton
+	reason    string    // warum (reasonStationGone ...)
 }
 
 // Wecker-Ersatz: Startet der Stream nicht binnen alarmStreamWait oder endet er, bevor der Wecker gestoppt wurde
@@ -28,12 +29,15 @@ type alarmRun struct {
 const alarmStreamWait = 15 * time.Second
 
 type scheduler struct {
-	app    *app
-	mu     sync.Mutex
-	fired  map[string]string // Wecker-ID -> "Datum Uhrzeit" der letzten Auslösung
-	run    *alarmRun
-	tdone  map[string]bool
-	tlocal *time.Location
+	app       *app
+	mu        sync.Mutex
+	fired     map[string]time.Time // Wecker-ID -> Weckzeitpunkt der letzten Auslösung
+	lastTick  time.Time            // vorige Prüfung (alarm_due.go)
+	firstTick time.Time            // erste Prüfung seit dem Start
+	clockSure bool                 // Uhr lief lange genug oder wurde schon zurückgestellt (forgetFuture)
+	run       *alarmRun
+	tdone     map[string]bool
+	tlocal    *time.Location
 
 	// Schlummertimer: zu diesem Zeitpunkt leiser werden und alles anhalten
 	sleepEnd  time.Time
@@ -41,7 +45,7 @@ type scheduler struct {
 }
 
 func newScheduler(a *app) *scheduler {
-	return &scheduler{app: a, fired: map[string]string{}, tdone: map[string]bool{}}
+	return &scheduler{app: a, fired: map[string]time.Time{}, tdone: map[string]bool{}}
 }
 
 func (s *scheduler) location() *time.Location {
@@ -82,8 +86,6 @@ func (s *scheduler) Run() {
 func (s *scheduler) tick() {
 	now := s.Now()
 	set := s.app.st.Snapshot()
-	key := now.Format("2006-01-02 15:04")
-	hm := now.Format("15:04")
 	s.mu.Lock()
 	run := s.run
 	s.mu.Unlock()
@@ -94,32 +96,11 @@ func (s *scheduler) tick() {
 			log.Printf("Wecker %q: automatisch gestoppt", run.Name)
 			s.StopAlarm()
 		} else if !run.Ringing && !run.SnoozedTo.IsZero() && now.After(run.SnoozedTo) {
-			s.ring(run.Alarm, true)
+			s.ring(run.Alarm, run.due, true)
 		}
 	}
-	today := now.Format("2006-01-02")
-	for _, a := range set.Alarms {
-		if a.SkipDate != "" && a.SkipDate < today { // "einmal aussetzen" ist vorbei
-			id := a.ID
-			logSave("Wecker-Aussetzen", s.app.st.Update(func(st *Settings) {
-				for i := range st.Alarms {
-					if st.Alarms[i].ID == id {
-						st.Alarms[i].SkipDate = ""
-					}
-				}
-			}))
-		}
-		if !a.Enabled || a.Time != hm || !s.ringsOn(a, now) {
-			continue
-		}
-		s.mu.Lock()
-		already := s.fired[a.ID] == key
-		s.fired[a.ID] = key
-		s.mu.Unlock()
-		if !already {
-			s.ring(a, false)
-		}
-	}
+	s.forgetPast(set.Alarms, now)
+	s.ringDue(set, now)
 	// Schlummertimer
 	s.mu.Lock()
 	sleepDue := !s.sleepEnd.IsZero() && !s.app.clock().Before(s.sleepEnd) && !s.sleepBusy
@@ -149,16 +130,20 @@ func (s *scheduler) fireOnce(t Timer) {
 	}
 }
 
-func (s *scheduler) ring(a Alarm, resume bool) {
+func (s *scheduler) ring(a Alarm, due time.Time, resume bool) {
 	log.Printf("Wecker %q klingelt", a.Name)
 	vol, _, _ := s.app.vol.Get()
-	r := &alarmRun{Alarm: a, Started: s.app.clock(), Ringing: true, prevVol: vol, rampStop: make(chan struct{})}
+	r := &alarmRun{Alarm: a, Started: s.app.clock(), due: due, Ringing: true, prevVol: vol, rampStop: make(chan struct{})}
 	s.mu.Lock()
-	if s.run != nil && s.run.rampStop != nil {
-		close(s.run.rampStop)
+	old := s.run
+	if old != nil && old.rampStop != nil {
+		close(old.rampStop)
 	}
 	s.run = r
 	s.mu.Unlock()
+	if old != nil && old.ID != a.ID { // abgelöst
+		s.markRung(old)
+	}
 	if a.Volume > 0 {
 		if a.RampSecs > 0 && !resume {
 			go s.ramp(r, a.Volume, a.RampSecs)
@@ -170,12 +155,16 @@ func (s *scheduler) ring(a Alarm, resume bool) {
 	s.app.src.Update("alarm", "playing", map[string]string{"title": a.Name})
 	url := ""
 	switch {
-	case strings.HasPrefix(a.Source, "radio:"):
-		idx, _ := strconv.Atoi(strings.TrimPrefix(a.Source, "radio:"))
+	case strings.HasPrefix(a.Source, stationRef):
 		set := s.app.st.Snapshot()
-		if idx >= 0 && idx < len(set.Radio) {
-			url = set.Radio[idx].URL
+		if i, ok := set.station(a.Source); ok {
+			url = set.Radio[i].URL
+			break
 		}
+		log.Printf("Wecker %q: Sender nicht mehr in der Liste, Weckton", a.Name)
+		s.mu.Lock()
+		r.reason = reasonStationGone
+		s.mu.Unlock()
 	case strings.HasPrefix(a.Source, "url:"):
 		url = strings.TrimPrefix(a.Source, "url:")
 	case a.Source == "briefing":
@@ -219,7 +208,7 @@ func (s *scheduler) checkAlarmStream(r *alarmRun) {
 		return
 	}
 	s.mu.Lock()
-	r.fallback = true
+	r.fallback, r.reason = true, reasonStreamFailed
 	s.mu.Unlock()
 	log.Printf("Wecker %q: %s, Ersatzton", r.Name, why)
 	s.app.pl.PlayTone("alarm", r.Name, toneAlarm, true)
@@ -227,8 +216,8 @@ func (s *scheduler) checkAlarmStream(r *alarmRun) {
 }
 
 // BriefingDone: Das Weck-Briefing ist zu Ende. Mit einem Anschluss-Sender spielt der als Weckton weiter (mit Ersatz),
-// sonst ist der Wecker erledigt. Konnte nichts gespielt werden (kein Netz), klingelt der Weckton.
-func (s *scheduler) BriefingDone(played bool, thenURL string) {
+// sonst ist der Wecker erledigt. Mit einem Grund (nichts gespielt, Sender danach fehlt) klingelt der Weckton.
+func (s *scheduler) BriefingDone(why, thenURL string) {
 	s.mu.Lock()
 	r := s.run
 	ok := r != nil && r.Ringing
@@ -237,10 +226,10 @@ func (s *scheduler) BriefingDone(played bool, thenURL string) {
 		return
 	}
 	switch {
-	case !played:
-		log.Printf("Wecker %q: Briefing ohne Inhalt, Ersatzton", r.Name)
+	case why != "":
+		log.Printf("Wecker %q: Briefing: %s, Ersatzton", r.Name, why)
 		s.mu.Lock()
-		r.fallback = true
+		r.fallback, r.reason = true, why
 		s.mu.Unlock()
 		s.app.pl.PlayTone("alarm", r.Name, toneAlarm, true)
 	case thenURL != "":
@@ -288,6 +277,7 @@ func (s *scheduler) endRun(restore bool) *alarmRun {
 	if r == nil {
 		return nil
 	}
+	s.markRung(r)
 	defer s.app.src.Update("alarm", "idle", nil)
 	if s.app.brief != nil {
 		s.app.brief.Stop()
@@ -396,6 +386,7 @@ type alarmState struct {
 	Name    string    `json:"name"`
 	State   string    `json:"state"` // ringing | snoozed | idle
 	SnoozeT time.Time `json:"snoozeUntil,omitempty"`
+	Reason  string    `json:"reason,omitempty"` // warum der Weckton statt des gewählten Tons klingelt
 }
 
 func (s *scheduler) State() alarmState {
@@ -408,7 +399,7 @@ func (s *scheduler) State() alarmState {
 	if !s.run.Ringing {
 		st = "snoozed"
 	}
-	return alarmState{Active: true, Name: s.run.Name, State: st, SnoozeT: s.run.SnoozedTo}
+	return alarmState{Active: true, Name: s.run.Name, State: st, SnoozeT: s.run.SnoozedTo, Reason: s.run.reason}
 }
 
 // ringsOn: klingelt der Wecker am Tag von t (Wochentag, einmal aussetzen, Feiertage)?
@@ -427,35 +418,24 @@ func (s *scheduler) ringsOn(a Alarm, t time.Time) bool {
 
 // nextOccurrence liefert den nächsten Weckzeitpunkt eines Weckers nach now (Nullwert: keiner in 2 Wochen).
 func (s *scheduler) nextOccurrence(a Alarm, now time.Time) time.Time {
-	hm := strings.Split(a.Time, ":")
-	if len(hm) != 2 {
-		return time.Time{}
-	}
-	h, _ := strconv.Atoi(hm[0])
-	m, _ := strconv.Atoi(hm[1])
-	for d := 0; d < 15; d++ {
-		t := time.Date(now.Year(), now.Month(), now.Day()+d, h, m, 0, 0, now.Location())
-		if t.After(now) && s.ringsOn(a, t) {
-			return t
-		}
-	}
-	return time.Time{}
+	_, at := s.nextRing(a, now)
+	return at
 }
 
-// NextAlarm liefert den nächsten Weckzeitpunkt (Nullwert, wenn keiner aktiv ist).
-func (s *scheduler) NextAlarm() (time.Time, string) {
+// NextAlarm liefert den nächsten Weckzeitpunkt und den Wecker (Nullwert, wenn keiner aktiv ist).
+func (s *scheduler) NextAlarm() (time.Time, Alarm) {
 	now := s.Now()
 	var best time.Time
-	var name string
+	var next Alarm
 	for _, a := range s.app.st.Snapshot().Alarms {
 		if !a.Enabled {
 			continue
 		}
 		if t := s.nextOccurrence(a, now); !t.IsZero() && (best.IsZero() || t.Before(best)) {
-			best, name = t, a.Name
+			best, next = t, a
 		}
 	}
-	return best, name
+	return best, next
 }
 
 // SkipNext lässt den nächsten Termin eines Weckers einmal ausfallen (oder hebt das wieder auf).
@@ -473,14 +453,14 @@ func (s *scheduler) SkipNext(id string, skip bool) (string, error) {
 			}
 			a := st.Alarms[i]
 			a.SkipDate = ""
-			if t := s.nextOccurrence(a, now); !t.IsZero() {
+			if t, _ := s.nextRing(a, now); !t.IsZero() {
 				day = t.Format("2006-01-02")
 				st.Alarms[i].SkipDate = day
 			}
 		}
 	})
 	if err == nil && skip && day == "" {
-		return "", fmt.Errorf("kein nächster Termin")
+		return "", errText("kein nächster Termin", "no next occurrence")
 	}
 	s.app.emit("settings", nil)
 	return day, err
@@ -572,7 +552,9 @@ func (s *scheduler) sleepNow() {
 
 func newID() string { return fmt.Sprintf("%x", time.Now().UnixNano()&0xffffffffff) }
 
-func errTimerSecs() error { return fmt.Errorf("Dauer 1 s bis %d h", maxTimerSecs/3600) }
+func errTimerSecs() error {
+	return errText("Dauer 1 s bis %d h", "duration 1 s to %d h", maxTimerSecs/3600)
+}
 
 // AddTimer startet einen Timer (1 s bis maxTimerSecs).
 func (s *scheduler) AddTimer(name string, secs int) error {
@@ -585,7 +567,7 @@ func (s *scheduler) addTimer(t Timer) error {
 		return errTimerSecs()
 	}
 	if len(s.app.st.Snapshot().Timers) >= maxTimers {
-		return fmt.Errorf("höchstens %d Timer", maxTimers)
+		return errText("höchstens %d Timer", "at most %d timers", maxTimers)
 	}
 	if n := []rune(t.Name); len(n) > maxTimerText {
 		t.Name = string(n[:maxTimerText])
@@ -670,7 +652,7 @@ func checkAlarms(list *[]Alarm) error {
 			v[i].ID = newID()
 		}
 		if _, err := time.Parse("15:04", v[i].Time); err != nil {
-			return fmt.Errorf("Wecker %d: Uhrzeit HH:MM nötig", i+1)
+			return errText("Wecker %d: Uhrzeit HH:MM nötig", "alarm %d: time HH:MM needed", i+1)
 		}
 		v[i].Volume = clamp(v[i].Volume, 0, 100)
 		v[i].RampSecs = clamp(v[i].RampSecs, 0, 1800)
@@ -683,8 +665,11 @@ func checkAlarms(list *[]Alarm) error {
 				v[i].SkipDate = ""
 			}
 		}
+		if v[i].Move != nil && !v[i].Move.valid() {
+			v[i].Move = nil
+		}
 		if u, ok := strings.CutPrefix(v[i].Source, "url:"); ok && !isHTTPURL(u) {
-			return fmt.Errorf("Wecker %d: Adresse muss mit http:// oder https:// beginnen", i+1)
+			return errText("Wecker %d: Adresse muss mit http:// oder https:// beginnen", "alarm %d: address must start with http:// or https://", i+1)
 		}
 	}
 	return nil

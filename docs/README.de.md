@@ -43,7 +43,7 @@ aktualisiert. Beim ersten Start fragt ein **Einrichtungsassistent** nach Name, Z
 - **Läuft gerade** (Titel und Interpret von Spotify, AirPlay, Bluetooth, Cast, Webradio; Titelbild bei AirPlay und Spotify),
   Pause, Weiter und Springen, wo die Quelle es kann (Bluetooth, Webradio; Cast: Pause und Weiter), und Lautstärke
 - **Webradio** mit **Sendersuche** (radio-browser.info) und Lieblingssendern auf Tasten
-- **Wecker** (Anstieg, Schlummern, Radio, Signalton oder jede Stream-Adresse, nicht an Feiertagen, einmal aussetzen,
+- **Wecker** (Anstieg, Schlummern, Radio, Signalton oder jede Stream-Adresse, nicht an Feiertagen, einmal aussetzen oder verschieben,
   Ausblenden), **Timer** und ein **Schlummertimer**
 - ein **Morgen-Briefing**: Begrüßung, Wetter, Unwetterwarnungen, Pollenflug, Kalender (ICS, auch Müllabfuhr), Nachrichten
   wie die *tagesschau in 100 Sekunden*, Vorlagen aus Home Assistant; gesprochen über die Sprachausgabe von Home Assistant;

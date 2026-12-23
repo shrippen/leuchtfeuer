@@ -1,7 +1,6 @@
 package main
 
 import (
-	"fmt"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -16,13 +15,13 @@ import (
 // Woher die Zustände kommen:
 //   - Spotify (librespot --onevent) und AirPlay (shairport-sync sessioncontrol): `leuchtfeuerd -source-event ...` schickt
 //     das Ereignis über /run/leuchtfeuer-events.sock (events.go); AirPlay-Titel kommen aus der Metadaten-Pipe (airplay.go).
-//   - Bluetooth (btagent, AVRCP), Cast (castrecv) und Sendspin (sendspin-player): POST /source am lokalen Bus.
+//   - Bluetooth (btagent, AVRCP), Cast (castrecv) und Sendspin (sendspin-player): POST /source über den lokalen Bus (bus.go).
 //   - Webradio: der eigene Player.
 //   - UPnP, Tidal, Snapcast melden nichts: sie gelten als spielend, solange ihr Prozess das ALSA-Gerät offen
 //     hat (Suche in /proc/*/fd nach /dev/snd/pcm*p, Zuordnung über die Prozess-Eltern zum Dienst).
 //
 // Quellen-Regel "last" (Standard): Beginnt eine Quelle zu spielen, haben die anderen Pause. Bluetooth und Cast halten
-// selbst an ("leuchtfeuer.source.claim"), das Webradio stoppt, die übrigen werden über ihren Quellen-Regler stummgeschaltet
+// selbst an (Bus-Ereignis "claim"), das Webradio stoppt, die übrigen werden über ihren Quellen-Regler stummgeschaltet
 // (sie lassen sich von außen nicht anhalten). Endet die neue Quelle, kommen die stummgeschalteten nach 5 s wieder.
 // "mix": alle spielen gleichzeitig (altes Verhalten).
 //
@@ -513,7 +512,7 @@ func (h *sourceHub) Run() {
 // check prüft die Regel, hält Grenzen ein und lässt Quellen ohne Grenze weg.
 func (v *SourceSettings) check() error {
 	if v.Policy != "last" && v.Policy != "mix" {
-		return fmt.Errorf("Quellen-Regel last oder mix")
+		return errText("Quellen-Regel last oder mix", "source policy last or mix")
 	}
 	v.Max = clamp(v.Max, 0, 100)
 	v.DuckDB = clamp(v.DuckDB, 0, 40)

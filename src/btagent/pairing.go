@@ -15,9 +15,8 @@ import (
 // öffnet das Fenster für -pairing-window; ein zweiter Druck schließt es früher. Nach einer erfolgreichen
 // neuen Kopplung schließt es sich kurz darauf von selbst.
 //
-// Der Knopf meldet sich über den WAMP-Router des Invoke (mcu-interface -> com.harman.test.inputEvent
-// ["bluetooth", "0"]; ein langer Druck erzeugt kein Ereignis). Rückmeldung über den Leuchtring:
-// com.harman.ledAnimate mit vorhandenen Animationen (eine eigene Pairing-Animation gibt es nicht).
+// Der Knopf (nur Geräte mit Tasten) meldet sich als Ereignis "button" des lokalen Busses; beim Invoke erzeugt ein
+// langer Druck keines. Rückmeldung über den Leuchtring: POST /ring mit bt_open bzw. bt_closed.
 
 const (
 	ledOpen   = "bt_open"   // Fenster geöffnet / Gerät gekoppelt (Animation des Zielgeräts, falls es einen Ring hat)

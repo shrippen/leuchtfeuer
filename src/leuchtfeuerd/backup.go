@@ -95,7 +95,7 @@ func writeBackup(w io.Writer) error {
 func restoreBackup(r io.Reader) (int, error) {
 	gz, err := gzip.NewReader(r)
 	if err != nil {
-		return 0, fmt.Errorf("keine Sicherung (tar.gz): %v", err)
+		return 0, errText("keine Sicherung (tar.gz): %v", "not a backup (tar.gz): %v", err)
 	}
 	tr := tar.NewReader(gz)
 	type entry struct {
@@ -120,14 +120,14 @@ func restoreBackup(r io.Reader) (int, error) {
 			name = "leuchtfeuerd.json"
 		}
 		if h.Typeflag != tar.TypeReg || !backupAllowed(name) {
-			return 0, fmt.Errorf("unerwartete Datei in der Sicherung: %s", h.Name)
+			return 0, errText("unerwartete Datei in der Sicherung: %s", "unexpected file in the backup: %s", h.Name)
 		}
 		b, err := io.ReadAll(io.LimitReader(tr, 8<<20))
 		if err != nil {
 			return 0, err
 		}
 		if total += len(b); total > 40<<20 {
-			return 0, fmt.Errorf("Sicherung zu groß")
+			return 0, errText("Sicherung zu groß", "backup too large")
 		}
 		files = append(files, entry{path.Clean(strings.TrimPrefix(name, "./")), b})
 	}
@@ -136,7 +136,7 @@ func restoreBackup(r io.Reader) (int, error) {
 		hasCfg = hasCfg || f.name == "config"
 	}
 	if !hasCfg {
-		return 0, fmt.Errorf("Sicherung ohne config")
+		return 0, errText("Sicherung ohne config", "backup without config")
 	}
 	// erst alles prüfen, dann schreiben (je Datei atomar)
 	for _, f := range files {

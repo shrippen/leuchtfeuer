@@ -1,7 +1,6 @@
 package main
 
 import (
-	"fmt"
 	"net/http"
 	"sync"
 	"time"
@@ -122,10 +121,10 @@ func (h *sendspinHub) apply(port int) {
 // Pair gibt die Entscheidung des Nutzers an den Empfänger weiter.
 func (h *sendspinHub) Pair(action string) error {
 	if action != sendspinAllow && action != sendspinCancel {
-		return fmt.Errorf("allow oder cancel")
+		return errText("allow oder cancel", "allow or cancel")
 	}
 	if h.Status().Pairing == "" {
-		return fmt.Errorf("keine Kopplung offen")
+		return errText("keine Kopplung offen", "no pairing in progress")
 	}
 	h.a.bus.Publish("sendspin-pairing", map[string]string{"action": action})
 	return nil

@@ -82,18 +82,18 @@ func releaseDigest(sum []byte) []byte {
 func verifyRelease(pkg io.Reader, sig, pubkey string) error {
 	pk, err := base64.StdEncoding.DecodeString(strings.TrimSpace(pubkey))
 	if err != nil || len(pk) != ed25519.PublicKeySize {
-		return fmt.Errorf("UPDATE_PUBKEY ist kein Ed25519-Schlüssel")
+		return errText("UPDATE_PUBKEY ist kein Ed25519-Schlüssel", "UPDATE_PUBKEY is not an Ed25519 key")
 	}
 	s, err := base64.StdEncoding.DecodeString(strings.TrimSpace(sig))
 	if err != nil {
-		return fmt.Errorf("Signatur unlesbar")
+		return errText("Signatur unlesbar", "unreadable signature")
 	}
 	h := sha256.New()
 	if _, err := io.Copy(h, pkg); err != nil {
 		return err
 	}
 	if !ed25519.Verify(pk, releaseDigest(h.Sum(nil)), s) {
-		return fmt.Errorf("Signatur passt nicht: Paket verändert oder falscher Schlüssel")
+		return errText("Signatur passt nicht: Paket verändert oder falscher Schlüssel", "signature does not match: package altered or wrong key")
 	}
 	return nil
 }
@@ -140,7 +140,7 @@ func checkRemoveList(file string) error {
 	}
 	for _, line := range strings.Split(string(b), "\n") {
 		if line != "" && !removablePath(line) {
-			return fmt.Errorf("%s enthält unzulässigen Pfad %s", removeListName, line)
+			return errText("%s enthält unzulässigen Pfad %s", "%s contains a forbidden path %s", removeListName, line)
 		}
 	}
 	return nil
@@ -166,10 +166,10 @@ func extractUpdate(r io.Reader, dir string) (int, error) {
 			continue
 		}
 		if h.Typeflag != tar.TypeReg {
-			return n, fmt.Errorf("unerwarteter Eintrag %s", h.Name)
+			return n, errText("unerwarteter Eintrag %s", "unexpected entry %s", h.Name)
 		}
 		if !allowedUpdatePath(h.Name) {
-			return n, fmt.Errorf("Paket enthält unzulässige Datei %s", h.Name)
+			return n, errText("Paket enthält unzulässige Datei %s", "package contains a disallowed file %s", h.Name)
 		}
 		dst := filepath.Join(dir, path.Clean(strings.TrimPrefix(h.Name, "./")))
 		os.MkdirAll(filepath.Dir(dst), 0o755)
@@ -190,7 +190,7 @@ func extractUpdate(r io.Reader, dir string) (int, error) {
 		n++
 	}
 	if _, err := os.Stat(filepath.Join(dir, "VERSION")); err != nil {
-		return n, fmt.Errorf("Paket ohne VERSION")
+		return n, errText("Paket ohne VERSION", "package without VERSION")
 	}
 	return n, nil
 }
@@ -212,11 +212,11 @@ func (a *app) checkUpdate() (updateInfo, error) {
 	c := &http.Client{Timeout: 20 * time.Second}
 	res, err := c.Do(req)
 	if err != nil {
-		return info, fmt.Errorf("Release-Seite nicht erreichbar: %v", err)
+		return info, errText("Release-Seite nicht erreichbar: %v", "release page not reachable: %v", err)
 	}
 	defer res.Body.Close()
 	if res.StatusCode != 200 {
-		return info, fmt.Errorf("Release-Seite: %s", res.Status)
+		return info, errText("Release-Seite: %s", "release page: %s", res.Status)
 	}
 	var rel struct {
 		Tag    string `json:"tag_name"`
@@ -274,19 +274,19 @@ func setUpdateMsg(busy bool, msg string) {
 func (a *app) startUpdate() error {
 	key := a.cfg.Get("UPDATE_PUBKEY", "")
 	if key == "" {
-		return fmt.Errorf("kein UPDATE_PUBKEY gesetzt: Updates nur mit install.sh")
+		return errText("kein UPDATE_PUBKEY gesetzt: Updates nur mit install.sh", "no UPDATE_PUBKEY set: updates with install.sh only")
 	}
 	upd.mu.Lock()
 	if upd.busy {
 		upd.mu.Unlock()
-		return fmt.Errorf("Update läuft bereits")
+		return errText("Update läuft bereits", "update already running")
 	}
 	upd.busy = true
 	upd.mu.Unlock()
 	go func() {
 		info, err := a.checkUpdate()
 		if err == nil && !info.Available {
-			err = fmt.Errorf("keine neuere Version")
+			err = errText("keine neuere Version", "no newer version")
 		}
 		var pkg string
 		if err == nil {
@@ -311,7 +311,7 @@ func (a *app) startUpdate() error {
 		}
 		if err != nil {
 			logf("Update: %v", err)
-			setUpdateMsg(false, "Fehler: "+err.Error())
+			setUpdateMsg(false, errText("Fehler: %v", "Error: %v", err).Error())
 		}
 	}()
 	return nil
@@ -355,7 +355,7 @@ func (a *app) installPackage(pkg, sig, key string) error {
 	var fs syscall.Statfs_t
 	if st != nil && syscall.Statfs(dataDir, &fs) == nil {
 		if free := int64(fs.Bavail) * int64(fs.Bsize); free < st.Size()*4 {
-			return fmt.Errorf("zu wenig Platz auf /data (%d MB frei)", free>>20)
+			return errText("zu wenig Platz auf /data (%d MB frei)", "not enough space on /data (%d MB free)", free>>20)
 		}
 	}
 	stage := filepath.Join(dataDir, ".stage-web")
@@ -387,7 +387,7 @@ func (a *app) installPackage(pkg, sig, key string) error {
 func (a *app) uploadUpdate(r *http.Request) error {
 	key := a.cfg.Get("UPDATE_PUBKEY", "")
 	if key == "" {
-		return fmt.Errorf("kein UPDATE_PUBKEY gesetzt: Updates nur mit install.sh")
+		return errText("kein UPDATE_PUBKEY gesetzt: Updates nur mit install.sh", "no UPDATE_PUBKEY set: updates with install.sh only")
 	}
 	if err := r.ParseMultipartForm(32 << 20); err != nil {
 		return err
@@ -395,7 +395,7 @@ func (a *app) uploadUpdate(r *http.Request) error {
 	sig := r.FormValue("sig")
 	file, _, err := r.FormFile("file")
 	if err != nil {
-		return fmt.Errorf("Paket fehlt")
+		return errText("Paket fehlt", "package missing")
 	}
 	defer file.Close()
 	dst := filepath.Join(dataDir, ".update.tar.gz")
@@ -410,7 +410,7 @@ func (a *app) uploadUpdate(r *http.Request) error {
 	}
 	defer os.Remove(dst)
 	if err := a.installPackage(dst, sig, key); err != nil {
-		setUpdateMsg(false, "Fehler: "+err.Error())
+		setUpdateMsg(false, errText("Fehler: %v", "Error: %v", err).Error())
 		return err
 	}
 	return nil
@@ -419,7 +419,7 @@ func (a *app) uploadUpdate(r *http.Request) error {
 // rollbackUpdate nimmt das letzte Update von Hand zurück.
 func rollbackUpdate() error {
 	if _, err := os.Stat(filepath.Join(dataDir, ".prev")); err != nil {
-		return fmt.Errorf("kein voriger Stand vorhanden")
+		return errText("kein voriger Stand vorhanden", "no previous version available")
 	}
 	cmd := exec.Command("sh", filepath.Join(dataDir, "apply-update.sh"), "rollback", "von Hand")
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
@@ -429,7 +429,7 @@ func rollbackUpdate() error {
 // check verlangt für die Release-Adresse https:// (Pakete werden über sie geladen).
 func (v *UpdateSettings) check() error {
 	if v.URL != "" && !strings.HasPrefix(v.URL, "https://") {
-		return fmt.Errorf("Release-Adresse muss mit https:// beginnen")
+		return errText("Release-Adresse muss mit https:// beginnen", "release address must start with https://")
 	}
 	return nil
 }

@@ -3,7 +3,6 @@ package main
 import (
 	"context"
 	"encoding/json"
-	"fmt"
 	"log"
 	"sort"
 	"strings"
@@ -126,6 +125,12 @@ func (s *sinkState) setErr(msg string) {
 	}
 }
 
+// errBoth: Meldung zweisprachig ("Deutsch / Englisch"), wie die Oberfläche sie erwartet.
+func errBoth(de, en string, err error) string {
+	e := strings.ReplaceAll(err.Error(), " / ", "/")
+	return de + ": " + e + " / " + en + ": " + e
+}
+
 func adapterCall(method string, args ...any) error {
 	return bus.Object(bluez, dbus.ObjectPath("/org/bluez/"+*adapter)).Call("org.bluez.Adapter1."+method, 0, args...).Err
 }
@@ -134,7 +139,7 @@ func (s *sinkState) scan(on bool) {
 	if on {
 		adapterCall("SetDiscoveryFilter", map[string]dbus.Variant{"Transport": dbus.MakeVariant("bredr")})
 		if err := adapterCall("StartDiscovery"); err != nil && !strings.Contains(err.Error(), "InProgress") {
-			s.setErr("Suche: " + err.Error())
+			s.setErr(errBoth("Suche", "Search", err))
 			return
 		}
 		s.mu.Lock()
@@ -174,7 +179,7 @@ func (s *sinkState) connect(addr string) {
 			}
 		}
 		if d.Addr == "" {
-			s.setErr("Lautsprecher nicht gefunden (erst suchen)")
+			s.setErr("Lautsprecher nicht gefunden (erst suchen) / speaker not found (search first)")
 			return
 		}
 		if !d.Paired {
@@ -182,7 +187,7 @@ func (s *sinkState) connect(addr string) {
 			err := devCall(ctx, addr, "Pair")
 			cancel()
 			if err != nil && !strings.Contains(err.Error(), "AlreadyExists") {
-				s.setErr(fmt.Sprintf("Koppeln mit %s: %v", d.Name, err))
+				s.setErr(errBoth("Koppeln mit "+d.Name, "Pairing with "+d.Name, err))
 				return
 			}
 			log.Printf("Gekoppelt mit %s (%s)", d.Name, addr)
@@ -191,7 +196,7 @@ func (s *sinkState) connect(addr string) {
 		ctx, cancel := context.WithTimeout(context.Background(), 25*time.Second)
 		defer cancel()
 		if err := devCall(ctx, addr, "Connect"); err != nil && !strings.Contains(err.Error(), "AlreadyConnected") {
-			s.setErr(fmt.Sprintf("Verbinden mit %s: %v", d.Name, err))
+			s.setErr(errBoth("Verbinden mit "+d.Name, "Connecting to "+d.Name, err))
 			return
 		}
 		log.Printf("Verbunden mit %s (%s)", d.Name, addr)
@@ -202,14 +207,14 @@ func (s *sinkState) disconnect(addr string) {
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 	defer cancel()
 	if err := devCall(ctx, addr, "Disconnect"); err != nil {
-		s.setErr("Trennen: " + err.Error())
+		s.setErr(errBoth("Trennen", "Disconnect", err))
 	}
 	s.report()
 }
 
 func (s *sinkState) forget(addr string) {
 	if err := adapterCall("RemoveDevice", devPath(addr)); err != nil {
-		s.setErr("Vergessen: " + err.Error())
+		s.setErr(errBoth("Vergessen", "Forget", err))
 	}
 	s.report()
 }

@@ -58,7 +58,7 @@ function viewBriefing() {
     <div class="row" data-nodirty><label class="sr-only" for="bi-geo">${tt('Search a place', 'Ort suchen')}</label><input class="input" id="bi-geo" placeholder="${tt('Search a place', 'Ort suchen')}" style="flex:1;min-width:9rem"><button class="btn btn-outline btn-sm" id="bi-geo-go">${ico('search')}${T('Search', 'Suchen')}</button></div>
     <div class="list" id="bi-geo-list"></div>
     <div class="field"><span class="field-label">${T('Language', 'Sprache')}</span>${seg('bi-lang', [['de', 'German', 'Deutsch'], ['en', 'English', 'Englisch']], B.lang || 'de')}</div>
-    <div class="field"><label for="bi-then">${T('Afterwards', 'Danach')}</label><select class="select" id="bi-then"><option value="">${tt('Nothing', 'Nichts')}</option>${radios.map((r, k) => `<option value="radio:${k}" ${B.then === 'radio:' + k ? 'selected' : ''}>${esc(r.name)}</option>`).join('')}</select></div></div>
+    <div class="field"><label for="bi-then">${T('Afterwards', 'Danach')}</label><select class="select" id="bi-then"><option value="">${tt('Nothing', 'Nichts')}</option>${radios.map(r => `<option value="radio:${esc(r.id)}" ${B.then === 'radio:' + r.id ? 'selected' : ''}>${esc(r.name)}</option>`).join('')}${goneOption(B.then)}</select>${goneHint(B.then, 'The chosen station was deleted. As an alarm, the beeps ring after the briefing instead.', 'Der gewählte Sender wurde gelöscht. Als Wecker klingelt nach dem Briefing stattdessen der Signalton.')}</div></div>
   <div class="card"><h3>${T('Speech', 'Sprachausgabe')}</h3>
     <p>${T('Texts are spoken by a text-to-speech service. Without one, the briefing plays only the news and shows the texts in the preview.', 'Texte spricht ein Sprachausgabe-Dienst. Ohne ihn spielt das Briefing nur die Nachrichten und zeigt die Texte in der Vorschau.')}</p>
     ${B.items.length ? '' : ''}${seg('bi-tts', [['', 'None', 'Keine'], ['ha', 'Home Assistant', 'Home Assistant'], ['url', 'Own address', 'Eigene Adresse']], B.tts || '')}
@@ -135,7 +135,7 @@ function bindBriefing() {
     try {
       if (dirty) await save();
       const segs = await api('/api/briefing/preview');
-      box.innerHTML = segs.map(x => `<div class="item"><div><div class="s">${esc(x.type)}</div><div class="t">${x.audio ? ico('play') + ' ' + esc(x.audio) : esc(x.text || '')}</div>${x.error ? `<div class="s">${esc(x.error)}</div>` : ''}</div></div>`).join('') || `<p>${T('Nothing to say right now.', 'Gerade nichts zu sagen.')}</p>`;
+      box.innerHTML = segs.map(x => `<div class="item"><div><div class="s">${esc(x.type)}</div><div class="t">${x.audio ? ico('play') + ' ' + esc(x.audio) : esc(x.text || '')}</div>${x.error ? `<div class="s">${esc(errMsg(x.error))}</div>` : ''}</div></div>`).join('') || `<p>${T('Nothing to say right now.', 'Gerade nichts zu sagen.')}</p>`;
     } catch (e) { box.innerHTML = ''; toast(e.message, 'error'); }
   };
   loadPollenRegions();

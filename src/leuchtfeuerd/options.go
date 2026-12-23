@@ -91,13 +91,13 @@ func (a *app) haOptions() (map[string][]haOption, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
 	defer cancel()
 	get := func(tpl string) ([]haOption, error) {
-		s, err := newHA(a.brief.client, ha).template(ctx, tpl)
+		s, err := newHA(a.client, ha).template(ctx, tpl)
 		if err != nil {
 			return nil, err
 		}
 		var v []haOption
 		if err := json.Unmarshal([]byte(s), &v); err != nil {
-			return nil, fmt.Errorf("Home Assistant: unerwartete Antwort")
+			return nil, errText("Home Assistant: unerwartete Antwort", "Home Assistant: unexpected response")
 		}
 		sort.Slice(v, func(i, j int) bool { return strings.ToLower(v[i].Name) < strings.ToLower(v[j].Name) })
 		return v, nil
@@ -132,7 +132,7 @@ var discoverTypes = map[string]string{"sendspin": "_sendspin-server._tcp", "mqtt
 func discover(kind string) ([]foundService, error) {
 	typ, ok := discoverTypes[kind]
 	if !ok {
-		return nil, fmt.Errorf("unbekannte Art %q", kind)
+		return nil, errText("unbekannte Art %q", "unknown type %q", kind)
 	}
 	out := []foundService{}
 	if demoMode {
@@ -210,10 +210,10 @@ func (a *app) haTest(url, token string) haTestResult {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
 	defer cancel()
-	c := newHA(a.brief.client, ha)
+	c := newHA(a.client, ha)
 	version, err := c.version(ctx)
 	if err != nil {
-		return haTestResult{Message: err.Error()}
+		return haTestResult{Message: relang(err).Error()}
 	}
 	res := haTestResult{OK: true, Version: version}
 	if s, err := c.template(ctx, "{{ states.tts | list | count }}"); err == nil {
@@ -235,7 +235,7 @@ type calCheck struct {
 
 func (a *app) checkCalendar(u string, days int) (calCheck, error) {
 	if demoMode {
-		return calCheck{}, fmt.Errorf("im Demo-Modus nicht verfügbar / not in demo mode")
+		return calCheck{}, errText("im Demo-Modus nicht verfügbar", "not in demo mode")
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 	defer cancel()
@@ -243,9 +243,9 @@ func (a *app) checkCalendar(u string, days int) (calCheck, error) {
 	if loc == nil {
 		loc = time.UTC
 	}
-	evs, err := a.brief.loadCalendar(ctx, u, loc)
+	evs, err := a.loadCalendar(ctx, u, loc)
 	if errors.Is(err, errCalURL) {
-		return calCheck{}, fmt.Errorf("keine http(s)-Adresse / not an http(s) address")
+		return calCheck{}, errText("keine http(s)-Adresse", "not an http(s) address")
 	}
 	if err != nil {
 		return calCheck{}, err
@@ -268,7 +268,7 @@ func (a *app) checkCalendar(u string, days int) (calCheck, error) {
 // Gerät ist dann belegt), sonst eine kurze eigene Aufnahme von dev.
 func (a *app) micLevel(dev string) (map[string]float64, error) {
 	if demoMode {
-		return nil, fmt.Errorf("im Demo-Modus nicht verfügbar / not in demo mode")
+		return nil, errText("im Demo-Modus nicht verfügbar", "not in demo mode")
 	}
 	if a.voice != nil {
 		if rms, peak, ok := a.voice.level(); ok {
@@ -279,13 +279,13 @@ func (a *app) micLevel(dev string) (map[string]float64, error) {
 		dev = "leuchtfeuer_mic"
 	}
 	if strings.ContainsAny(dev, " \t'\"$`;|&") {
-		return nil, fmt.Errorf("ungültiges Gerät")
+		return nil, errText("ungültiges Gerät", "invalid device")
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 4*time.Second)
 	defer cancel()
 	out, err := exec.CommandContext(ctx, "arecord", "-q", "-D", dev, "-f", "S16_LE", "-r", "16000", "-c", "1", "-d", "1", "-t", "raw").Output()
 	if err != nil {
-		return nil, fmt.Errorf("Mikrofon %s: %v", dev, err)
+		return nil, errText("Mikrofon %s: %v", "microphone %s: %v", dev, err)
 	}
 	rms, peak := levelS16(out)
 	return map[string]float64{"rms": rms, "peak": peak}, nil

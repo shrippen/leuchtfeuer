@@ -13,7 +13,7 @@
 # Abschalten: Weboberfläche (Einstellungen > Dienste) oder SERVICE_AIRPLAY="off" (alt: AIRPLAY="off"); dann startet der
 # Hook den Dienst nicht und schließt seine Ports.
 # Lautstärke: shairport dämpft nicht selbst (ignore_volume_control); den Regler des iPhones meldet es an leuchtfeuerd, das
-# ihn über audio-ui setzt (wie Drehrad und Bluetooth). Wiedergabe-Beginn/-Ende und Titel (Metadaten-Pipe) gehen
+# die Gerätelautstärke setzt (wie Drehrad und Bluetooth). Wiedergabe-Beginn/-Ende und Titel (Metadaten-Pipe) gehen
 # ebenfalls an leuchtfeuerd ("Läuft gerade", Quellen-Regel).
 D=${LEUCHTFEUER_DIR:-/data/leuchtfeuer}; PATH=$D/bin:$PATH
 . $D/config 2>/dev/null

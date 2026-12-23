@@ -249,7 +249,7 @@ keeps its own software volume on top). Logs are in `/data/leuchtfeuer/log/` on t
   as a filling ring. Volume knob, mute, alarm, timer and buttons keep their own animations. In Home Assistant the ring is a
   light with colour, brightness and effects.
 - **Alarms, more:** *sunrise light* (the ring brightens from deep red to warm white over N minutes before the alarm),
-  *not on public holidays* (pick the German state under Alarms & timers), *skip next* (one time), *fade out when stopped*,
+  *not on public holidays* (pick the German state under Alarms & timers), *skip next* (one time), *move once* (on the overview), *fade out when stopped*,
   and any stream or file address as sound (e.g. a file on your music server).
 - **Sleep timer:** Overview, 15-90 minutes: the music fades out over 30 s and every source stops.
 - **Now playing:** title and artist of Spotify, AirPlay, Bluetooth, Cast, Sendspin and web radio; UPnP, Tidal and

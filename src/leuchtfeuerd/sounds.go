@@ -87,7 +87,7 @@ func (p pcmData) seconds() float64 {
 func parseWAV(b []byte) (pcmData, error) {
 	var d pcmData
 	if len(b) < 12 || string(b[0:4]) != "RIFF" || string(b[8:12]) != "WAVE" {
-		return d, fmt.Errorf("kein WAV")
+		return d, errText("kein WAV", "not a WAV")
 	}
 	var format uint16
 	var data []byte
@@ -100,7 +100,7 @@ func parseWAV(b []byte) (pcmData, error) {
 		switch id {
 		case "fmt ":
 			if n < 16 {
-				return d, fmt.Errorf("WAV: fmt zu kurz")
+				return d, errText("WAV: fmt zu kurz", "WAV: fmt too short")
 			}
 			format = binary.LittleEndian.Uint16(body[0:])
 			d.Channels = int(binary.LittleEndian.Uint16(body[2:]))
@@ -115,11 +115,11 @@ func parseWAV(b []byte) (pcmData, error) {
 		off += 8 + n + n%2
 	}
 	if d.Channels < 1 || d.Channels > 8 || d.Rate < 4000 || d.Rate > 192000 || data == nil {
-		return d, fmt.Errorf("WAV: Format nicht lesbar")
+		return d, errText("WAV: Format nicht lesbar", "WAV: unreadable format")
 	}
 	bps := d.Bits / 8
 	if (format != 1 && format != 3) || (format == 3 && d.Bits != 32) || bps < 1 || bps > 4 {
-		return d, fmt.Errorf("WAV: nur PCM (8/16/24/32 bit) oder Gleitkomma")
+		return d, errText("WAV: nur PCM (8/16/24/32 bit) oder Gleitkomma", "WAV: only PCM (8/16/24/32 bit) or float")
 	}
 	n := len(data) / (bps * d.Channels)
 	d.frames = make([][]float64, d.Channels)
@@ -254,7 +254,7 @@ var decodeOther = func(in []byte) (pcmData, error) {
 	var out bytes.Buffer
 	cmd.Stdout = &out
 	if err := cmd.Run(); err != nil || out.Len() < 4 {
-		return pcmData{}, fmt.Errorf("Datei lässt sich nicht dekodieren (WAV, MP3, OGG oder FLAC)")
+		return pcmData{}, errText("Datei lässt sich nicht dekodieren (WAV, MP3, OGG oder FLAC)", "file cannot be decoded (WAV, MP3, OGG or FLAC)")
 	}
 	raw := out.Bytes()
 	hdr := pcmData{pcmFormat: pcmFormat{Rate: 48000, Channels: 2, Bits: 16}}
@@ -424,14 +424,14 @@ func (s *soundStore) known(path string) (vendorSound, bool) {
 func (s *soundStore) ReplaceVendor(path string, in []byte) error {
 	v, ok := s.known(path)
 	if !ok {
-		return fmt.Errorf("unbekannter Klang %s", path)
+		return errText("unbekannter Klang %s", "unknown sound %s", path)
 	}
 	d, err := decodeAudio(in)
 	if err != nil {
 		return err
 	}
 	if d.seconds() > 30 {
-		return fmt.Errorf("höchstens 30 Sekunden (die Datei hat %.0f s)", d.seconds())
+		return errText("höchstens 30 Sekunden (die Datei hat %.0f s)", "at most 30 seconds (the file has %.0f s)", d.seconds())
 	}
 	bits := v.Format.Bits
 	if bits != 8 && bits != 24 && bits != 32 {
@@ -441,7 +441,7 @@ func (s *soundStore) ReplaceVendor(path string, in []byte) error {
 	name := vendorFile(path)
 	if s.mounted(path) {
 		if err := s.umount(path); err != nil {
-			return fmt.Errorf("alten Ersatz abhängen: %v", err)
+			return errText("alten Ersatz abhängen: %v", "unmount old replacement: %v", err)
 		}
 	}
 	os.MkdirAll(soundDir(), 0o755)
@@ -458,7 +458,7 @@ func (s *soundStore) ReplaceVendor(path string, in []byte) error {
 		return err
 	}
 	if err := s.mount(dst, path); err != nil {
-		return fmt.Errorf("einhängen: %v", err)
+		return errText("einhängen: %v", "mount: %v", err)
 	}
 	log.Printf("Klang %s ersetzt (%.1f s, %d Hz, %d Kanäle)", path, d.seconds(), v.Format.Rate, v.Format.Channels)
 	return nil
@@ -473,7 +473,7 @@ func (s *soundStore) ResetVendor(path string) error {
 	}
 	if s.mounted(path) {
 		if err := s.umount(path); err != nil {
-			return fmt.Errorf("abhängen: %v", err)
+			return errText("abhängen: %v", "unmount: %v", err)
 		}
 	}
 	delete(m, path)
@@ -515,14 +515,14 @@ func validTone(id string) bool {
 
 func replaceTone(id string, in []byte) error {
 	if !validTone(id) {
-		return fmt.Errorf("unbekannter Ton %q", id)
+		return errText("unbekannter Ton %q", "unknown tone %q", id)
 	}
 	d, err := decodeAudio(in)
 	if err != nil {
 		return err
 	}
 	if d.seconds() > 60 {
-		return fmt.Errorf("höchstens 60 Sekunden (die Datei hat %.0f s)", d.seconds())
+		return errText("höchstens 60 Sekunden (die Datei hat %.0f s)", "at most 60 seconds (the file has %.0f s)", d.seconds())
 	}
 	os.MkdirAll(soundDir(), 0o755)
 	dst := filepath.Join(soundDir(), "tone-"+id+".wav")
@@ -535,7 +535,7 @@ func replaceTone(id string, in []byte) error {
 
 func resetTone(id string) error {
 	if !validTone(id) {
-		return fmt.Errorf("unbekannter Ton %q", id)
+		return errText("unbekannter Ton %q", "unknown tone %q", id)
 	}
 	err := os.Remove(filepath.Join(soundDir(), "tone-"+id+".wav"))
 	if os.IsNotExist(err) {
@@ -550,7 +550,7 @@ func (s *soundStore) soundSource(target string, original bool) (string, []byte, 
 	case strings.HasPrefix(target, "tone:"):
 		id := strings.TrimPrefix(target, "tone:")
 		if !validTone(id) {
-			return "", nil, fmt.Errorf("unbekannter Ton")
+			return "", nil, errText("unbekannter Ton", "unknown tone")
 		}
 		if !original {
 			if b, err := os.ReadFile(filepath.Join(soundDir(), "tone-"+id+".wav")); err == nil {
@@ -566,7 +566,7 @@ func (s *soundStore) soundSource(target string, original bool) (string, []byte, 
 	case strings.HasPrefix(target, "vendor:"):
 		p := strings.TrimPrefix(target, "vendor:")
 		if _, ok := s.known(p); !ok {
-			return "", nil, fmt.Errorf("unbekannter Klang")
+			return "", nil, errText("unbekannter Klang", "unknown sound")
 		}
 		if !original {
 			if name, ok := s.readMap()[p]; ok {
@@ -577,12 +577,12 @@ func (s *soundStore) soundSource(target string, original bool) (string, []byte, 
 		// das Original liegt unter dem Bind-Mount: über einen zweiten Blick auf das Dateisystem ist es nicht
 		// erreichbar, deshalb kurz abhängen ist zu riskant - Original nur, wenn nicht ersetzt
 		if s.mounted(p) {
-			return "", nil, fmt.Errorf("das Original ist gerade überdeckt; erst auf Original zurückstellen")
+			return "", nil, errText("das Original ist gerade überdeckt; erst auf Original zurückstellen", "the original is currently replaced; reset to original first")
 		}
 		b, err := os.ReadFile(p)
 		return filepath.Base(p), b, err
 	}
-	return "", nil, fmt.Errorf("Ziel tone:<Name> oder vendor:<Pfad>")
+	return "", nil, errText("Ziel tone:<Name> oder vendor:<Pfad>", "target tone:<name> or vendor:<path>")
 }
 
 // limitReader für Uploads
@@ -592,7 +592,7 @@ func readUpload(r io.Reader) ([]byte, error) {
 		return nil, err
 	}
 	if len(b) > 12<<20 {
-		return nil, fmt.Errorf("Datei zu groß (höchstens 12 MB)")
+		return nil, errText("Datei zu groß (höchstens 12 MB)", "file too large (at most 12 MB)")
 	}
 	return b, nil
 }

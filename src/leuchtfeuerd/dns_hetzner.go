@@ -118,7 +118,7 @@ func (p *hetznerDNS) wait(ctx context.Context, a hzAction) error {
 			return err
 		}
 		if len(r.Actions) == 0 {
-			return fmt.Errorf("Hetzner: Aktion %d nicht gefunden", a.ID)
+			return errText("Hetzner: Aktion %d nicht gefunden", "Hetzner: action %d not found", a.ID)
 		}
 		a = r.Actions[0]
 	}
@@ -133,7 +133,7 @@ func (p *hetznerDNS) change(ctx context.Context, zone string, recs []libdns.Reco
 	for _, r := range recs {
 		rr := r.RR()
 		if !strings.EqualFold(rr.Type, "TXT") {
-			return done, fmt.Errorf("Hetzner: nur TXT-Einträge (DNS-Challenge), nicht %s", rr.Type)
+			return done, errText("Hetzner: nur TXT-Einträge (DNS-Challenge), nicht %s", "Hetzner: only TXT records (DNS challenge), not %s", rr.Type)
 		}
 		body := map[string]any{"records": []hzRecord{{Value: hzQuote(rr.Data)}}}
 		if op == "add_records" {

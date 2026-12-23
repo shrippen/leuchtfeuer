@@ -4,9 +4,10 @@
 
 ### English
 
-Announcements can go to all your speakers at once.
+Alarms keep their station, ring on the night the clocks change, and can be moved once from the overview. Announcements can go to all your speakers at once.
 
 #### New
+- Alarms: move the next alarm just this once, for example an hour later tomorrow. The buttons are on the overview; the weekly plan stays as it is.
 - Spotify: the overview and `/api/status` now say why the speaker stays silent when Spotify refuses the account or its service is disrupted. Spotify refuses some accounts, especially new ones; Leuchtfeuer cannot change that.
 - Update hint: the web interface tells you when a newer release exists, with a link. The speaker asks shrippen.github.io at most once a day; switch it off in Settings > Backup & update or with `LEUCHTFEUER_UPDATE_CHECK=0`.
 - Release signing key: installations without one now offer the key that came with their package in Settings > Backup & update; after you confirm it, updates from the web interface work.
@@ -26,20 +27,29 @@ Announcements can go to all your speakers at once.
 #### Improved
 - Sendspin (Music Assistant): the connection is now encrypted. The speaker has a new receiver of its own; Music Assistant finds it by itself, shows no "legacy" notice any more, and the title appears under "Now playing". If Music Assistant asks for a pairing code, the Overview shows it.
 - Sendspin is now part of the package for any Linux (Raspberry Pi); nothing to download separately.
+- Messages from the speaker appear in the language chosen in the web interface. Many were German only.
+- Web interface: on devices other than the Invoke, the names of the Invoke's software no longer appear.
+- Home Assistant: the light ring command over MQTT checks its values like the web interface does.
+- Home Assistant: the timer field over MQTT goes up to 24 hours, like the web interface (was 10).
+- Metrics: new `leuchtfeuer_link_connected`. `leuchtfeuer_wamp_connected` and the field `wamp` in `/api/status` still work but are deprecated and go away with 2.0.
 
 #### Fixed
 - New installations had no release signing key, so the web interface refused every update. A first installation now sets it.
 - Output to another sound card: the choice was stored as the card number, which can change at a restart. It is now stored by the card's name; an existing choice is converted at start.
 - `install.sh --config`: with a settings file that did not end in a line break, the web password was lost in an update; an own signing key in single quotes was overwritten.
+- Alarms and the briefing's "Afterwards" keep their station when you reorder or delete stations. Before, the alarm could play another station. If its station is gone or does not start, the alarm rings with the beeps and the web interface says why. Existing settings are converted. After going back to 1.0.4, or when you copy alarms to a speaker that still runs 1.0.4, alarms with a station play the first station in the list there until you choose again.
+- Alarms between 2:00 and 3:00 did not ring on the night summer time begins. They now ring at 3:00. In the doubled hour in October they ring once.
+- An alarm whose time passed while the speaker restarted or its clock was set was lost. It now rings up to 30 minutes late.
 
 #### Note
 - Servers that speak only the old, unencrypted Sendspin no longer connect. Update Music Assistant first.
 
 ### Deutsch
 
-Durchsagen gehen auf Wunsch an alle Lautsprecher zugleich.
+Wecker behalten ihren Sender, klingeln auch in der Nacht der Zeitumstellung und lassen sich auf der Übersicht einmalig verschieben. Durchsagen gehen auf Wunsch an alle Lautsprecher zugleich.
 
 #### Neu
+- Wecker: den nächsten Wecker nur dieses eine Mal verschieben, etwa morgen eine Stunde später. Die Knöpfe stehen auf der Übersicht; der Wochenplan bleibt, wie er ist.
 - Spotify: Übersicht und `/api/status` nennen jetzt den Grund, wenn der Lautsprecher stumm bleibt, weil Spotify das Konto ablehnt oder der Dienst gestört ist. Manche Konten, vor allem neue, werden abgelehnt; daran kann Leuchtfeuer nichts ändern.
 - Update-Hinweis: Die Weboberfläche weist mit Link auf ein neueres Release hin. Der Lautsprecher fragt höchstens einmal am Tag bei shrippen.github.io nach; abschalten unter Einstellungen > Sichern & Update oder mit `LEUCHTFEUER_UPDATE_CHECK=0`.
 - Signaturschlüssel: Installationen ohne Schlüssel bieten jetzt unter Einstellungen > Sichern & Update den aus ihrem Paket an; nach der Bestätigung gehen Updates aus der Weboberfläche.
@@ -59,11 +69,19 @@ Durchsagen gehen auf Wunsch an alle Lautsprecher zugleich.
 #### Verbessert
 - Sendspin (Music Assistant): Die Verbindung ist jetzt verschlüsselt. Der Lautsprecher hat dafür einen neuen, eigenen Empfänger; Music Assistant findet ihn von selbst, der „Legacy“-Hinweis entfällt, und der Titel erscheint unter „Läuft gerade“. Fragt Music Assistant nach einem Kopplungscode, zeigt ihn die Übersicht.
 - Sendspin gehört jetzt zum Paket für jedes Linux (Raspberry Pi); nichts mehr einzeln zu laden.
+- Meldungen des Lautsprechers erscheinen in der Sprache, die in der Weboberfläche gewählt ist. Viele gab es nur auf Deutsch.
+- Weboberfläche: Auf anderen Geräten als dem Invoke tauchen die Namen der Invoke-Software nicht mehr auf.
+- Home Assistant: Der Leuchtring-Befehl über MQTT prüft seine Werte wie die Weboberfläche.
+- Home Assistant: Das Timer-Feld über MQTT reicht bis 24 Stunden, wie die Weboberfläche (bisher 10).
+- Messwerte: neu `leuchtfeuer_link_connected`. `leuchtfeuer_wamp_connected` und das Feld `wamp` in `/api/status` gehen weiter, sind aber veraltet und entfallen mit 2.0.
 
 #### Behoben
 - Neue Installationen hatten keinen Signaturschlüssel, deshalb lehnte die Weboberfläche jedes Update ab. Die Erstinstallation trägt ihn jetzt ein.
 - Ausgabe auf eine andere Soundkarte: Gespeichert wurde die Kartennummer, die beim Neustart wechseln kann. Jetzt wird der Name der Karte gespeichert; eine bestehende Wahl wird beim Start umgestellt.
 - `install.sh --config`: Mit einer Einstellungsdatei ohne Zeilenumbruch am Ende ging beim Update das Web-Passwort verloren; ein eigener Signaturschlüssel in einfachen Anführungszeichen wurde überschrieben.
+- Wecker und „Danach“ im Briefing behalten ihren Sender, wenn man Sender umsortiert oder löscht. Bisher konnte der Wecker einen anderen Sender spielen. Fehlt der Sender oder startet er nicht, klingelt der Wecker mit dem Weckton, und die Weboberfläche sagt, warum. Vorhandene Einstellungen werden umgestellt. Nach einer Rückkehr auf 1.0.4, oder wenn man Wecker auf einen Lautsprecher mit 1.0.4 kopiert, spielen Wecker mit Sender dort den ersten der Liste, bis man neu wählt.
+- Wecker zwischen 2:00 und 3:00 Uhr klingelten in der Nacht der Umstellung auf Sommerzeit nicht. Sie klingeln jetzt um 3:00. In der doppelten Stunde im Oktober klingeln sie einmal.
+- Ein Wecker, dessen Zeit während eines Neustarts oder beim Stellen der Uhr verging, fiel aus. Er klingelt jetzt bis zu 30 Minuten verspätet.
 
 #### Hinweis
 - Server, die nur das alte, unverschlüsselte Sendspin sprechen, verbinden sich nicht mehr. Aktualisiere zuerst Music Assistant.

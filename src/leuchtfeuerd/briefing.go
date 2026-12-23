@@ -5,9 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"log"
-	"net/http"
 	"net/url"
-	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -41,7 +39,7 @@ type BriefingSettings struct {
 	Lat    float64     `json:"lat"`
 	Lon    float64     `json:"lon"`
 	Items  []BriefItem `json:"items"`
-	Then   string      `json:"then"`   // danach: "" oder "radio:<Index>"
+	Then   string      `json:"then"`   // danach: "" oder "radio:<Kennung>" (stations.go)
 	TTS    string      `json:"tts"`    // "" (keine) | ha | url
 	TTSURL string      `json:"ttsUrl"` // Adresse mit {text} (und {lang})
 }
@@ -88,7 +86,6 @@ type briefSegment struct {
 
 type briefing struct {
 	a      *app
-	client *http.Client
 	mu     sync.Mutex
 	stop   chan struct{}
 	run    bool
@@ -100,7 +97,7 @@ type briefing struct {
 }
 
 func newBriefing(a *app) *briefing {
-	return &briefing{a: a, client: &http.Client{Timeout: 10 * time.Second}, base: map[string]string{
+	return &briefing{a: a, base: map[string]string{
 		"meteo": "https://api.open-meteo.com", "geo": "https://geocoding-api.open-meteo.com",
 		"brightsky": "https://api.brightsky.dev", "dwd": "https://opendata.dwd.de",
 	}}
@@ -172,14 +169,14 @@ func (b *briefing) tts(ctx context.Context, set BriefingSettings, ha HASettings,
 	switch set.TTS {
 	case "ha":
 		if ha.TTSEngine == "" {
-			return "", fmt.Errorf("Home Assistant: TTS-Entität fehlt (z. B. tts.piper)")
+			return "", errText("Home Assistant: TTS-Entität fehlt (z. B. tts.piper)", "Home Assistant: TTS entity missing (e.g. tts.piper)")
 		}
-		out, err := newHA(b.client, ha).post(ctx, "/api/tts_get_url", map[string]any{"engine_id": ha.TTSEngine, "message": text, "language": set.Lang})
+		out, err := newHA(b.a.client, ha).post(ctx, "/api/tts_get_url", map[string]any{"engine_id": ha.TTSEngine, "message": text, "language": set.Lang})
 		if err != nil {
 			// Viele Entitäten kennen nur Sprachen mit Region ("de-DE", z. B. Pico TTS) und antworten auf "de" mit 500;
 			// dann ohne Angabe, also in der Sprache der Entität
 			var err2 error
-			if out, err2 = newHA(b.client, ha).post(ctx, "/api/tts_get_url", map[string]any{"engine_id": ha.TTSEngine, "message": text}); err2 != nil {
+			if out, err2 = newHA(b.a.client, ha).post(ctx, "/api/tts_get_url", map[string]any{"engine_id": ha.TTSEngine, "message": text}); err2 != nil {
 				return "", err
 			}
 		}
@@ -188,12 +185,12 @@ func (b *briefing) tts(ctx context.Context, set BriefingSettings, ha HASettings,
 			return "", err
 		}
 		if r.Path != "" { // die Adresse von HA ist oft die interne; der Pfad mit unserer HA-Adresse passt sicher
-			return newHA(b.client, ha).base() + r.Path, nil
+			return newHA(b.a.client, ha).base() + r.Path, nil
 		}
 		return r.URL, nil
 	case "url":
 		if !strings.Contains(set.TTSURL, "{text}") {
-			return "", fmt.Errorf("Sprachausgabe: Adresse braucht {text}")
+			return "", errText("Sprachausgabe: Adresse braucht {text}", "text-to-speech: the address needs {text}")
 		}
 		return strings.NewReplacer("{text}", url.QueryEscape(text), "{lang}", url.QueryEscape(set.Lang)).Replace(set.TTSURL), nil
 	}
@@ -255,12 +252,13 @@ func (b *briefing) speak(out []briefSegment, set BriefingSettings, ha HASettings
 		case out[i].Audio != "":
 			out[i].url = out[i].Audio
 		case out[i].Text != "" && set.TTS == "":
-			out[i].Error = "keine Sprachausgabe eingerichtet (Briefing: Sprachausgabe, oder Home Assistant mit TTS-Entität)"
+			out[i].Error = errText("keine Sprachausgabe eingerichtet (Briefing: Sprachausgabe, oder Home Assistant mit TTS-Entität)",
+				"no text-to-speech set up (Briefing: text-to-speech, or Home Assistant with a TTS entity)").Error()
 			log.Printf("Briefing: %s", out[i].Error)
 		case out[i].Text != "":
 			u, err := b.tts(ctx, set, ha, out[i].Text)
 			if err != nil {
-				out[i].Error = err.Error()
+				out[i].Error = relang(err).Error()
 				log.Printf("Briefing Sprachausgabe: %v", err)
 			}
 			out[i].url = u
@@ -296,7 +294,7 @@ func (b *briefing) Start(origin string) error {
 		}
 	}
 	if n == 0 {
-		return fmt.Errorf("im Briefing ist nichts eingeschaltet")
+		return errText("im Briefing ist nichts eingeschaltet", "nothing is enabled in the briefing")
 	}
 	log.Printf("Briefing startet (%s)", origin)
 	go b.play(nil, false)
@@ -364,7 +362,14 @@ func (b *briefing) play(segs []briefSegment, forAlarm bool) {
 	}
 	thenURL, thenIdx := b.thenStation(set)
 	if forAlarm {
-		go a.sch.BriefingDone(played, thenURL)
+		why := ""
+		switch {
+		case !played:
+			why = reasonBriefingEmpty
+		case set.Then != "" && thenIdx < 0:
+			why = reasonStationGone
+		}
+		go a.sch.BriefingDone(why, thenURL)
 		return
 	}
 	if thenIdx >= 0 {
@@ -374,15 +379,12 @@ func (b *briefing) play(segs []briefSegment, forAlarm bool) {
 
 // thenStation liefert den Sender, der nach dem Briefing folgt (Adresse und Index; "", -1 = keiner).
 func (b *briefing) thenStation(set BriefingSettings) (string, int) {
-	i, err := strconv.Atoi(strings.TrimPrefix(set.Then, "radio:"))
-	if err != nil || !strings.HasPrefix(set.Then, "radio:") {
+	s := b.a.st.Snapshot()
+	i, ok := s.station(set.Then)
+	if !ok {
 		return "", -1
 	}
-	r := b.a.st.Snapshot().Radio
-	if i < 0 || i >= len(r) {
-		return "", -1
-	}
-	return r[i].URL, i
+	return s.Radio[i].URL, i
 }
 
 // waitIdle wartet, bis der Player frei ist (Gong zu Ende); false = abgebrochen oder andere Wiedergabe.

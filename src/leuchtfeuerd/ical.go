@@ -151,24 +151,13 @@ func unfoldICS(data string) []string {
 func parseICS(data string, def *time.Location) ([]icsEvent, error) {
 	lines := unfoldICS(data)
 	if !strings.Contains(data, "BEGIN:VCALENDAR") {
-		return nil, fmt.Errorf("kein iCalendar (BEGIN:VCALENDAR fehlt)")
+		return nil, errText("kein iCalendar (BEGIN:VCALENDAR fehlt)", "not an iCalendar (BEGIN:VCALENDAR missing)")
 	}
 	var out []icsEvent
 	var ev *icsEvent
 	depth := 0 // VALARM u. Ä. in VEVENT überspringen
 	for _, l := range lines {
-		name, val, ok := strings.Cut(l, ":")
-		if !ok {
-			continue
-		}
-		parts := strings.Split(name, ";")
-		key := strings.ToUpper(parts[0])
-		params := map[string]string{}
-		for _, p := range parts[1:] {
-			if k, v, ok := strings.Cut(p, "="); ok {
-				params[strings.ToUpper(k)] = v
-			}
-		}
+		key, val, params := icsLine(l)
 		switch {
 		case key == "BEGIN" && val == "VEVENT":
 			ev = &icsEvent{exdates: map[int64]bool{}}
@@ -190,44 +179,72 @@ func parseICS(data string, def *time.Location) ([]icsEvent, error) {
 		if ev == nil || depth > 0 {
 			continue
 		}
-		switch key {
-		case "UID":
-			ev.uid = val
-		case "SUMMARY":
-			ev.summary = icsUnescape(val)
-		case "STATUS":
-			ev.status = strings.ToUpper(val)
-		case "DTSTART":
-			t, allDay, err := icsTime(params, val, def)
-			if err == nil {
-				ev.start, ev.allDay = t, allDay
-			}
-		case "DTEND":
-			if t, _, err := icsTime(params, val, def); err == nil {
-				ev.end = t
-			}
-		case "DURATION":
-			ev.dur = parseICSDuration(val)
-		case "RRULE":
-			ev.rrule = map[string]string{}
-			for _, p := range strings.Split(val, ";") {
-				if k, v, ok := strings.Cut(p, "="); ok {
-					ev.rrule[strings.ToUpper(k)] = strings.ToUpper(v)
-				}
-			}
-		case "EXDATE":
-			for _, v := range strings.Split(val, ",") {
-				if t, allDay, err := icsTime(params, v, def); err == nil {
-					ev.exdates[exKey(t, allDay)] = true
-				}
-			}
-		case "RECURRENCE-ID":
-			if t, _, err := icsTime(params, val, def); err == nil {
-				ev.recurID, ev.hasRecur = t, true
-			}
-		}
+		ev.setProp(key, val, params, def)
 	}
 	return out, nil
+}
+
+// icsLine zerlegt "NAME;P=x:Wert"; Name und Namen der Parameter in Großbuchstaben. Ohne ":" bleibt key leer (passt
+// auf nichts).
+func icsLine(l string) (key, val string, params map[string]string) {
+	name, val, ok := strings.Cut(l, ":")
+	if !ok {
+		return
+	}
+	parts := strings.Split(name, ";")
+	params = map[string]string{}
+	for _, p := range parts[1:] {
+		if k, v, ok := strings.Cut(p, "="); ok {
+			params[strings.ToUpper(k)] = v
+		}
+	}
+	return strings.ToUpper(parts[0]), val, params
+}
+
+// parseRRule: "FREQ=WEEKLY;BYDAY=MO" -> {FREQ: WEEKLY, BYDAY: MO}
+func parseRRule(val string) map[string]string {
+	rule := map[string]string{}
+	for _, p := range strings.Split(val, ";") {
+		if k, v, ok := strings.Cut(p, "="); ok {
+			rule[strings.ToUpper(k)] = strings.ToUpper(v)
+		}
+	}
+	return rule
+}
+
+// setProp übernimmt eine Angabe des Termins; Unbekanntes und Unlesbares bleibt weg.
+func (ev *icsEvent) setProp(key, val string, params map[string]string, def *time.Location) {
+	switch key {
+	case "UID":
+		ev.uid = val
+	case "SUMMARY":
+		ev.summary = icsUnescape(val)
+	case "STATUS":
+		ev.status = strings.ToUpper(val)
+	case "DTSTART":
+		t, allDay, err := icsTime(params, val, def)
+		if err == nil {
+			ev.start, ev.allDay = t, allDay
+		}
+	case "DTEND":
+		if t, _, err := icsTime(params, val, def); err == nil {
+			ev.end = t
+		}
+	case "DURATION":
+		ev.dur = parseICSDuration(val)
+	case "RRULE":
+		ev.rrule = parseRRule(val)
+	case "EXDATE":
+		for _, v := range strings.Split(val, ",") {
+			if t, allDay, err := icsTime(params, v, def); err == nil {
+				ev.exdates[exKey(t, allDay)] = true
+			}
+		}
+	case "RECURRENCE-ID":
+		if t, _, err := icsTime(params, val, def); err == nil {
+			ev.recurID, ev.hasRecur = t, true
+		}
+	}
 }
 
 // exKey: Ausnahme vergleichen (ganztägig nur nach Datum).

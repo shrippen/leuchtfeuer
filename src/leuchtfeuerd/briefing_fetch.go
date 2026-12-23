@@ -7,9 +7,7 @@ import (
 	"encoding/xml"
 	"errors"
 	"fmt"
-	"io"
 	"log"
-	"net/http"
 	"net/url"
 	"sort"
 	"strconv"
@@ -22,28 +20,8 @@ import (
 
 // ---- Abruf ----
 
-func (b *briefing) get(ctx context.Context, u string, hdr map[string]string) ([]byte, error) {
-	req, err := http.NewRequestWithContext(ctx, "GET", u, nil)
-	if err != nil {
-		return nil, err
-	}
-	req.Header.Set("User-Agent", radioBrowserUA)
-	for k, v := range hdr {
-		req.Header.Set(k, v)
-	}
-	resp, err := b.client.Do(req)
-	if err != nil {
-		return nil, err
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode != 200 {
-		return nil, fmt.Errorf("%s: %s", req.URL.Host, resp.Status)
-	}
-	return io.ReadAll(io.LimitReader(resp.Body, 8<<20))
-}
-
 func (b *briefing) getJSON(ctx context.Context, u string, v any) error {
-	body, err := b.get(ctx, u, nil)
+	body, err := b.a.get(ctx, u, nil)
 	if err != nil {
 		return err
 	}
@@ -81,7 +59,7 @@ func roundInt(v float64) int {
 
 func (b *briefing) weather(ctx context.Context, set BriefingSettings) (string, error) {
 	if set.Lat == 0 && set.Lon == 0 {
-		return "", fmt.Errorf("kein Ort eingestellt")
+		return "", errText("kein Ort eingestellt", "no location set")
 	}
 	q := url.Values{
 		"latitude": {strconv.FormatFloat(set.Lat, 'f', 4, 64)}, "longitude": {strconv.FormatFloat(set.Lon, 'f', 4, 64)},
@@ -106,7 +84,7 @@ func (b *briefing) weather(ctx context.Context, set BriefingSettings) (string, e
 		return "", err
 	}
 	if len(r.Daily.Max) == 0 || len(r.Daily.Min) == 0 {
-		return "", fmt.Errorf("Open-Meteo: keine Vorhersage")
+		return "", errText("Open-Meteo: keine Vorhersage", "Open-Meteo: no forecast")
 	}
 	l := set.Lang
 	deg := func(v float64) string { return strconv.Itoa(roundInt(v)) }
@@ -141,7 +119,7 @@ func (b *briefing) weather(ctx context.Context, set BriefingSettings) (string, e
 
 func (b *briefing) warnings(ctx context.Context, set BriefingSettings, at time.Time) (string, error) {
 	if set.Lat == 0 && set.Lon == 0 {
-		return "", fmt.Errorf("kein Ort eingestellt")
+		return "", errText("kein Ort eingestellt", "no location set")
 	}
 	var r struct {
 		Alerts []struct {
@@ -239,7 +217,7 @@ var pollenNames = map[string]tr{
 
 func (b *briefing) pollen(ctx context.Context, it BriefItem, lang string) (string, error) {
 	if it.Region == 0 {
-		return "", fmt.Errorf("keine Pollen-Region gewählt")
+		return "", errText("keine Pollen-Region gewählt", "no pollen region selected")
 	}
 	d, err := b.pollenData(ctx)
 	if err != nil {
@@ -269,15 +247,15 @@ func (b *briefing) pollen(ctx context.Context, it BriefItem, lang string) (strin
 		}
 		return tr{"Pollenflug heute: ", "Pollen today: "}.in(lang) + strings.Join(parts, ", ") + ".", nil
 	}
-	return "", fmt.Errorf("Pollen-Region %d nicht gefunden", it.Region)
+	return "", errText("Pollen-Region %d nicht gefunden", "pollen region %d not found", it.Region)
 }
 
 // ---- Kalender ----
 
 func (b *briefing) calendar(ctx context.Context, it BriefItem, at time.Time, lang string) (string, error) {
-	evs, err := b.loadCalendar(ctx, it.URL, at.Location())
+	evs, err := b.a.loadCalendar(ctx, it.URL, at.Location())
 	if errors.Is(err, errCalURL) {
-		return "", fmt.Errorf("Kalender %q: keine Adresse", it.Name)
+		return "", errText("Kalender %q: keine Adresse", "calendar %q: no address", it.Name)
 	}
 	if err != nil {
 		return "", err
@@ -326,7 +304,7 @@ func (b *briefing) calendar(ctx context.Context, it BriefItem, at time.Time, lan
 // ---- Podcast (RSS) ----
 
 func (b *briefing) podcast(ctx context.Context, it BriefItem) (string, error) {
-	body, err := b.get(ctx, it.URL, nil)
+	body, err := b.a.get(ctx, it.URL, nil)
 	if err != nil {
 		return "", err
 	}
@@ -341,7 +319,7 @@ func (b *briefing) podcast(ctx context.Context, it BriefItem) (string, error) {
 	dec := xml.NewDecoder(bytes.NewReader(body))
 	dec.Strict = false
 	if err := dec.Decode(&rss); err != nil {
-		return "", fmt.Errorf("Podcast: %v", err)
+		return "", errText("Podcast: %v", "podcast: %v", err)
 	}
 	best, bestT := "", time.Time{}
 	for _, item := range rss.Items {
@@ -355,7 +333,7 @@ func (b *briefing) podcast(ctx context.Context, it BriefItem) (string, error) {
 		}
 	}
 	if best == "" {
-		return "", fmt.Errorf("Podcast ohne Folge")
+		return "", errText("Podcast ohne Folge", "podcast without an episode")
 	}
 	// BBC liefert http-Adressen, die auch über https gehen
 	if strings.HasPrefix(best, "http://open.live.bbc.co.uk/") {
@@ -371,7 +349,7 @@ func parseRSSDate(s string) (time.Time, error) {
 			return t, nil
 		}
 	}
-	return time.Time{}, fmt.Errorf("Datum %q", s)
+	return time.Time{}, errText("Datum %q", "date %q", s)
 }
 
 // Geocode: Ortssuche für die Oberfläche (Open-Meteo).
@@ -386,7 +364,7 @@ type geoPlace struct {
 func (b *briefing) Geocode(q, lang string) ([]geoPlace, error) {
 	q = strings.TrimSpace(q)
 	if len([]rune(q)) < 2 {
-		return nil, fmt.Errorf("mindestens 2 Zeichen")
+		return nil, errText("mindestens 2 Zeichen", "at least 2 characters")
 	}
 	if lang != "en" {
 		lang = "de"
@@ -448,12 +426,12 @@ func (b *briefing) fetchItem(ctx context.Context, it BriefItem, set BriefingSett
 	case "podcast":
 		seg.Audio, err = b.podcast(ctx, it)
 	case "ha":
-		seg.Text, err = newHA(b.client, ha).template(ctx, it.Text)
+		seg.Text, err = newHA(b.a.client, ha).template(ctx, it.Text)
 	case "text":
 		seg.Text = strings.TrimSpace(it.Text)
 	}
 	if err != nil {
-		seg.Error = err.Error()
+		seg.Error = relang(err).Error()
 		log.Printf("Briefing %s: %v", it.Type, err)
 	}
 	return seg

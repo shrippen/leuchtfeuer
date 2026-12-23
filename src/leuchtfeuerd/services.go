@@ -2,7 +2,6 @@ package main
 
 import (
 	"bufio"
-	"fmt"
 	"os"
 	"path/filepath"
 	"sort"
@@ -190,7 +189,7 @@ func setGroup(cfg *shellConfig, group string, on bool) error {
 		found = found || g.Group == group
 	}
 	if !found {
-		return fmt.Errorf("unbekannte Dienstgruppe %q", group)
+		return errText("unbekannte Dienstgruppe %q", "unknown service group %q", group)
 	}
 	kv := map[string]string{groupKey(group): map[bool]string{true: "on", false: "off"}[on]}
 	if group == "airplay" { // alter Schalter folgt mit
@@ -202,11 +201,11 @@ func setGroup(cfg *shellConfig, group string, on bool) error {
 // restartService beendet den Dienst; der Hook startet ihn innerhalb von 30 s neu (ohne das als Ausfall zu zählen).
 func restartService(name string) error {
 	if _, ok := serviceByName(name); !ok {
-		return fmt.Errorf("unbekannter Dienst")
+		return errText("unbekannter Dienst", "unknown service")
 	}
 	pid := readPid(name)
 	if !pidAlive(pid) {
-		return fmt.Errorf("Dienst läuft nicht (kein PID)")
+		return errText("Dienst läuft nicht (kein PID)", "service is not running (no PID)")
 	}
 	os.WriteFile(filepath.Join(runDir, "leuchtfeuer-svc-"+name+".expected"), nil, 0o644)
 	return syscall.Kill(pid, syscall.SIGTERM)
@@ -217,7 +216,7 @@ func logPath(name string) (string, error) {
 		return hookLog, nil
 	}
 	if _, ok := serviceByName(name); !ok {
-		return "", fmt.Errorf("unbekanntes Protokoll")
+		return "", errText("unbekanntes Protokoll", "unknown log")
 	}
 	return filepath.Join(logDir, name+".log"), nil
 }

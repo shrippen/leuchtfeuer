@@ -8,7 +8,7 @@ const updHTML = () => {
   const u = S.update || {};
   return `<p class="mono small">${T('Installed', 'Installiert')}: <b class="muted">${esc(u.current || CFG.version)}</b>${u.pending ? ' · ' + T('watching the new version (10 min)', 'neue Version unter Beobachtung (10 Min.)') : ''}</p>
     ${u.rolledBack ? `<div class="callout callout-warn">${T('The last update was rolled back', 'Das letzte Update wurde zurückgenommen')}: ${esc(u.rolledBack)}</div>` : ''}
-    ${u.busy || u.message ? `<p class="mono small">${esc(u.message || '')}</p>` : ''}`;
+    ${u.busy || u.message ? `<p class="mono small">${esc(errMsg(u.message))}</p>` : ''}`;
 };
 // ohne Prüfschlüssel: den aus dem Paket zur Bestätigung anbieten (updatekey.go), sonst den Weg ohne ihn nennen
 const noKeyHTML = () => {
@@ -44,7 +44,7 @@ function outputBody() {
     <div class="list">${bt.devices.map(x => `<div class="item"><div><div class="t">${esc(x.name)} ${x.connected ? `<span class="pill" data-state="applied">${T('connected', 'verbunden')}</span>` : x.paired ? `<span class="pill" data-state="off">${T('paired', 'gekoppelt')}</span>` : ''}${bt.busy === x.addr ? ' …' : ''}</div><div class="s mono">${esc(x.addr)}${x.rssi ? ' · ' + x.rssi + ' dBm' : ''}</div></div>
       <div class="row">${x.connected ? `<button class="btn btn-outline btn-sm" data-btact="disconnect" data-addr="${esc(x.addr)}">${T('Disconnect', 'Trennen')}</button>` : `<button class="btn btn-outline btn-sm" data-btact="connect" data-addr="${esc(x.addr)}" ${bt.busy ? 'disabled' : ''}>${x.paired ? T('Connect', 'Verbinden') : T('Pair', 'Koppeln')}</button>`}
       ${x.paired ? `<button class="btn btn-outline btn-sm" data-btact="forget" data-addr="${esc(x.addr)}" title="${tt('Remove the pairing', 'Kopplung entfernen')}">${ico('trash')}</button>` : ''}</div></div>`).join('') || `<p class="small">${bt.scanning ? T('Searching …', 'Suche läuft …') : T('No speakers found yet.', 'Noch keine Lautsprecher gefunden.')}</p>`}</div>
-    ${bt.error ? `<div class="callout callout-warn">${esc(bt.error)}</div>` : ''}
+    ${bt.error ? `<div class="callout callout-warn">${esc(errMsg(bt.error))}</div>` : ''}
     <div class="row"><button class="btn btn-outline btn-sm" data-btact="${bt.scanning ? 'stop' : 'scan'}">${ico('search')}${bt.scanning ? T('Stop searching', 'Suche beenden') : T('Search (30 s)', 'Suchen (30 s)')}</button></div>`;
   return h;
 }
@@ -282,7 +282,7 @@ function bindSounds() {
     try {
       const r = await fetch('/api/sounds/upload?target=' + encodeURIComponent(inp.dataset.snup), { method: 'POST', headers: { 'Content-Type': f.type || 'application/octet-stream' }, body: f });
       const j = await r.json().catch(() => ({}));
-      if (!r.ok) throw new Error(j.error || r.statusText);
+      if (!r.ok) throw new Error(errMsg(j.error) || r.statusText);
       toast(tt('Replaced', 'Ersetzt'), 'ok'); await loadSounds(false);
     } catch (e) { toast(e.message, 'error'); }
     soundsBusy = false;
@@ -362,13 +362,13 @@ function bindSettings() {
     $('#b-file').onchange = async () => {
       const f = $('#b-file').files[0]; if (!f) return;
       if (!confirm(tt('Restore this backup? Settings, pairings and keys are replaced and all services restart.', 'Diese Sicherung zurückspielen? Einstellungen, Kopplungen und Schlüssel werden ersetzt, alle Dienste starten neu.'))) return;
-      try { const r = await fetch('/api/restore', { method: 'POST', headers: { 'Content-Type': 'application/gzip' }, body: f }); const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || r.statusText); toast(tt('Restored, services restart', 'Wiederhergestellt, Dienste starten neu'), 'ok'); }
+      try { const r = await fetch('/api/restore', { method: 'POST', headers: { 'Content-Type': 'application/gzip' }, body: f }); const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(errMsg(j.error) || r.statusText); toast(tt('Restored, services restart', 'Wiederhergestellt, Dienste starten neu'), 'ok'); }
       catch (e) { toast(friendly(e.message), 'error'); }
     };
     const uc = $('#u-check');
     if (uc) uc.onclick = () => act(async () => {
       const r = await api('/api/update');
-      $('#u-st').innerHTML = updHTML() + `<p class="mono small">${r.message ? esc(r.message) : r.available ? T('New version', 'Neue Version') + ': <b>' + esc(r.latest) + '</b>' : T('Up to date', 'Aktuell') + (r.latest ? ' (' + esc(r.latest) + ')' : '')}</p>${r.notes ? `<div class="log">${esc(r.notes)}</div>` : ''}`;
+      $('#u-st').innerHTML = updHTML() + `<p class="mono small">${r.message ? esc(errMsg(r.message)) : r.available ? T('New version', 'Neue Version') + ': <b>' + esc(r.latest) + '</b>' : T('Up to date', 'Aktuell') + (r.latest ? ' (' + esc(r.latest) + ')' : '')}</p>${r.notes ? `<div class="log">${esc(r.notes)}</div>` : ''}`;
       $('#u-inst').classList.toggle('hidden', !r.available);
     });
     const ut = $('#u-trust');
@@ -381,7 +381,7 @@ function bindSettings() {
       const p = $('#u-pkg').files[0], g = $('#u-sig').files[0];
       if (!p || !g) { toast(tt('Choose package and .sig file', 'Paket und .sig-Datei wählen'), 'error'); return; }
       const fd = new FormData(); fd.append('file', p); fd.append('sig', await g.text());
-      try { const r = await fetch('/api/update/upload', { method: 'POST', body: fd }); const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || r.statusText); toast(tt('Update is being installed', 'Update wird installiert'), 'ok'); }
+      try { const r = await fetch('/api/update/upload', { method: 'POST', body: fd }); const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(errMsg(j.error) || r.statusText); toast(tt('Update is being installed', 'Update wird installiert'), 'ok'); }
       catch (e) { toast(friendly(e.message), 'error'); }
     };
     $('#u-back').onclick = () => { if (confirm(tt('Restore the version before the last update?', 'Den Stand vor dem letzten Update wiederherstellen?'))) act(() => api('/api/update/rollback', 'POST', {}), tt('Rolling back, services restart', 'Wird zurückgenommen, Dienste starten neu')); };

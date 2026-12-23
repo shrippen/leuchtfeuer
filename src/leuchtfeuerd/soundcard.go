@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"context"
 	"encoding/binary"
-	"fmt"
 	"log"
 	"os"
 	"os/exec"
@@ -137,12 +136,12 @@ const (
 // Test spielt einen kurzen Ton über die Karte "card:<ID>" und sagt, warum es nicht ging.
 func (m *outputMgr) Test(id string) (string, error) {
 	if !hw.soundCards {
-		return "", fmt.Errorf("auf diesem Gerät nicht verfügbar")
+		return "", errText("auf diesem Gerät nicht verfügbar", "not available on this device")
 	}
 	ref, isCard := strings.CutPrefix(id, "card:")
 	c, ok := m.findCard(ref)
 	if !isCard || !ok {
-		return "", fmt.Errorf("Soundkarte nicht gefunden")
+		return "", errText("Soundkarte nicht gefunden", "sound card not found")
 	}
 	m.testMu.Lock()
 	defer m.testMu.Unlock()

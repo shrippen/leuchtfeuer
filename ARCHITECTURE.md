@@ -100,10 +100,6 @@ Linux).
 
 ## Known deviations
 
-- The setup help still uses the briefing's HTTP client and its calendar loader
-  (`options.go` through `a.brief`; `AUDIT.md`, finding 4).
-- The MQTT light-ring command writes its settings without the section's check and
-  repeats its limits (`AUDIT.md`, finding 5).
 - Three HTTP handlers add steps of their own: `/api/sounds/play` manages a temporary
   file, `/api/restore` restarts all services, `/api/services/group` publishes the
   settings event (`AUDIT.md`, finding 1).

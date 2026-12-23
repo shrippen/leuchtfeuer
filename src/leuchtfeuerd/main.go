@@ -6,9 +6,6 @@ import (
 	"log"
 	"os"
 	"path/filepath"
-	"strconv"
-	"strings"
-	"time"
 	_ "time/tzdata" // alle Zeitzonen, die die Oberfläche anbietet, auch ohne /usr/share/zoneinfo
 )
 
@@ -61,33 +58,8 @@ func main() {
 	}
 	a := newApp(cfg, st)
 
-	hash := cfg.Get("WEB_PASSWORD_HASH", "")
-	if plain := cfg.Get("WEB_PASSWORD", ""); plain != "" { // Altbestand: Klartext einmalig in einen Hash umwandeln
-		if hash == "" && checkNewPassword(plain) == nil {
-			hash, _ = storePassword(cfg, plain)
-		} else {
-			cfg.Delete("WEB_PASSWORD")
-		}
-	}
-	if hash == "" {
-		pw := randomPassword()
-		var err error
-		if hash, err = storePassword(cfg, pw); err != nil {
-			log.Printf("Passwort speichern: %v", err)
-		}
-		log.Printf("Weboberfläche: kein Passwort gesetzt, einmalig erzeugt: %s (ändern: scripts/set-web-password.sh)", pw)
-	}
-	// Lautstärke ("Leuchtfeuer Music": gespiegelt oder eigen) und Quellen-Regler
-	a.out.ensureConf()
-	a.mix = newMixSync(amixer{card: hw.MixerCard})
-	a.mix.mirror = hw.MirrorCtl
-	a.mix.SetTrims(st.Snapshot().Sources.Trims())
-	a.Listen(func(kind string, _ map[string]any) {
-		if kind == "settings" {
-			a.mix.SetTrims(a.st.Snapshot().Sources.Trims())
-		}
-	})
-	go a.mix.Run()
+	hash := initPassword(cfg)
+	a.startMixer()
 	// Treiber des Zielgeräts (Invoke: WAMP-Router, Tasten), lokaler Bus für btagent und castrecv
 	if hw.start != nil {
 		hw.start(a)
@@ -102,39 +74,17 @@ func main() {
 	go a.watchClock()
 	a.eq = newEqWriter(a, eqPath)
 	go a.eq.Run()
-	if hw.ring != nil { // Erweiterung Leuchtring: Visualizer und Szenen
-		a.viz = newVisualizer(a, hw.ring.writer())
-		a.viz.scenes = []ringScene{a.voiceScene, a.sunriseScene, a.timerScene}
-		a.led = holdLED{ledAPI: a.led, v: a.viz}
-		go a.viz.Run()
-	}
+	a.startRing()
 	a.sch.dropExpired() // nach einem Neustart nicht erneut klingeln
 	a.logs = newLogHub(a)
 	go a.logs.Run()
 	a.brief = newBriefing(a)
 	go a.brief.Run()
-	a.peers, a.notice = newPeerHub(a), startNotice(a) // andere Leuchtfeuer, Update-Hinweis
-	webPort, _ := strconv.Atoi(strings.TrimPrefix(*listen, ":"))
-	https, err := newHTTPS(cfg, dataDir)
-	if err != nil {
-		log.Printf("HTTPS: %v - weiter nur mit HTTP", err)
-	}
-	tlsOn := https != nil
-	if tlsOn {
-		webPort, _ = strconv.Atoi(cfg.Get("WEB_TLS_PORT", "443"))
-	}
-	a.startPeers(webAddr{port: webPort, tls: tlsOn, fingerprint: https.selfFingerprint()})
+	a.notice = startNotice(a) // Update-Hinweis
+	https := a.startNet(*listen)
 	a.voice = newVoice(a)
 	a.voice.zc = a.peers.AnnounceWyoming
 	a.voice.Apply()
 	go a.voice.Run()
-	w := &webServer{app: a, login: newLoginState(hash), tokens: loadTokens(filepath.Join(dataDir, "tokens.json")), https: https}
-	w.login.load(*sessPath)
-	go w.login.janitor()
-	go func() {
-		for range time.Tick(10 * time.Minute) {
-			w.tokens.flush()
-		}
-	}()
-	w.Run(*listen)
+	a.serveWeb(*listen, *sessPath, hash, https)
 }

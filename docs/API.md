@@ -23,8 +23,9 @@ and Prometheus can do through it as well.
   `X-Content-Type-Options: nosniff`, `Referrer-Policy: same-origin` and a `Permissions-Policy` that grants the
   microphone only to the page itself (for room measurement).
 
-**Errors:** status `400`, `401`, `403` or `5xx` with `{"error": "message"}`. Many messages are German, some are
-bilingual (`"deutsch / english"`).
+**Errors:** status `400`, `401`, `403` or `5xx` with `{"error": "message"}`. Messages are bilingual in one string,
+German first: `"Dauer 1 s bis 24 h / duration 1 s to 24 h"`. Split at `" / "`; if that does not give exactly two parts,
+show the whole text (technical errors are English only). Error texts in status fields have the same form.
 
 **Successful actions:** `{"ok": true}`.
 
@@ -42,15 +43,15 @@ curl -H "Authorization: Bearer $KEY" -H 'Content-Type: application/json' -d '{"v
 | `name`, `version` | device name, installed version |
 | `volume`, `muted`, `volumeKnown` | volume 0-100, mute; on the Invoke from the vendor `audio-ui` (`volumeKnown` is false until it has answered) |
 | `device` | the target: `{id, model, capabilities[], link, linkOK}`. `capabilities` lists the extensions this device has: `buttons`, `ring` (light ring), `vendorSounds`, `vendorVolume`, `soundCards` (sound card help: explained cards and test tone, target `generic`); `link` names the vendor software leuchtfeuerd talks to (`""` = none). Clients should hide what is missing. |
-| `wamp` | same as `device.linkOK` (kept for older clients) |
+| `wamp` | same as `device.linkOK` (deprecated, goes away with 2.0) |
 | `output` | chosen output of the sound chain: `{id: "default"\|"card:<ID>"\|"bt:<MAC>", name, ok}`; `ok` is false while a Bluetooth speaker is not connected or the chosen card is missing |
 | `sendspin` | Sendspin receiver: `{port, connected, paired, server, pairing: ""\|asked\|code\|failed, code}`. `code`: six digits to type in at the server; `asked`: after too many wrong codes the next attempt needs `POST /api/sendspin/pairing`. |
 | `player` | the speaker's own player: `{kind, name, state, title}`; `kind` is `radio`, `alarm`, `timer`, `briefing` or `""`; `state` is `idle`, `buffering`, `playing` or `reconnecting` |
 | `sources` | sources that are playing or paused, playing first: `[{name, state, title, artist, album, since, muted, controls[], cover}]`; `controls` lists the player buttons the source can do right now (`play pause next previous`, empty = none), `cover` is the key of its cover art (absent = none). Names: `spotify upnp cast airplay bluetooth sendspin tidal snapcast radio group alarm announce briefing measure`. `muted` means paused because another source took over |
 | `spotify` | problem found in the librespot log: `""` (none), `account` (Spotify refused the key for three tracks in a row: this account is probably not allowed), `service` (503 at sign-in). Cleared once a track plays, `service` also after a sign-in that works |
 | `activeSource` | the source in front (`""` = none) |
-| `alarm` | `{active, name, state: ringing\|snoozed\|idle, snoozeUntil}` |
-| `nextAlarm`, `nextAlarmName` | next alarm (RFC 3339) |
+| `alarm` | `{active, name, state: ringing\|snoozed\|idle, snoozeUntil, reason?}`. `reason`: why the built-in tone rings instead of the chosen sound: `station_gone`, `stream_failed`, `briefing_empty` |
+| `nextAlarm`, `nextAlarmName`, `nextAlarmId` | next alarm (RFC 3339), with a one-time move applied |
 | `timers` | `[{id, name, remaining, total, paused?}]` (seconds); `paused` only for a paused voice timer (Home Assistant) |
 | `sleepSecs` | time left on the sleep timer, 0 = off |
 | `wifi` | `{ssid, bssid, freq, rssi, linkMbps, gateway, lossPct, rttMs, good, log[]}` |
@@ -96,7 +97,8 @@ The metrics, all prefixed `leuchtfeuer_`:
 - `cpu_seconds_total{mode}`
 - `wifi_rssi_dbm`, `wifi_loss_percent`, `wifi_rtt_seconds`, `wifi_good`
 - `volume_percent`, `muted`
-- `wamp_connected`, `mqtt_connected`
+- `link_connected` (vendor software, 1 without one), `mqtt_connected`
+- `wamp_connected`: deprecated, same as `link_connected`; goes away with 2.0
 - `clock_offset_seconds`
 - `service_enabled|up|failures{service}`
 - `service_restarts_total{service}`
@@ -121,6 +123,7 @@ The metrics, all prefixed `leuchtfeuer_`:
 | `POST /api/sleep` | `{"minutes": 30}` (0 = off) | |
 | `POST /api/alarm/stop`, `/api/alarm/snooze` | `{}` | |
 | `POST /api/alarms/skip` | `{"id": "...", "skip": true}` | skip an alarm's next date once (or undo the skip) |
+| `POST /api/alarms/move` | `{"id": "...", "minutes": 60}` | move an alarm's next date once by that many minutes (negative: earlier; at most 12 h from its usual time; repeated calls add up; `0` undoes it). The weekly plan stays |
 | `POST /api/timers` | `{"name": "Tea", "seconds": 240}` | 1 s to 24 h, at most 50 timers; names are cut at 100 characters |
 | `POST /api/timers/cancel` | `{"id": "..."}` (`"*"` = all) | |
 | `POST /api/source/control` | `{"action": "play\|pause\|next\|previous", "source": "cast"}` | player button; without `source` the one in front (else the first listed). Only what the source lists in `controls`, otherwise 400 with the reason. See below |
@@ -184,20 +187,20 @@ part of the copyable settings sections.
 ## Settings
 
 `GET /api/settings` returns `{settings, device, actions, holidayRegions, sourceNames, services, groups, podcasts,
-copySections, buttonNames, version}`. `settings.setupDone` is false only on a fresh installation (the web interface then opens its setup assistant); `services[].uses` lists the config keys a service reads only at start (`DEVICE_NAME`, `SENDSPIN_SERVER`). Secrets come back empty: the MQTT password, the Home Assistant token and the keys of other
+copySections, buttonNames, announceTones, version}`. `announceTones` names the built-in tones of `POST /api/announce`. `settings.setupDone` is false only on a fresh installation (the web interface then opens its setup assistant); `services[].uses` lists the config keys a service reads only at start (`DEVICE_NAME`, `SENDSPIN_SERVER`). Secrets come back empty: the MQTT password, the Home Assistant token and the keys of other
 speakers.
 
 `PUT /api/settings/<section>` replaces one section. Sending a secret empty keeps the stored one.
 
 | Section | Content |
 |---|---|
-| `radio` | `[{name, url, uuid?}]` |
-| `alarms` | `[{id, name, time "07:30", days [0-6], enabled, source "tone"\|"radio:<n>"\|"url:<address>"\|"briefing", volume, rampSecs, snoozeMin, maxMins, sunriseMin, fadeOutSecs, skipHolidays, skipDate}]`. If a stream does not start within 15 s or ends early, the built-in alarm tone rings. |
+| `radio` | `[{id, name, url, uuid?}]`. `id` is what alarms and the briefing point to; send it back unchanged. Without it, a station keeps its `id` by address, else by name |
+| `alarms` | `[{id, name, time "07:30", days [0-6], enabled, source "tone"\|"radio:<station id>"\|"url:<address>"\|"briefing", volume, rampSecs, snoozeMin, maxMins, sunriseMin, fadeOutSecs, skipHolidays, skipDate, move? {day, from, to, prev?}}]` (`move` is set by `/api/alarms/move`; send it back unchanged). If a stream does not start within 15 s or ends early, the built-in alarm tone rings; also if the station was deleted. `radio:<n>` (position in the list, up to 1.0.4) is still accepted and stored as the station's id |
 | `buttons` | `{"<button>": {"short\|long\|double\|triple\|<value>": "<action>"}}` |
 | `sources` | `{policy "last"\|"mix", max, duckDB, limits {"<source>": {max, start, trimDB}}}`. `trimDB` (0-20) permanently lowers a source to even out loudness. |
 | `eq` | `{bass, treble, loudness, night, roomOn, room [{hz, db, q}]}`, room filters: up to 6, -15…+6 dB, Q 0.3…10 |
 | `viz` | light ring `{mode, color, rgb, brightness, rotate, timerRing}` (only meaningful with capability `ring`) |
-| `briefing` | `{lang "de"\|"en", place, lat, lon, items [{type, on, name, url, days, text, region}], then ""\|"radio:<n>", tts ""\|"ha"\|"url", ttsUrl}`. Item types: `greeting weather warnings pollen calendar podcast ha text` |
+| `briefing` | `{lang "de"\|"en", place, lat, lon, items [{type, on, name, url, days, text, region}], then ""\|"radio:<station id>" (or `radio:<n>` as in `alarms`), tts ""\|"ha"\|"url", ttsUrl}`. Item types: `greeting weather warnings pollen calendar podcast ha text` |
 | `homeAssistant` | `{url, token, ttsEngine}`. Used by the briefing for speech (`/api/tts_get_url`) and templates (`/api/template`, admin token). |
 | `voice` | `{enabled, port 10700, mic "leuchtfeuer_mic" (or "plughw:X,Y"), mode "wake"\|"button", area, duckDB, muted}` |
 | `mqtt` | `{enabled, host, port, user, pass, discovery, tls, insecure}` |

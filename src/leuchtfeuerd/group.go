@@ -366,11 +366,11 @@ func (g *groupHub) Playing(key string) (groupPlaying, bool) {
 
 func checkMembers(ms []groupMember) error {
 	if len(ms) == 0 || len(ms) >= maxGroup {
-		return fmt.Errorf("Eine Gruppe hat 2 bis %d Lautsprecher", maxGroup)
+		return errText("Eine Gruppe hat 2 bis %d Lautsprecher", "A group has 2 to %d speakers", maxGroup)
 	}
 	for _, m := range ms {
 		if m.ID == "" {
-			return fmt.Errorf("Lautsprecher ohne Kennung")
+			return errText("Lautsprecher ohne Kennung", "Speaker without an id")
 		}
 	}
 	return nil
@@ -378,16 +378,16 @@ func checkMembers(ms []groupMember) error {
 
 func (l groupLink) check() error {
 	if l.Host == "" || strings.HasPrefix(l.Host, "-") || strings.ContainsAny(l.Host, " \t\n/") || l.Port < 1 || l.Port > 65535 || l.Key == "" {
-		return fmt.Errorf("Angaben zur Leitung unvollständig")
+		return errText("Angaben zur Leitung unvollständig", "Details of the leading speaker are incomplete")
 	}
 	if u, err := normPeerURL(l.URL); err != nil || u != l.URL {
-		return fmt.Errorf("Adresse der Leitung ungültig")
+		return errText("Adresse der Leitung ungültig", "Address of the leading speaker is invalid")
 	}
 	return nil
 }
 
 func missingError(i groupInfo) error {
-	return fmt.Errorf("%s: es fehlt %s", i.Name, strings.Join(i.Missing, ", "))
+	return errText("%s: es fehlt %s", "%s: %s is missing", i.Name, strings.Join(i.Missing, ", "))
 }
 
 // pickLeader wählt die Leitung: die gewünschte, sonst die mit dem höchsten Rang (Raspberry Pi vor Invoke), bei Gleichstand
@@ -396,7 +396,7 @@ func pickLeader(ps []groupPart, want string) (int, error) {
 	if want != "" {
 		i := slices.IndexFunc(ps, func(p groupPart) bool { return p.info.ID == want })
 		if i < 0 {
-			return 0, fmt.Errorf("Die Leitung gehört nicht zur Gruppe")
+			return 0, errText("Die Leitung gehört nicht zur Gruppe", "The leading speaker is not part of the group")
 		}
 		if !ps[i].info.CanLead {
 			return 0, missingError(ps[i].info)
@@ -410,7 +410,7 @@ func pickLeader(ps []groupPart, want string) (int, error) {
 		}
 	}
 	if best < 0 {
-		return 0, fmt.Errorf("Keiner der Lautsprecher kann die Gruppe leiten: Es fehlt %s", snapserverBin)
+		return 0, errText("Keiner der Lautsprecher kann die Gruppe leiten: Es fehlt %s", "None of the speakers can lead the group: %s is missing", snapserverBin)
 	}
 	return best, nil
 }

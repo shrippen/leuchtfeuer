@@ -42,7 +42,7 @@ func writeJSON(rw http.ResponseWriter, v any) {
 func fail(rw http.ResponseWriter, code int, err error) {
 	rw.Header().Set("Content-Type", "application/json; charset=utf-8")
 	rw.WriteHeader(code)
-	json.NewEncoder(rw).Encode(map[string]string{"error": err.Error()})
+	json.NewEncoder(rw).Encode(map[string]string{"error": relang(err).Error()})
 }
 
 func decode(r *http.Request, v any) error {
@@ -58,13 +58,14 @@ type statusResp struct {
 	Volume     int             `json:"volume"`
 	Muted      bool            `json:"muted"`
 	VolKnown   bool            `json:"volumeKnown"`
-	WampOK     bool            `json:"wamp"` // Verbindung zur Hersteller-Software (wie device.linkOK)
+	WampOK     bool            `json:"wamp"` // veraltet, entfällt mit 2.0: wie device.linkOK
 	Device     deviceStatus    `json:"device"`
 	Output     outputStatus    `json:"output"` // gewählte Ausgabe der Tonkette
 	Player     map[string]any  `json:"player"`
 	Alarm      alarmState      `json:"alarm"`
 	NextAlarm  string          `json:"nextAlarm"`
 	NextName   string          `json:"nextAlarmName"`
+	NextID     string          `json:"nextAlarmId"`
 	Timers     []timerView     `json:"timers"`
 	Wifi       wifiStatus      `json:"wifi"`
 	Sys        sysStatus       `json:"sys"`
@@ -130,7 +131,7 @@ func (w *webServer) status() statusResp {
 		s.Viz = a.viz.Status()
 	}
 	if t, n := a.sch.NextAlarm(); !t.IsZero() {
-		s.NextAlarm, s.NextName = t.Format(time.RFC3339), n
+		s.NextAlarm, s.NextName, s.NextID = t.Format(time.RFC3339), n.Name, n.ID
 	}
 	s.Timers = []timerView{} // nie null ausliefern: die Oberfläche geht von Listen aus
 	for _, t := range set.Timers {
@@ -182,7 +183,7 @@ func (w *webServer) settings() map[string]any {
 	}
 	return map[string]any{
 		"settings": set, "device": w.device(), "actions": actionNames, "holidayRegions": holidayRegions,
-		"sourceNames": sourceNames, "version": currentVersion(), "podcasts": podcastPresets, "copySections": copySections,
+		"sourceNames": sourceNames, "announceTones": toneNames(), "version": currentVersion(), "podcasts": podcastPresets, "copySections": copySections,
 		"services": serviceDefs(), "groups": serviceGroups(w.app.cfg), "buttonNames": hw.ButtonNames,
 		"https": readHTTPSSettings(w.app.cfg), "dnsProviders": dnsProviders,
 	}
@@ -271,7 +272,7 @@ func (w *webServer) playRoutes(mux *http.ServeMux) {
 		if v.Delta != nil {
 			return a.vol.Adjust(*v.Delta)
 		}
-		return fmt.Errorf("volume oder delta nötig")
+		return errText("volume oder delta nötig", "volume or delta needed")
 	})
 	post("/api/mute", func(r *http.Request) error {
 		var v struct {
@@ -389,7 +390,7 @@ func (w *webServer) optionRoutes(mux *http.ServeMux) {
 	})
 	post("/api/voice/listen", func(r *http.Request) error {
 		if a.voice == nil {
-			return fmt.Errorf("Sprachassistent nicht verfügbar")
+			return errText("Sprachassistent nicht verfügbar", "voice assistant not available")
 		}
 		return a.voice.PushToTalk()
 	})
@@ -401,7 +402,7 @@ func (w *webServer) deviceRoutes(mux *http.ServeMux) {
 	post := postRoute(mux)
 	mux.HandleFunc("/api/logs/stream", func(rw http.ResponseWriter, r *http.Request) {
 		if a.logs == nil {
-			fail(rw, 503, fmt.Errorf("Protokolle nicht verfügbar"))
+			fail(rw, 503, errText("Protokolle nicht verfügbar", "logs not available"))
 			return
 		}
 		a.logs.stream(rw, r)
@@ -473,6 +474,16 @@ func (w *webServer) cmdRoutes(mux *http.ServeMux) {
 		_, err := a.sch.SkipNext(v.ID, v.Skip)
 		return err
 	})
+	post("/api/alarms/move", func(r *http.Request) error {
+		var v struct {
+			ID      string `json:"id"`
+			Minutes int    `json:"minutes"`
+		}
+		if err := decode(r, &v); err != nil {
+			return err
+		}
+		return a.sch.MoveNext(v.ID, v.Minutes)
+	})
 	post("/api/bluetooth/control", func(r *http.Request) error {
 		var v struct {
 			Action string `json:"action"`
@@ -485,7 +496,7 @@ func (w *webServer) cmdRoutes(mux *http.ServeMux) {
 			a.bus.Publish("bt-control", map[string]string{"action": v.Action})
 			return nil
 		}
-		return fmt.Errorf("play, pause, stop, next oder previous")
+		return errText("play, pause, stop, next oder previous", "play, pause, stop, next or previous")
 	})
 }
 

@@ -4,6 +4,15 @@
 let lastSig = '';  // letzter gezeichneter Stand: nur bei Änderung neu zeichnen
 let annTo = 'self'; // Durchsage: „Hier“ ('self') oder „Überall“ ('*'), bleibt beim Neuzeichnen erhalten
 
+// Beschriftung der Durchsage-Töne; die Liste selbst liefert der Dienst (GET /api/settings: announceTones).
+const ANN_TONES = { chime: ['Chime', 'Gong'], bell: ['Door bell', 'Türklingel'], beep: ['Beep', 'Piep'] };
+
+// Knopf eines Tons; ohne Beschriftung zeigt er den Namen.
+function annChip(tone) {
+  const name = esc(tone);
+  return `<button class="chip is-filter" data-ann="${name}">${T(...(ANN_TONES[tone] || [name, name]))}</button>`;
+}
+
 // ---------------------------------------------------------------- Ansichten
 function viewOverview() {
   const s = S;
@@ -39,14 +48,31 @@ function warnHTML() {
   if (spotifyOn && S.spotify === 'account') w.push(T('Spotify probably does not allow this account on this speaker: it refused three tracks in a row. Leuchtfeuer cannot change that. Use AirPlay or Bluetooth instead.', 'Spotify lässt dieses Konto hier vermutlich nicht zu: Drei Titel nacheinander wurden abgelehnt. Daran kann Leuchtfeuer nichts ändern. Auswege: AirPlay oder Bluetooth.'));
   if (spotifyOn && S.spotify === 'service') w.push(T('The Spotify service was disrupted at sign-in. Try again later.', 'Der Spotify-Dienst war beim Anmelden gestört. Später noch einmal versuchen.'));
   if (bad.length) w.push(T('Keeps failing: ', 'Fällt wiederholt aus: ') + bad.map(v => esc(v.title)).join(', '));
+  (CFG.settings.alarms || []).filter(a => a.enabled && stationGone(a.source)).forEach(a => w.push(T(`The station of the alarm “${esc(a.name)}” was deleted; it rings with the beeps. See Alarms & timers.`, `Der Sender des Weckers „${esc(a.name)}“ wurde gelöscht; er klingelt mit dem Signalton. Siehe Wecker & Timer.`)));
   return w.map(x => `<div class="callout callout-warn" style="margin-bottom:1rem">${x}</div>`).join('');
 }
+// nächster Wecker: Zeit und einmaliges Verschieben, ohne den Wochenplan zu ändern
+function nextAlarmHTML(s) {
+  const list = CFG.settings.alarms || [], head = T('Next alarm', 'Nächster Wecker');
+  if (!s.nextAlarm) return `<p class="mono">${head}: <b class="muted">–</b> <a href="#/alarms">${list.length ? T('Alarms', 'Wecker') : T('Set an alarm', 'Wecker anlegen')}</a></p>`;
+  const a = list.find(x => x.id === s.nextAlarmId), chip = (m, en, de) => `<button class="chip is-filter" data-amove="${m}" data-id="${esc(s.nextAlarmId)}">${T(en, de)}</button>`;
+  return `<p class="mono">${head}: <b class="muted">${esc(s.nextAlarmName)} · ${fmtTime(s.nextAlarm)}</b></p>
+    <p class="small">${isMoved(a, s.nextAlarm) ? T(`Moved once, usually ${esc(a.time)}.`, `Einmal verschoben, sonst ${esc(a.time)}.`) : T('Move just this once:', 'Nur dieses eine Mal verschieben:')}</p>
+    <div class="chips">${chip(-30, '30 min earlier', '30 min früher')}${chip(30, '30 min later', '30 min später')}${chip(60, '1 h later', '1 h später')}${isMoved(a, s.nextAlarm) ? chip(0, 'Undo', 'Zurücknehmen') : ''}</div>`;
+}
+// warum statt des gewählten Tons der Signalton klingelt (alarm.reason)
+const ALARMWHY = {
+  station_gone: ['Beeps, because the chosen station was deleted.', 'Signalton, weil der gewählte Sender gelöscht wurde.'],
+  stream_failed: ['Beeps, because the station or file could not be played.', 'Signalton, weil der Sender oder die Datei nicht spielte.'],
+  briefing_empty: ['Beeps, because the briefing had nothing to play.', 'Signalton, weil das Briefing nichts abzuspielen hatte.'],
+};
+const alarmWhy = r => ALARMWHY[r] ? `<br><span class="small">${T(...ALARMWHY[r])}</span>` : '';
 function annHTML() {
   const others = (CFG.settings.peers || []).length > 0; // Wahl nur mit eingetragenen Lautsprechern
   return `<h3>${T('Announcement', 'Durchsage')}</h3>
     <p>${T('Plays over the music, which is lowered meanwhile. Home Assistant can send text-to-speech or any audio address.', 'Spielt über die Musik, die solange leiser wird. Home Assistant kann Sprachausgabe oder jede Audio-Adresse schicken.')}</p>
     ${others ? `<div class="field" data-nodirty><span class="field-label">${T('Where', 'Wo')}</span><div class="row">${seg('ann-to', [['self', 'Here', 'Hier'], ['*', 'Everywhere', 'Überall']], annTo)}</div></div>` : ''}
-    <div class="chips"><button class="chip is-filter" data-ann="chime">${T('Chime', 'Gong')}</button><button class="chip is-filter" data-ann="bell">${T('Door bell', 'Türklingel')}</button><button class="chip is-filter" data-ann="beep">${T('Beep', 'Piep')}</button></div>`;
+    <div class="chips">${CFG.announceTones.map(annChip).join('')}</div>`;
 }
 // Kopplung mit Music Assistant (sendspin.go): Code hier ablesen, dort eintippen
 function pairHTML() {
@@ -71,7 +97,7 @@ function fillOverview() {
       ${sw('mute', s.muted, 'Mute', 'Stumm')}
       <button class="btn btn-outline btn-sm" id="vm">−5</button><button class="btn btn-outline btn-sm" id="vp">+5</button>
     </div>
-    ${al.active ? `<div class="callout callout-warn"><b>${al.state === 'ringing' ? T('Alarm ringing', 'Wecker klingelt') : T('Alarm snoozed', 'Wecker geschlummert')}:</b> ${esc(al.name)}</div>
+    ${al.active ? `<div class="callout callout-warn"><b>${al.state === 'ringing' ? T('Alarm ringing', 'Wecker klingelt') : T('Alarm snoozed', 'Wecker geschlummert')}:</b> ${esc(al.name)}${alarmWhy(al.reason)}</div>
       <div class="row"><button class="btn btn-accent btn-sm" id="a-stop">${ico('stop')}${T('Stop', 'Stopp')}</button>
       ${al.state === 'ringing' ? `<button class="btn btn-outline btn-sm" id="a-snooze">${ico('snooze')}${T('Snooze', 'Schlummern')}</button>` : ''}</div>` : ''}
     ${pl.kind ? `<p class="mono">${T('Now playing', 'Läuft')}: <b class="muted">${esc(pl.name)}</b> ${pl.title ? '— ' + esc(pl.title) : ''}<br><span class="small">${stateLabel(pl.state)}</span></p>
@@ -91,7 +117,7 @@ function fillOverview() {
       <button class="btn btn-outline btn-sm" data-tcancel="${t.id}">${ico('trash')}</button></div>`).join('');
   $('#c-time').innerHTML = `
     <h3>${T('Alarms & timers', 'Wecker & Timer')}</h3>
-    <p class="mono">${T('Next alarm', 'Nächster Wecker')}: <b class="muted">${s.nextAlarm ? esc(s.nextAlarmName) + ' · ' + fmtTime(s.nextAlarm) : '–'}</b>${s.nextAlarm ? '' : ` <a href="#/alarms">${(CFG.settings.alarms || []).length ? T('Alarms', 'Wecker') : T('Set an alarm', 'Wecker anlegen')}</a>`}</p>
+    ${nextAlarmHTML(s)}
     <div class="list">${timers || `<p>${T('No timer running.', 'Kein Timer läuft.')}</p>`}</div>
     <div class="chips">${[1, 5, 10, 15, 30, 60].map(m => `<button class="chip is-filter" data-quick="${m}">${m} min</button>`).join('')}</div>
     <p class="mono">${T('Sleep timer', 'Schlummertimer')}: <b class="muted">${s.sleepSecs ? fmtDur(s.sleepSecs) : T('off', 'aus')}</b></p>
@@ -110,7 +136,7 @@ function fillOverview() {
             'Nicht sichtbar. Hier oder in Home Assistant das Fenster öffnen; gekoppelte Handys verbinden sich selbst.')}</p>
     ${s.btMode === 'always' ? '' : `<button class="btn btn-outline btn-sm" id="bt-toggle">${ico('bt')}${bt.open ? T('Close pairing', 'Kopplung schließen') : T('Open pairing (2 min)', 'Kopplung öffnen (2 Min.)')}</button>`}`;
   $('#c-svc').innerHTML = (s.sys.services || []).filter(v => v.enabled).map(v => `<div class="status" data-state="${v.failing ? 'bad' : v.running ? 'ok' : 'off'}"><span class="name">${esc(v.title)}</span><span class="row">${v.missing ? T('not installed', 'nicht installiert') : v.failing ? T(`keeps failing, retry in ${v.waitSecs} s`, `fällt aus, neuer Versuch in ${v.waitSecs} s`) : v.running ? T('running', 'läuft') : T('not running', 'läuft nicht')}</span></div>`).join('') +
-    (s.device && !s.device.link ? '' : `<div class="status" data-state="${s.wamp ? 'ok' : 'bad'}"><span class="name">${esc((s.device && s.device.link) || 'audio-ui (WAMP)')}</span><span class="row">${s.wamp ? T('connected', 'verbunden') : T('not connected', 'nicht verbunden')}</span></div>`);
+    (!(s.device && s.device.link) ? '' : `<div class="status" data-state="${s.device.linkOK ? 'ok' : 'bad'}"><span class="name">${esc(s.device.link)}</span><span class="row">${s.device.linkOK ? T('connected', 'verbunden') : T('not connected', 'nicht verbunden')}</span></div>`);
   bindOverview();
 }
 function bindOverview() {
@@ -133,6 +159,7 @@ function bindOverview() {
   f('#bt-toggle', () => act(() => api('/api/bluetooth/pairing', 'POST', { action: 'toggle' })));
   $$('[data-quick]').forEach(b => b.onclick = () => act(() => api('/api/timers', 'POST', { seconds: b.dataset.quick * 60 }), tt('Timer started', 'Timer gestartet')));
   $$('[data-tcancel]').forEach(b => b.onclick = () => act(() => api('/api/timers/cancel', 'POST', { id: b.dataset.tcancel })));
+  bindMove();
   bindNow();
   $$('[data-ssp]').forEach(b => b.onclick = () => act(() => api('/api/sendspin/pairing', 'POST', { action: b.dataset.ssp })));
   $$('[data-sleep]').forEach(b => b.onclick = () => act(() => api('/api/sleep', 'POST', { minutes: +b.dataset.sleep }), +b.dataset.sleep ? tt('Sleep timer set', 'Schlummertimer gesetzt') : tt('Sleep timer off', 'Schlummertimer aus')));

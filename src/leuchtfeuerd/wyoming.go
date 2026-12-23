@@ -52,10 +52,10 @@ func readWyoming(r *bufio.Reader) (wyEvent, error) {
 		PayloadLength int            `json:"payload_length"`
 	}
 	if err := json.Unmarshal(line, &hdr); err != nil {
-		return wyEvent{}, fmt.Errorf("Wyoming-Kopfzeile: %v", err)
+		return wyEvent{}, errText("Wyoming-Kopfzeile: %v", "Wyoming header: %v", err)
 	}
 	if hdr.DataLength < 0 || hdr.DataLength > 1<<20 || hdr.PayloadLength < 0 || hdr.PayloadLength > 4<<20 {
-		return wyEvent{}, fmt.Errorf("Wyoming: Länge außerhalb der Grenzen")
+		return wyEvent{}, errText("Wyoming: Länge außerhalb der Grenzen", "Wyoming: length out of bounds")
 	}
 	ev := wyEvent{Type: hdr.Type, Data: hdr.Data}
 	if ev.Data == nil {

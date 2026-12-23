@@ -5,8 +5,6 @@ import (
 	"crypto/cipher"
 	"crypto/rand"
 	"encoding/base64"
-	"errors"
-	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -27,7 +25,8 @@ const secretPrefix = "enc:v1:"
 // secretConfigKeys: Schlüssel der config, die verschlüsselt abgelegt werden.
 var secretConfigKeys = []string{"ACME_DNS_TOKEN", "ACME_NETCUP_PASSWORD", "ACME_DNS_SECRET"}
 
-var errSecretForeign = errors.New("mit einem anderen Geräteschlüssel verschlüsselt (Sicherung von einem anderen Gerät?) - bitte neu eintragen")
+var errSecretForeign = errText("mit einem anderen Geräteschlüssel verschlüsselt (Sicherung von einem anderen Gerät?) - bitte neu eintragen",
+	"encrypted with another device key (backup from another device?) - please enter it again")
 
 var secretKeyMu sync.Mutex
 
@@ -39,7 +38,7 @@ func deviceKey(dir string, create bool) ([]byte, error) {
 	b, err := os.ReadFile(p)
 	if err == nil {
 		if len(b) != 32 {
-			return nil, fmt.Errorf("%s beschädigt (%d statt 32 Bytes)", p, len(b))
+			return nil, errText("%s beschädigt (%d statt 32 Bytes)", "%s damaged (%d instead of 32 bytes)", p, len(b))
 		}
 		return b, nil
 	}
@@ -100,14 +99,14 @@ func openSecret(dir, name, v string) (string, error) {
 	}
 	raw, err := base64.RawStdEncoding.DecodeString(enc)
 	if err != nil {
-		return "", fmt.Errorf("verschlüsselter Wert beschädigt")
+		return "", errText("verschlüsselter Wert beschädigt", "encrypted value damaged")
 	}
 	g, err := secretAEAD(key)
 	if err != nil {
 		return "", err
 	}
 	if len(raw) < g.NonceSize() {
-		return "", fmt.Errorf("verschlüsselter Wert beschädigt")
+		return "", errText("verschlüsselter Wert beschädigt", "encrypted value damaged")
 	}
 	plain, err := g.Open(nil, raw[:g.NonceSize()], raw[g.NonceSize():], []byte(name))
 	if err != nil {
@@ -120,7 +119,7 @@ func openSecret(dir, name, v string) (string, error) {
 func configSecret(c *shellConfig, dir, name string) (string, error) {
 	v, err := openSecret(dir, name, c.Get(name, ""))
 	if err != nil {
-		return "", fmt.Errorf("%s: %w", name, err)
+		return "", errText("%s: %v", "%s: %v", name, err)
 	}
 	return v, nil
 }

@@ -446,7 +446,7 @@ func runDemo(listen string) {
 	a.brief = newBriefing(a)
 	// Sprachassistent: mit Home Assistant verbunden, letzte Frage
 	a.voice = newVoice(a)
-	a.voice.active, a.voice.state = &wyConn{}, "idle"
+	a.voice.active, a.voice.state = &wyConn{}, voiceIdle
 	a.voice.heard, a.voice.answer = sp.Voice.Heard.in(lang), sp.Voice.Answer.in(lang)
 	// andere Lautsprecher
 	a.peers = newPeerHub(a)

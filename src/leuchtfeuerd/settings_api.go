@@ -1,7 +1,6 @@
 package main
 
 import (
-	"fmt"
 	"log"
 	"net/http"
 	"time"
@@ -30,7 +29,10 @@ func section[T any](check func(*T) error, set func(s *Settings, v T)) sectionFn 
 }
 
 var sections = map[string]sectionFn{
-	"radio":   section(checkRadio, func(s *Settings, v []Preset) { s.Radio = v }),
+	"radio": section(checkRadio, func(s *Settings, v []Preset) {
+		keepStationIDs(s.Radio, v)
+		s.Radio = v
+	}),
 	"alarms":  section(checkAlarms, func(s *Settings, v []Alarm) { s.Alarms = v }),
 	"buttons": section(checkButtons, func(s *Settings, v map[string]map[string]string) { s.Buttons = v }),
 	"mqtt": section((*MQTTSettings).check, func(s *Settings, v MQTTSettings) {
@@ -69,7 +71,7 @@ var sections = map[string]sectionFn{
 func (w *webServer) putSettings(name string, r *http.Request) error {
 	put, ok := sections[name]
 	if !ok {
-		return fmt.Errorf("unbekannter Bereich %q", name)
+		return errText("unbekannter Bereich %q", "unknown section %q", name)
 	}
 	return put(w, r)
 }

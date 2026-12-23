@@ -4,7 +4,6 @@ import (
 	"crypto/ed25519"
 	"crypto/sha256"
 	"encoding/base64"
-	"fmt"
 	"log"
 	"os"
 	"path/filepath"
@@ -35,11 +34,11 @@ func packageKey() (key, fingerprint string) {
 // trustPackageKey übernimmt den mitgelieferten Schlüssel, nur wenn noch keiner gesetzt ist.
 func (a *app) trustPackageKey() error {
 	if a.cfg.Get("UPDATE_PUBKEY", "") != "" {
-		return fmt.Errorf("es ist schon ein UPDATE_PUBKEY gesetzt")
+		return errText("es ist schon ein UPDATE_PUBKEY gesetzt", "an UPDATE_PUBKEY is already set")
 	}
 	key, fp := packageKey()
 	if key == "" {
-		return fmt.Errorf("diese Installation bringt keinen Schlüssel mit")
+		return errText("diese Installation bringt keinen Schlüssel mit", "this installation comes without a key")
 	}
 	if err := a.cfg.Set(map[string]string{"UPDATE_PUBKEY": key}); err != nil {
 		return err

@@ -11,7 +11,6 @@ import (
 	"net/http"
 	"net/url"
 	"strconv"
-	"strings"
 	"sync"
 	"time"
 )
@@ -46,20 +45,20 @@ func (g *groupHub) Create(urls []string, leader string) error {
 		return err
 	}
 
-	var failed []string
+	var failed []error
 	for i, p := range ps {
 		if i == lead {
 			continue
 		}
 		if err := g.invite(p, link); err != nil {
-			failed = append(failed, err.Error())
+			failed = append(failed, err)
 		}
 	}
 	if len(failed) == len(ps)-1 {
 		g.dismiss(ps[lead])
 	}
 	if len(failed) > 0 {
-		return fmt.Errorf("Nicht alle sind dabei: %s", strings.Join(failed, "; "))
+		return errText("Nicht alle sind dabei: %v", "Not all have joined: %v", joinErrs(failed))
 	}
 	return nil
 }
@@ -91,7 +90,7 @@ func (g *groupHub) parts(urls []string) ([]groupPart, error) {
 			return nil, errs[i]
 		}
 		if p.info.ID == "" || seen[p.info.ID] {
-			return nil, fmt.Errorf("%s ist doppelt eingetragen oder zu alt für Gruppen", p.info.Name)
+			return nil, errText("%s ist doppelt eingetragen oder zu alt für Gruppen", "%s is listed twice or too old for groups", p.info.Name)
 		}
 		seen[p.info.ID] = true
 	}
@@ -150,7 +149,7 @@ func ownAddress(peerURL string) (string, error) {
 	}
 	c, err := net.Dial("udp4", net.JoinHostPort(u.Hostname(), port))
 	if err != nil {
-		return "", fmt.Errorf("eigene Adresse unbekannt: %v", err)
+		return "", errText("eigene Adresse unbekannt: %v", "own address unknown: %v", err)
 	}
 	defer c.Close()
 	return c.LocalAddr().(*net.UDPAddr).IP.String(), nil
@@ -160,7 +159,7 @@ func ownAddress(peerURL string) (string, error) {
 func localHost(r *http.Request) (string, error) {
 	a, ok := r.Context().Value(http.LocalAddrContextKey).(net.Addr)
 	if !ok {
-		return "", fmt.Errorf("eigene Adresse unbekannt")
+		return "", errText("eigene Adresse unbekannt", "own address unknown")
 	}
 	host, _, err := net.SplitHostPort(a.String())
 	if err != nil {
@@ -168,7 +167,7 @@ func localHost(r *http.Request) (string, error) {
 	}
 	ip := net.ParseIP(host)
 	if ip == nil || ip.To4() == nil || ip.IsLoopback() {
-		return "", fmt.Errorf("Gruppen brauchen eine IPv4-Adresse im Heimnetz (Anfrage kam an %s)", host)
+		return "", errText("Gruppen brauchen eine IPv4-Adresse im Heimnetz (Anfrage kam an %s)", "Groups need an IPv4 address in the home network (request arrived at %s)", host)
 	}
 	return ip.String(), nil
 }

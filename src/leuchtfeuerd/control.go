@@ -1,7 +1,6 @@
 package main
 
 import (
-	"fmt"
 	"slices"
 	"strings"
 )
@@ -76,9 +75,9 @@ func (h *sourceHub) target(name string) (sourceInfo, error) {
 		}
 	}
 	if name == "" {
-		return sourceInfo{}, fmt.Errorf("Gerade läuft nichts, das sich steuern lässt")
+		return sourceInfo{}, errText("Gerade läuft nichts, das sich steuern lässt", "Nothing is playing that can be controlled")
 	}
-	return sourceInfo{}, fmt.Errorf("Quelle %q spielt gerade nicht", name)
+	return sourceInfo{}, errText("Quelle %q spielt gerade nicht", "Source %q is not playing", name)
 }
 
 // Control führt eine Player-Taste aus (source "" = Quelle im Vordergrund).
@@ -88,10 +87,11 @@ func (a *app) Control(source, action string) error {
 		return err
 	}
 	if len(s.Controls) == 0 {
-		return fmt.Errorf("Quelle %q lässt sich von hier nicht steuern, bitte am abspielenden Gerät bedienen", s.Name)
+		return errText("Quelle %q lässt sich von hier nicht steuern, bitte am abspielenden Gerät bedienen",
+			"Source %q cannot be controlled from here, please use the playing device", s.Name)
 	}
 	if !slices.Contains(s.Controls, action) {
-		return fmt.Errorf("Quelle %q kann gerade nur: %s", s.Name, strings.Join(s.Controls, ", "))
+		return errText("Quelle %q kann gerade nur: %s", "Source %q can only do this now: %s", s.Name, strings.Join(s.Controls, ", "))
 	}
 	if ev := controlEvents[s.Name]; ev != "" {
 		a.bus.Publish(ev, map[string]string{"action": action})
