@@ -6,6 +6,7 @@ import (
 	"crypto/sha256"
 	"encoding/binary"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"io"
 	"io/fs"
@@ -33,7 +34,30 @@ import (
 //
 // Hochladen: WAV direkt; MP3, OGG, FLAC u. a. dekodiert GStreamer des Geräts. Höchstens 30 s (Hersteller) bzw. 60 s.
 
-var toneIDs = []string{"alarm", "timer", "chime", "bell", "beep"}
+type builtinTone struct {
+	name     string
+	notes    []note
+	announce bool // auch für Durchsagen wählbar
+}
+
+// builtinTones: die eingebauten Töne, in der Reihenfolge der Anzeige.
+var builtinTones = []builtinTone{
+	{"alarm", toneAlarm, false},
+	{"timer", toneTimer, false},
+	{"chime", toneChime, true},
+	{"bell", toneBell, true},
+	{"beep", toneBeep, true},
+}
+
+// findTone liefert für einen unbekannten Namen einen Ton ohne Noten.
+func findTone(name string) builtinTone {
+	for _, t := range builtinTones {
+		if t.name == name {
+			return t
+		}
+	}
+	return builtinTone{}
+}
 
 func soundDir() string { return filepath.Join(dataDir, "sounds") }
 
@@ -42,9 +66,9 @@ func toneID(seq []note) string {
 	if len(seq) == 0 {
 		return ""
 	}
-	for id, s := range map[string][]note{"alarm": toneAlarm, "timer": toneTimer, "chime": toneChime, "bell": toneBell, "beep": toneBeep} {
-		if &s[0] == &seq[0] {
-			return id
+	for _, t := range builtinTones {
+		if &t.notes[0] == &seq[0] {
+			return t.name
 		}
 	}
 	return ""
@@ -340,11 +364,7 @@ func (s *soundStore) writeMap(m map[string]string) error {
 		fmt.Fprintf(&b, "%s\t%s\n", k, m[k])
 	}
 	os.MkdirAll(soundDir(), 0o755)
-	tmp := filepath.Join(soundDir(), "vendor.map.new")
-	if err := os.WriteFile(tmp, []byte(b.String()), 0o644); err != nil {
-		return err
-	}
-	return os.Rename(tmp, filepath.Join(soundDir(), "vendor.map"))
+	return writeFileAtomic(filepath.Join(soundDir(), "vendor.map"), []byte(b.String()), permShared)
 }
 
 // Scan sucht WAV-Dateien der Hersteller-Software (Ergebnis 10 Minuten gültig).
@@ -446,10 +466,7 @@ func (s *soundStore) ReplaceVendor(path string, in []byte) error {
 	}
 	os.MkdirAll(soundDir(), 0o755)
 	dst := filepath.Join(soundDir(), name)
-	if err := os.WriteFile(dst+".new", out, 0o644); err != nil {
-		return err
-	}
-	if err := os.Rename(dst+".new", dst); err != nil {
+	if err := writeFileAtomic(dst, out, permShared); err != nil {
 		return err
 	}
 	m := s.readMap()
@@ -492,7 +509,8 @@ type toneInfo struct {
 
 func listTones() []toneInfo {
 	out := []toneInfo{}
-	for _, id := range toneIDs {
+	for _, b := range builtinTones {
+		id := b.name
 		t := toneInfo{ID: id}
 		if b, err := os.ReadFile(filepath.Join(soundDir(), "tone-"+id+".wav")); err == nil {
 			if d, err := parseWAV(b); err == nil {
@@ -505,12 +523,7 @@ func listTones() []toneInfo {
 }
 
 func validTone(id string) bool {
-	for _, t := range toneIDs {
-		if t == id {
-			return true
-		}
-	}
-	return false
+	return findTone(id).notes != nil
 }
 
 func replaceTone(id string, in []byte) error {
@@ -526,11 +539,11 @@ func replaceTone(id string, in []byte) error {
 	}
 	os.MkdirAll(soundDir(), 0o755)
 	dst := filepath.Join(soundDir(), "tone-"+id+".wav")
-	if err := os.WriteFile(dst+".new", d.convert(pcmFormat{Rate: 48000, Channels: 2, Bits: 16}).wav(), 0o644); err != nil {
+	if err := writeFileAtomic(dst, d.convert(pcmFormat{Rate: 48000, Channels: 2, Bits: 16}).wav(), permShared); err != nil {
 		return err
 	}
 	log.Printf("Ton %s ersetzt (%.1f s)", id, d.seconds())
-	return os.Rename(dst+".new", dst)
+	return nil
 }
 
 func resetTone(id string) error {
@@ -557,9 +570,8 @@ func (s *soundStore) soundSource(target string, original bool) (string, []byte, 
 				return id + ".wav", b, nil
 			}
 		}
-		seq := map[string][]note{"alarm": toneAlarm, "timer": toneTimer, "chime": toneChime, "bell": toneBell, "beep": toneBeep}[id]
 		var raw []byte
-		for _, n := range seq {
+		for _, n := range findTone(id).notes {
 			raw = append(raw, synth(n)...)
 		}
 		return id + ".wav", append(pcmData{pcmFormat: pcmFormat{Rate: 48000, Channels: 2, Bits: 16}}.wavHeader(len(raw)), raw...), nil
@@ -583,6 +595,37 @@ func (s *soundStore) soundSource(target string, original bool) (string, []byte, 
 		return filepath.Base(p), b, err
 	}
 	return "", nil, errText("Ziel tone:<Name> oder vendor:<Pfad>", "target tone:<name> or vendor:<path>")
+}
+
+// previewLifetime: so lange bleibt die Zwischendatei des Vorhörens liegen.
+const previewLifetime = 5 * time.Minute
+
+// previewSound spielt einen Klang über die Durchsage auf dem Lautsprecher vor (Ziele wie soundSource).
+func (a *app) previewSound(target string, original bool) error {
+	name, b, err := a.sounds.soundSource(target, original)
+	if err != nil {
+		return err
+	}
+	path, err := writePreview(b)
+	if err != nil {
+		return err
+	}
+	time.AfterFunc(previewLifetime, func() { os.Remove(path) })
+	return a.ann.Play(announceReq{file: path, Name: name})
+}
+
+// writePreview legt die Zwischendatei an; nach einem Fehler bleibt kein halber Rest liegen.
+func writePreview(b []byte) (string, error) {
+	f, err := os.CreateTemp("", "lf-preview-*.wav")
+	if err != nil {
+		return "", err
+	}
+	_, err = f.Write(b)
+	if err = errors.Join(err, f.Close()); err != nil {
+		os.Remove(f.Name())
+		return "", err
+	}
+	return f.Name(), nil
 }
 
 // limitReader für Uploads

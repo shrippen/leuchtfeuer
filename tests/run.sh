@@ -47,6 +47,7 @@ step "Raum einmessen (Auswertung)" node tests/roomeq_test.js
 step "DNS-Felder der Oberfläche" node tests/dnsfields_test.js
 step "Sprache der Meldungen" node tests/errmsg_test.js
 step "Datum des einmaligen Weckers" node tests/alarms_test.js
+step "Beschriftung der Töne" node tests/tones_test.js
 step "Home-Assistant-Integration" sh tests/homeassistant/run.sh
 # HACS liest die Version aus manifest.json: sie muss die neueste Version in CHANGELOG.md sein.
 step "manifest.json-Version = CHANGELOG" sh -c 'm=$(sed -n "s/.*\"version\": *\"\([^\"]*\)\".*/\1/p" custom_components/leuchtfeuer/manifest.json); c=$(sed -n "s/^## \[\([0-9][0-9.]*\)\].*/\1/p" CHANGELOG.md | head -n1); [ -n "$m" ] && [ "$m" = "$c" ] || { echo "manifest.json $m, CHANGELOG.md $c"; exit 1; }'

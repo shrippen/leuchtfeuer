@@ -249,7 +249,8 @@ function bindRoom() {
 
 // ---------------------------------------------------------------- Klänge
 let soundsData = null, soundsBusy = false;
-const TONES = { alarm: ['Alarm', 'Wecker'], timer: ['Timer', 'Timer'], chime: ['Chime (also briefing)', 'Gong (auch Briefing)'], bell: ['Door bell', 'Türklingel'], beep: ['Beep', 'Piep'] };
+// Wo die Klänge genauer beschrieben sind als sonst (core.js, toneLabel).
+const TONES = { chime: ['Chime (also briefing)', 'Gong (auch Briefing)'] };
 function soundRowHTML(target, title, sub, replaced, canOriginal) {
   const t = esc(target);
   return `<div class="item"><div><div class="t">${title}${replaced ? ` <span class="pill" data-state="applied">${T('own', 'eigener')}</span>` : ''}</div><div class="s">${sub}</div></div>
@@ -262,7 +263,7 @@ function soundsHTML() {
   return `<div class="card wide-card"><h3>${T('Sounds', 'Klänge')}</h3>
     <p>${!can('vendorSounds') ? T('Replace the tones of Leuchtfeuer (alarm, timer, chime …) with your own files. Uploads are converted to the format of the original; "Original" brings it back.', 'Die Töne von Leuchtfeuer (Wecker, Timer, Gong …) durch eigene Dateien ersetzen. Hochgeladenes wird ins Format des Originals gewandelt; „Original“ stellt es wieder her.') : T('Replace the speaker\'s own sounds (start, error, pairing … of the vendor software) and the tones of Leuchtfeuer with your own files. Uploads are converted to the format of the original; "Original" brings it back.', 'Die Klänge des Lautsprechers (Start, Fehler, Kopplung … der Hersteller-Software) und die Töne von Leuchtfeuer durch eigene Dateien ersetzen. Hochgeladenes wird ins Format des Originals gewandelt; „Original“ stellt es wieder her.')}</p>
     <h4 class="mono muted small">${T('LEUCHTFEUER TONES', 'TÖNE VON LEUCHTFEUER')}</h4>
-    <div class="list">${d ? d.tones.map(x => soundRowHTML('tone:' + x.id, T(...TONES[x.id]), x.replaced ? `${x.seconds} s` : T('built in', 'eingebaut'), x.replaced, true)).join('') : `<p>${T('Loading …', 'Lädt …')}</p>`}</div>
+    <div class="list">${d ? d.tones.map(x => soundRowHTML('tone:' + x.id, T(...(TONES[x.id] || toneLabel(x.id))), x.replaced ? `${x.seconds} s` : T('built in', 'eingebaut'), x.replaced, true)).join('') : `<p>${T('Loading …', 'Lädt …')}</p>`}</div>
     ${can('vendorSounds') ? `<h4 class="mono muted small">${T('SOUNDS OF THE SPEAKER', 'KLÄNGE DES LAUTSPRECHERS')}</h4>
     <p class="small">${T('Found on the speaker (WAV). Which one is the start or the error sound: listen. They take effect when the vendor software plays them next; at the latest after a restart.', 'Auf dem Lautsprecher gefunden (WAV). Welcher der Start- oder Fehlerton ist: anhören. Sie gelten, sobald die Hersteller-Software sie das nächste Mal spielt, spätestens nach einem Neustart.')}</p>
     <div class="list" id="sn-vendor">${d ? (d.vendor.map(v => soundRowHTML('vendor:' + v.path, esc(v.name), `${esc(v.path)} · ${v.format.rate} Hz · ${v.format.channels === 1 ? tt('mono', 'mono') : tt('stereo', 'stereo')} · ${v.seconds} s${v.replaced && !v.mounted ? ' · ' + tt('not mounted yet', 'noch nicht eingehängt') : ''}`, v.replaced, true)).join('') || `<p class="small">${T('No WAV sounds found.', 'Keine WAV-Klänge gefunden.')}</p>`) : ''}</div>

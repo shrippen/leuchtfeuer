@@ -427,18 +427,11 @@ func (w *webServer) deviceRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("/api/events", w.events)
 	// Ausgabe der Tonkette (output.go)
 	post("/api/services/group", func(r *http.Request) error {
-		var v struct {
-			Group   string `json:"group"`
-			Enabled bool   `json:"enabled"`
-		}
+		var v groupChange
 		if err := decode(r, &v); err != nil {
 			return err
 		}
-		if err := setGroup(a.cfg, v.Group, v.Enabled); err != nil {
-			return err
-		}
-		a.emit("settings", nil)
-		return nil
+		return a.switchGroup(v)
 	})
 }
 
@@ -485,12 +478,7 @@ func (w *webServer) cmdRoutes(mux *http.ServeMux) {
 		if err := decode(r, &v); err != nil {
 			return err
 		}
-		switch v.Action {
-		case "play", "pause", "stop", "next", "previous":
-			a.bus.Publish("bt-control", map[string]string{"action": v.Action})
-			return nil
-		}
-		return errText("play, pause, stop, next oder previous", "play, pause, stop, next or previous")
+		return a.phoneControl(v.Action)
 	})
 }
 
