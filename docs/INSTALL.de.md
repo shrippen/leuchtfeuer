@@ -170,7 +170,7 @@ sudo apt install snapclient snapserver
 sudo systemctl disable --now snapclient snapserver
 ```
 
-Die anderen Lautsprecher unter **Geräte** eintragen, in der Karte **Gruppe** wählen und **Gemeinsam spielen**
+Die anderen Lautsprecher unter **Lautsprecher** eintragen, in der Karte **Gruppe** wählen und **Gemeinsam spielen**
 drücken. Ein Raspberry Pi leitet vor einem Invoke; unter Gleichen leitet der, den du gerade bedienst.
 
 - Was auf dem leitenden Lautsprecher spielt, spielt auf allen, rund eine Sekunde später. Webradio, Spotify, AirPlay und
@@ -207,7 +207,7 @@ Weboberfläche gebraucht wird:
 Nach einer Änderung an der Datei: `sudo systemctl restart leuchtfeuer`.
 
 Was die Weboberfläche alles kann, steht in der [README](README.de.md); die HTTP-API in [API.md](API.md) (englisch), die
-Home-Assistant-Integration in [HOMEASSISTANT.md](HOMEASSISTANT.md).
+Home-Assistant-Integration in [HOMEASSISTANT.de.md](HOMEASSISTANT.de.md).
 
 ## Aktualisieren und entfernen
 
