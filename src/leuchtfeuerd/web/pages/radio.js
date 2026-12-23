@@ -3,8 +3,11 @@
 
 let playSig = '';  // Stand des Players beim Öffnen: ändert er sich, zeichnet die Seite neu
 
+// Der Entwurf beginnt mit dem Gespeicherten; nach dem Speichern wieder, denn die Seite bleibt stehen
+const savedRadio = () => JSON.parse(JSON.stringify(CFG.settings.radio));
+
 function viewRadio() {
-  const R = draft.radio || (draft.radio = JSON.parse(JSON.stringify(CFG.settings.radio)));
+  const R = draft.radio || (draft.radio = savedRadio());
   const cur = S.player.kind === 'radio' ? S.player.name : '';
   return `<div class="grid">
   <div class="card" data-tier="yellow">
@@ -38,7 +41,7 @@ function bindRadio() {
   const R0 = draft.radio || [];
   const keep = () => { draft.radio = collectRadio(); };
   $('#r-add').onclick = () => { keep(); draft.radio.push({ name: '', url: '' }); markDirtyIds(['r-save']); render(); setTimeout(() => { const n = $$('.r-name').pop(); if (n) n.focus(); }); };
-  saver('r-save', async () => { keep(); await api('/api/settings/radio', 'PUT', draft.radio); delete draft.radio; await loadCfg(); }, tt('Saved', 'Gespeichert'));
+  saver('r-save', async () => { keep(); await api('/api/settings/radio', 'PUT', draft.radio); await loadCfg(); draft.radio = savedRadio(); }, tt('Saved', 'Gespeichert'));
   $('#r-stop').onclick = () => act(() => api('/api/radio/stop', 'POST', {}));
   const list = { get: () => draft.radio, keep, box: '#r-list', entry: 'data-i', saver: 'r-save' };
   $$('[data-del]').forEach(b => b.onclick = () => removeEntry(list, +b.dataset.del, tt('Station', 'Sender')));
@@ -48,7 +51,7 @@ function bindRadio() {
   $$('[data-play]').forEach(b => b.onclick = () => act(async () => {
     keep();
     const saved = JSON.stringify(CFG.settings.radio.map(p => [p.name, p.url])) === JSON.stringify(draft.radio.map(p => [p.name, p.url]));
-    if (!saved) { await api('/api/settings/radio', 'PUT', draft.radio); await loadCfg(); }
+    if (!saved) { await saveCard('r-save'); }
     await api('/api/radio/play', 'POST', { index: +b.dataset.play });
   }));
   const showResults = () => {

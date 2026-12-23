@@ -23,7 +23,6 @@ function removeEntry(l, i, what) {
   focusEntry(l, i);
 
   const undo = () => {
-    if (!l.get()) { render(); } // Entwurf inzwischen gespeichert: das Zeichnen legt ihn neu an
     l.keep();
     l.get().splice(i, 0, item);
     // Seit dem Löschen nichts geändert, auch nicht neben der Liste: nichts mehr zu speichern. Ist das Löschen schon gespeichert, muss auch das Rückgängig gespeichert werden.

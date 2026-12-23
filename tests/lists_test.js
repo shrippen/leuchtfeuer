@@ -13,7 +13,7 @@ const ctx = {
   draft: { list: [] }, dirtySavers: new Set(), dirty: false, edits: 0,
   tt: en => en, toast: (_msg, _kind, action) => { undo = action.fn; },
   markDirtyIds: ids => { ids.forEach(id => ctx.dirtySavers.add(id)); ctx.dirty = true; ctx.edits++; },
-  render: () => { focus = 'verloren'; ctx.draft.list = ctx.draft.list || ctx.stored; },
+  render: () => { focus = 'verloren'; },
   $$: () => [],
   $: css => {
     if (css === '#page-title') return { focus: () => { focus = 'Überschrift'; } };
@@ -67,12 +67,6 @@ undo();
 ok(unsaved(), true, 'Geändertes neben der Liste bleibt zu speichern');
 
 start(['A', 'B']);
-ctx.removeEntry(list, 0, 'x');
-ctx.dirtySavers.clear(); ctx.stored = [{ name: 'B' }]; ctx.draft.list = undefined; // gespeichert, ohne neu zu zeichnen (Briefing-Vorschau)
-try { undo(); } catch (e) { ctx.draft.list = [{ name: e.message }]; }
-ok(names(), 'A B', 'Rückgängig, wenn der Entwurf schon weg ist');
-
-start(['A', 'B']);
 ctx.markDirtyIds(['save']); // vorher schon etwas geändert
 ctx.removeEntry(list, 0, 'x');
 undo();
@@ -98,7 +92,28 @@ const part = (f, from, to) => { const s = web(f), i = s.indexOf(from); return s.
 const page = { SAVERS: [{ id: 'save' }], dirtySavers: new Set(['save']), dirty: false, route: 'alarms', cfgSig: 'alt', cfgSigOf: () => 'neu', inFormFocus: () => false, api: async () => ({}), render: () => {}, CHANGED: {}, CFG: {}, draft: { alarms: ['Entwurf'] } };
 vm.createContext(page);
 vm.runInContext(part('core.js', 'const unsaved =', ';\n') + (web('core.js').includes('const hasDraft') ? part('core.js', 'const hasDraft =', ';\n') : '') + part('app.js', 'async function pollCfg', '\n}\n'), page);
-vm.runInContext('pollCfg()', page).then(() => {
+
+// Knöpfe, die vor dem Abspielen speichern: danach ist nichts mehr ungespeichert, sonst hielte „Rückgängig“ das Löschen für ungespeichert
+async function playSaves(file, from, button, draft) {
+  const els = {}, el = css => els[css] = els[css] || { classList: { add() {}, remove() {}, toggle() {} }, dataset: { play: 0 }, addEventListener() {} };
+  const sent = [];
+  const c = { SAVERS: [], dirtySavers: new Set(['r-save', 'bi-save']), dirty: true, edits: 0, draft, CFG: { settings: { radio: [] } }, T: en => en, tt: en => en,
+    $: el, $$: css => css === '[data-play]' ? [el(css)] : [], act: async fn => { await fn(); }, keep: () => draft.briefing, refresh: async () => {}, render: () => {}, showSavebar: () => {}, toast: () => {},
+    loadCfg: async () => { c.dirty = false; c.CFG = { settings: { radio: ['neu'], briefing: ['neu'] } }; }, api: async (url, method) => { sent.push(`${method || 'GET'} ${url}`); return []; }, list: {}, moveEntry: () => {} };
+  vm.createContext(c);
+  vm.runInContext(part('core.js', 'function saver(', '\n}\n') + (web('core.js').includes('async function saveCard') ? part('core.js', 'async function saveCard', '\n}\n') : ''), c);
+  for (const [a, b] of from) { vm.runInContext(part(file, a, b), c); }
+  await els[button].onclick();
+  await new Promise(r => setTimeout(r, 0));
+  return [sent.join(', '), [...c.dirtySavers].join(' '), JSON.stringify(draft)].join(' | ');
+}
+const BRIEFING = [['const savedBriefing =', ';\n'], ['  const save = async', ';\n'], ["  saver('bi-save'", ';\n'], ["  $('#bi-play').onclick", ';\n'], ["  $('#bi-prev').onclick", '\n  };\n']];
+const RADIO = [['const savedRadio =', ';\n'], ["  $$('[data-play]')", '\n  }));\n'], ["  saver('r-save'", ';\n']];
+(async () => {
+  ok(await playSaves('pages/radio.js', RADIO, '[data-play]', { radio: [{ name: 'A', url: 'a' }] }), 'PUT /api/settings/radio, POST /api/radio/play | bi-save | {"radio":["neu"]}', 'Sender abspielen speichert und räumt die Leiste');
+  ok(await playSaves('pages/briefing.js', BRIEFING, '#bi-play', { briefing: {} }), 'PUT /api/settings/briefing, POST /api/briefing/start | r-save | {"briefing":["neu"]}', 'Briefing abspielen ebenso');
+  ok(await playSaves('pages/briefing.js', BRIEFING, '#bi-prev', { briefing: {} }), 'PUT /api/settings/briefing, GET /api/briefing/preview | r-save | {"briefing":["neu"]}', 'Vorschau ebenso');
+  await vm.runInContext('pollCfg()', page);
   ok(JSON.stringify(page.draft), '{"alarms":["Entwurf"]}', 'Änderung von außen: Ungespeichertes bleibt');
   process.exit(fails ? 1 : 0);
-});
+})();
