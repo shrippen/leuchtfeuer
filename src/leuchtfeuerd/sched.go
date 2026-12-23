@@ -40,7 +40,7 @@ type scheduler struct {
 	tdone     map[string]bool
 	tlocal    *time.Location
 
-	// klingelnder Timer (ring.go): Name und Ende, null = keiner
+	// klingelnder Timer (timer.go): Name und Ende, null = keiner
 	timerRing  string
 	timerUntil time.Time
 

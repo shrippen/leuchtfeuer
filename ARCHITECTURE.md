@@ -17,7 +17,7 @@ Linux).
 
 | Path | Its one task |
 |---|---|
-| `src/leuchtfeuerd/` | The service on the speaker, one Go program, one file per topic: alarms and timers (`sched`), sources, briefing with calendar, announcements, sound, light ring, voice satellite, other speakers, groups of speakers, updates, backup, HTTPS, access. |
+| `src/leuchtfeuerd/` | The service on the speaker, one Go program, one file per topic: alarms and timers (`sched`, `timer`, `sleep`), sources, briefing with calendar, announcements, sound, light ring, voice satellite, other speakers, groups of speakers, updates, backup, HTTPS, access. |
 | `src/leuchtfeuerd/web.go`, `mqtt.go`, `bus.go`, `events.go` | The ways in: the HTTP API with the web interface (`web.go` builds the mux; each topic's addresses stand in `<topic>_api.go`), Home Assistant over MQTT, the local bus for the own receivers, the events of foreign receivers. |
 | `src/leuchtfeuerd/app.go` | The core's state, the small interfaces it works against (volume, player, LED), web radio (play, stop), the device's buttons (multiple press, button to action), and `Do`, which gives actions a name and runs them through the functions of the topics. |
 | `src/leuchtfeuerd/store.go`, `cfg.go` | The settings: the service's own (JSON) and the shell configuration the hook shares. Each section's `check()` sits in the file of its topic; `settings_api.go` maps a section of `PUT /api/settings` to its check. |
@@ -100,4 +100,6 @@ Linux).
 
 ## Known deviations
 
-None known.
+- `web.go` still holds the addresses of buttons and actions, services, logs, the light
+  ring test, the microphone, Home Assistant options and the voice assistant instead of
+  `<topic>_api.go`; `sendspin.go` holds its own.
