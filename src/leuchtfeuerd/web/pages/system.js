@@ -74,7 +74,7 @@ function httpsCardHTML(HS) {
 function monitorHTML(sl) {
   return `<div class="card" data-tier="cyan"><h3>${T('Monitoring', 'Überwachung')}</h3>
     <p>${T('Prometheus metrics at /metrics (temperature, Wi-Fi, CPU, services, restarts, audio dropouts, volume …), with a "read" key:', 'Prometheus-Metriken unter /metrics (Temperatur, WLAN, CPU, Dienste, Neustarts, Tonaussetzer, Lautstärke …), mit einem Schlüssel „lesen“:')}</p>
-    <div class="log log-code">scrape_configs:
+    <div class="log log-code" tabindex="0">scrape_configs:
   - job_name: leuchtfeuer
     authorization: { credentials: lf_… }
     static_configs: [{ targets: ["${esc(location.host)}"] }]</div>

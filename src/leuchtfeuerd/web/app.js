@@ -7,7 +7,7 @@ function renderTabs() {
   // Die Reiter stehen fest in index.html (Kante setzt dort einen gleitenden Indikator ein): nur Auswahl umschalten.
   const t = $(`#tabs [data-r="${route}"]`);
   if (t && t.getAttribute('aria-selected') !== 'true') t.click(); // Kantes Handler verschiebt den Indikator
-  $$('#tabs button').forEach(b => b.setAttribute('aria-selected', b.dataset.r === route));
+  $$('#tabs button').forEach(b => { b.setAttribute('aria-selected', b.dataset.r === route); b.tabIndex = b.dataset.r === route ? 0 : -1; });
 }
 function render() {
   if (!S || !CFG) return;
@@ -15,11 +15,16 @@ function render() {
   const page = PAGES[route];
   SAVERS = [];
   renderRestart();
-  $('#view').innerHTML = page.view();
+  const view = $('#view'), held = heldFocus(view);
+  view.innerHTML = page.view();
   page.bind();
+  $('#page-title').innerHTML = pageTitle();
   showSavebar();
   renderBottomNav();
+  layoutGrids(); // vor dem Fokus: Das Verteilen hängt die Kacheln um
+  holdFocus(view, held);
 }
+const pageTitle = () => { const t = TABS.find(([r]) => r === route); return t ? T(t[1], t[2]) : T('Setup', 'Einrichtung'); };
 // Kopfzeile und die laufende Aktualisierung der offenen Seite
 function tick() {
   if (!S) return;
@@ -84,7 +89,7 @@ async function start() {
   onHash(); connectEvents();
 }
 let lastHash = location.hash;
-function onHash() {
+function onHash(ev) {
   const [r, sub] = (location.hash.replace(/^#\/?/, '') || 'overview').split('/');
   const nr = PAGES[r] ? r : 'overview';
   if (unsaved() && (nr !== route || (sub || '') !== (setSub || '')) && !confirm(tt('There are unsaved changes. Leave without saving?', 'Es gibt ungespeicherte Änderungen. Ohne Speichern verlassen?'))) {
@@ -96,6 +101,8 @@ function onHash() {
   if (PAGES[nr].enter) PAGES[nr].enter(sub);
   route = nr; draft = {}; dirty = false; render();
   window.scrollTo(0, 0);
+  // Der angeklickte Verweis ist mit der alten Seite verschwunden: Bildschirmleser lesen ab der Überschrift weiter
+  if (ev && document.activeElement === document.body) $('#page-title').focus();
 }
 $$('#tabs button').forEach(b => b.addEventListener('click', () => { const h = '#/' + (b.dataset.r === 'overview' ? '' : b.dataset.r); if (location.hash.split('/').slice(0, 2).join('/') !== h) location.hash = h; }));
 // Handy: Leiste unten mit den täglichen Seiten, der Rest unter „Mehr“ (Kante .bottom-nav, nur unter 640 px sichtbar)
@@ -108,6 +115,19 @@ function renderBottomNav() {
 }
 // offene Hilfen schließen, wenn woanders geklickt wird
 document.addEventListener('click', e => $$('details.help[open], #bnav details[open]').forEach(d => { if (!d.contains(e.target)) d.removeAttribute('open'); }));
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Escape') return;
+  $$('details.help[open], #bnav details[open]').forEach(d => { d.removeAttribute('open'); if (d.contains(document.activeElement)) $('summary', d).focus(); });
+});
+// Reiter: Pfeiltasten, Pos1 und Ende wechseln die Seite, Tab springt zum gewählten und dann in den Inhalt
+$('#tabs').addEventListener('keydown', e => {
+  const tabs = $$('#tabs button').filter(b => !b.classList.contains('hidden')), i = tabs.indexOf(e.target), n = tabs.length;
+  const to = { ArrowRight: (i + 1) % n, ArrowLeft: (i + n - 1) % n, Home: 0, End: n - 1 }[e.key];
+  if (i < 0 || to === undefined) return;
+  e.preventDefault();
+  tabs[to].focus();
+  tabs[to].click();
+});
 window.addEventListener('hashchange', onHash);
 new MutationObserver(() => render()).observe(document.documentElement, { attributes: true, attributeFilter: ['lang'] });
 // Kachel-Seiten: jede Kachel in die jeweils kürzeste Spalte. CSS-Spalten balancieren nur die Höhen und lassen eine Spalte
@@ -116,6 +136,7 @@ let laying = false, laidWidth = 0;
 function layoutGrids() {
   const view = $('#view'); if (!view) return;
   laying = true;
+  const held = document.activeElement;
   laidWidth = view.clientWidth;
   const gap = 1.2 * parseFloat(getComputedStyle(document.documentElement).fontSize);
   $$('.grid:not(.kpis)', view).forEach(g => {
@@ -140,6 +161,7 @@ function layoutGrids() {
     });
   });
   laying = false;
+  if (held && held !== document.activeElement && view.contains(held)) held.focus({ preventScroll: true });
 }
 const gridObs = new MutationObserver(() => { if (laying) return; layoutGrids(); gridObs.takeRecords(); });
 if ($('#view')) {

@@ -11,19 +11,19 @@ function annChip(tone) {
 }
 
 // ---------------------------------------------------------------- Ansichten
+const kpisHTML = s => `
+  ${kpi(s.volumeKnown ? s.volume + ' %' : '–', 'Volume', 'Lautstärke')}
+  ${kpi(Math.round(s.sys.tempC) + ' °C', 'Temperature', 'Temperatur')}
+  ${kpi(s.wifi.rssi ? s.wifi.rssi + ' dBm' : '–', 'Wi-Fi signal', 'WLAN-Signal')}
+  ${kpi(s.wifi.lossPct + ' %', 'Packet loss', 'Paketverlust')}
+  ${kpi(s.sys.dataFreeMB + ' MB', 'Free storage', 'Freier Speicher')}
+  ${kpi(fmtUp(s.sys.uptimeSecs), 'Uptime', 'Laufzeit')}`;
 function viewOverview() {
   const s = S;
   const tier = s.wifi.good ? 'ok' : 'warn';
   return `
   <div class="editbar is-sticky vol-strip" data-nodirty><button class="btn btn-outline btn-sm" id="vm2" aria-label="${tt('Quieter', 'Leiser')}">−</button><label class="sr-only" for="vol2">${tt('Volume', 'Lautstärke')}</label><input id="vol2" type="range" min="0" max="100" value="${s.volume}"><output class="range-out" id="vol2-out">${s.volume}</output><button class="btn btn-outline btn-sm" id="vp2" aria-label="${tt('Louder', 'Lauter')}">+</button></div>
-  <div class="grid kpis">
-    ${kpi(s.volumeKnown ? s.volume + ' %' : '–', 'Volume', 'Lautstärke')}
-    ${kpi(Math.round(s.sys.tempC) + ' °C', 'Temperature', 'Temperatur')}
-    ${kpi(s.wifi.rssi ? s.wifi.rssi + ' dBm' : '–', 'Wi-Fi signal', 'WLAN-Signal')}
-    ${kpi(s.wifi.lossPct + ' %', 'Packet loss', 'Paketverlust')}
-    ${kpi(s.sys.dataFreeMB + ' MB', 'Free storage', 'Freier Speicher')}
-    ${kpi(fmtUp(s.sys.uptimeSecs), 'Uptime', 'Laufzeit')}
-  </div>
+  <div class="grid kpis" id="c-kpi">${kpisHTML(s)}</div>
   <div id="c-warn"></div>
   <div class="grid">
     <div class="card" data-tier="yellow" id="c-play"></div>
@@ -113,7 +113,7 @@ function playHTML(s) {
       <div class="range-row"><input id="vol" type="range" min="0" max="100" value="${s.volume}"><output class="range-out" id="vol-out">${s.volume}</output></div></div>
     <div class="row">
       ${sw('mute', s.muted, 'Mute', 'Stumm')}
-      <button class="btn btn-outline btn-sm" id="vm">−5</button><button class="btn btn-outline btn-sm" id="vp">+5</button>
+      <button class="btn btn-outline btn-sm" id="vm" aria-label="${tt('Volume −5', 'Lautstärke −5')}">−5</button><button class="btn btn-outline btn-sm" id="vp" aria-label="${tt('Volume +5', 'Lautstärke +5')}">+5</button>
     </div>
     ${quietLineHTML()}
     ${alarmBoxHTML(s.alarm)}
@@ -125,7 +125,7 @@ function playHTML(s) {
 function timeHTML(s) {
   const timers = s.timers.map(t => `<div class="item"><div><div class="t">${esc(t.name)}</div><div class="s">${fmtDur(t.remaining)} / ${fmtDur(t.total)}${t.paused ? ' · ' + T('paused', 'angehalten') : ''}</div>
       <div class="bar"><i style="width:${t.total ? (100 - 100 * t.remaining / t.total) : 0}%"></i></div></div>
-      <button class="btn btn-outline btn-sm" data-tcancel="${t.id}">${ico('trash')}</button></div>`).join('');
+      <button class="btn btn-outline btn-sm" data-tcancel="${t.id}" aria-label="${tt('Cancel timer', 'Timer abbrechen')}: ${esc(t.name)}">${ico('trash')}</button></div>`).join('');
   return `
     <h3>${T('Alarms & timers', 'Wecker & Timer')}</h3>
     ${nextAlarmHTML(s)}
@@ -154,18 +154,18 @@ function svcHTML(s) {
 }
 function fillOverview() {
   const s = S;
-  $('#c-play').innerHTML = playHTML(s);
+  patch($('#c-play'), playHTML(s));
   $('#c-voice').classList.toggle('hidden', !(S.voice && S.voice.state !== 'off'));
-  $('#c-voice').innerHTML = voiceHTML();
-  $('#c-warn').innerHTML = pairHTML() + warnHTML();
-  $('#c-now').innerHTML = nowHTML();
-  $('#c-ann').innerHTML = annHTML();
-  $('#c-time').innerHTML = timeHTML(s);
+  patch($('#c-voice'), voiceHTML());
+  patch($('#c-warn'), pairHTML() + warnHTML());
+  patch($('#c-now'), nowHTML());
+  patch($('#c-ann'), annHTML());
+  patch($('#c-time'), timeHTML(s));
   // Bluetooth-Karte nur, wenn der Agent eingeschaltet und installiert ist (ältere Versionen ohne Dienstliste: immer)
   const agent = (s.sys.services || []).find(v => v.process === 'btagent');
   $('#c-bt').classList.toggle('hidden', !!(s.sys.services && s.sys.services.length) && !(agent && agent.enabled && !agent.missing));
-  $('#c-bt').innerHTML = btHTML(s);
-  $('#c-svc').innerHTML = svcHTML(s);
+  patch($('#c-bt'), btHTML(s));
+  patch($('#c-svc'), svcHTML(s));
   bindOverview();
 }
 function bindOverview() {
@@ -217,21 +217,16 @@ async function announce(tone) {
   const missed = (r.failed || []).map(x => x.name).join(', ');
   if (missed) toast(tt('Not reached: ', 'Nicht erreicht: ') + missed, 'error');
 }
-// Übersicht und Anzeigen, die sich laufend ändern, ohne Eingabefelder zu stören
+// Anzeigen, die sich laufend ändern; die Elemente bleiben (redraw.js), auch der Fokus und Eingetipptes
 function tickOverview() {
-  const focus = document.activeElement;
-  if (dragging) return;
-  if (focus && (focus.id === 'vol' || focus.id === 'vol2')) { // Regler behält nach dem Loslassen den Fokus: nur Wert und Anzeige nachführen, nichts neu zeichnen
-    if (+focus.value !== S.volume) { focus.value = S.volume; $('#' + focus.id + '-out').textContent = S.volume; }
-    return;
-  }
-  if (focus && focus.id === 'sl-min') return; // beim Tippen nichts neu zeichnen
+  if (dragging || !$('#c-kpi')) return; // Regler in der Hand, oder noch nicht gezeichnet
   const sig = JSON.stringify({ ...S, now: 0, buttons: 0, sys: { ...S.sys, uptimeSecs: Math.floor(S.sys.uptimeSecs / 60) } }) + (S.timers.map(t => t.remaining).join());
   if (sig === lastSig) return;
   lastSig = sig;
-  const held = heldControl(); // Player-Taste mit Tastaturfokus: nach dem Neuzeichnen dorthin zurück
-  $('#view').innerHTML = viewOverview(); fillOverview();
-  holdControl(held);
+  $('#vol2').value = S.volume;
+  $('#vol2-out').textContent = S.volume;
+  patch($('#c-kpi'), kpisHTML(S));
+  fillOverview();
 }
 
 PAGES.overview = { view: viewOverview, bind: fillOverview, tick: tickOverview, enter: () => { lastSig = ''; } };

@@ -1,7 +1,7 @@
 'use strict';
 // Seite „alarms“ der Weboberfläche: Aufbau, Bedienung und laufende Aktualisierung; trägt sich unten in PAGES ein.
 
-const timersHTML = () => S.timers.map(t => `<div class="item"><div><div class="t">${esc(t.name)}</div><div class="s">${fmtDur(t.remaining)}${t.paused ? ' · ' + T('paused', 'angehalten') : ''}</div></div><button class="btn btn-outline btn-sm" data-tcancel="${t.id}">${ico('trash')}</button></div>`).join('');
+const timersHTML = () => S.timers.map(t => `<div class="item"><div><div class="t">${esc(t.name)}</div><div class="s">${fmtDur(t.remaining)}${t.paused ? ' · ' + T('paused', 'angehalten') : ''}</div></div><button class="btn btn-outline btn-sm" data-tcancel="${t.id}" aria-label="${tt('Cancel timer', 'Timer abbrechen')}: ${esc(t.name)}">${ico('trash')}</button></div>`).join('');
 // was nur für den nächsten Termin gilt und kein Feld hat, bleibt beim Speichern erhalten
 const keepOnce = (a = {}) => ({ skipDate: a.skipDate || '', move: a.move });
 const movedBtn = a => isMoved(a) ? `<button class="btn btn-outline btn-sm" data-amove="0" data-id="${esc(a.id)}">${T('Once at', 'Einmal um')} ${fmtTime(a.move.to)} ${T('— undo', '— zurücknehmen')}</button>` : '';
@@ -25,7 +25,7 @@ const skipBtn = a => a.id && !a.onDate ? (a.skipDate ? `<button class="btn btn-o
 function whenHTML(a, i) {
   const once = !!a.onDate, only = rep => (rep === 'once') === once ? '' : 'hidden';
   return `<div class="field wide"><span class="field-label">${T('Rings', 'Klingelt')}</span>${seg('a-rep-' + i, [['days', 'On weekdays', 'Nach Wochentagen'], ['once', 'Once', 'Einmal']], once ? 'once' : 'days')}</div>
-      <div class="field wide ${only('once')}" data-rep="once"><label for="a-date-${i}">${T('Date (the alarm switches itself off afterwards)', 'Datum (danach schaltet sich der Wecker aus)')}</label><input class="input" id="a-date-${i}" type="date" min="${S.now.slice(0, 10)}" value="${esc(a.onDate || '')}"></div>
+      <div class="field wide ${only('once')}" data-rep="once"><label for="a-date-${i}">${T('Date (the alarm switches itself off afterwards)', 'Datum (danach schaltet sich der Wecker aus)')}</label><input class="input date-field" id="a-date-${i}" type="date" min="${S.now.slice(0, 10)}" value="${esc(a.onDate || '')}"></div>
       <div class="field wide ${only('days')}" data-rep="days"><span class="field-label">${T('Days (none = every day)', 'Tage (keine = täglich)')}</span>
         <div class="chips">${DAYS.map(([d, en, de]) => `<button type="button" class="chip is-filter a-day" data-d="${d}" aria-pressed="${(a.days || []).includes(d)}">${T(en, de)}</button>`).join('')}</div></div>
       <div class="wide ${only('days')}" data-rep="days">${sw('a-hol-' + i, a.skipHolidays, 'Not on public holidays', 'Nicht an Feiertagen')}</div>`;
@@ -34,7 +34,7 @@ function viewAlarms() {
   const A = draft.alarms || (draft.alarms = JSON.parse(JSON.stringify(CFG.settings.alarms)));
   const radios = CFG.settings.radio;
   const alarmCard = (a, i) => `<div class="card" data-tier="${a.enabled ? 'yellow' : ''}" data-ai="${i}">
-    <div class="row between"><input class="input time-in a-time" type="time" aria-label="${tt('Time', 'Uhrzeit')}" value="${esc(a.time)}">${sw('a-en-' + i, a.enabled, 'Enabled', 'Aktiv')}</div>
+    <div class="row between"><input class="input date-field time-in a-time" type="time" aria-label="${tt('Time', 'Uhrzeit')}" value="${esc(a.time)}">${sw('a-en-' + i, a.enabled, 'Enabled', 'Aktiv')}</div>
     <div class="alarm">
       ${fld('a-name-' + i, 'Name', 'Name', a.name)}
       <div class="field"><label for="a-src-${i}">${T('Sound', 'Ton')}</label><select class="select a-src" id="a-src-${i}"><option value="tone">${tt('Beeps', 'Signalton')}</option>
@@ -121,7 +121,7 @@ function bindAlarms() {
 function tickAlarms() {
   const l = $('#t-list'), sig = JSON.stringify(S.timers);
   if (l && l.dataset.sig !== sig) {
-    l.dataset.sig = sig; l.innerHTML = timersHTML();
+    l.dataset.sig = sig; patch(l, timersHTML());
     $$('[data-tcancel]', l).forEach(b => b.onclick = () => act(() => api('/api/timers/cancel', 'POST', { id: b.dataset.tcancel })));
   }
   const t = $('#spk-time'); if (t) t.textContent = fmtTime(S.now);

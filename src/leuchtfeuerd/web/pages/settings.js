@@ -78,7 +78,7 @@ function viewSettings() {
   if (!subList().some(([k]) => k === setSub)) setSub = 'sound';
   const d = CFG.device, v = CFG.settings.viz, e = CFG.settings.eq || {}, so = CFG.settings.sources || { policy: 'last', limits: {} };
   const lim = so.limits || {};
-  const nav = `<div class="chips set-subs" role="tablist" aria-label="${tt('Settings areas', 'Bereiche der Einstellungen')}">${subList().map(([k, en, de]) => `<button type="button" role="tab" class="chip is-filter" data-sub="${k}" aria-selected="${k === setSub}" aria-pressed="${k === setSub}">${T(en, de)}</button>`).join('')}</div>`;
+  const nav = `<div class="chips set-subs" role="group" aria-label="${tt('Settings areas', 'Bereiche der Einstellungen')}">${subList().map(([k, en, de]) => `<button type="button" class="chip is-filter" data-sub="${k}" aria-pressed="${k === setSub}">${T(en, de)}</button>`).join('')}</div>`;
   const cards = {
     sound: () => `<div class="card" data-tier="yellow" data-nodirty><h3>${T('Sound', 'Klang')}</h3>
     <p>${T('Applies to every source and takes effect at once.', 'Gilt für alle Quellen und wirkt sofort.')}</p>
@@ -146,7 +146,7 @@ function viewSettings() {
 }
 // ---------------------------------------------------------------- Ruhezeit (quiet.go)
 function quietHTML() {
-  const q = CFG.settings.quiet, time = (id, en, de, v) => fld(id, en, de, v, 'type="time" required');
+  const q = CFG.settings.quiet, time = (id, en, de, v) => fld(id, en, de, v, 'type="time" required').replace('class="input"', 'class="input date-field"');
   const pct = (id, en, de, v) => fld(id, en, de, v, 'type="number" min="0" max="100"');
   return `<div class="card" data-tier="cyan"><h3>${T('Quiet hours', 'Ruhezeit')}</h3>
     <p>${T('Every day at these times the speaker stays quieter. Alarms ring as loud as set, and afterwards the volume stays where it is.', 'Jeden Tag zu dieser Zeit bleibt der Lautsprecher leiser. Wecker klingeln so laut wie eingestellt, und danach bleibt die Lautstärke, wie sie ist.')}</p>
