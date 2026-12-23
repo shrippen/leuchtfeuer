@@ -121,3 +121,13 @@ func TestSnoozeRestoresVolume(t *testing.T) {
 	ta.sch.StopAlarm()
 	wantVolume(t, ta, 30)
 }
+
+// Nach dem Schlummern von Hand verstellt: „Stopp“ lässt die Lautstärke so.
+func TestStopKeepsVolumeAfterSnooze(t *testing.T) {
+	ta := fading(t, Alarm{Volume: 60})
+	ta.sch.Snooze()
+	wantVolume(t, ta, 30)
+	ta.vol.SetVolume(45)
+	ta.sch.StopAlarm()
+	wantVolume(t, ta, 45)
+}

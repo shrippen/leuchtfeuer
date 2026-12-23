@@ -89,6 +89,7 @@ type briefing struct {
 	mu     sync.Mutex
 	stop   chan struct{}
 	run    bool
+	alarm  bool // das laufende ist ein Weck-Briefing
 	cache  []briefSegment
 	cacheT time.Time // Zeitpunkt, für den der Vorrat gilt (Weckzeit)
 	cacheB time.Time // wann er gebaut wurde
@@ -270,6 +271,9 @@ func (b *briefing) speak(out []briefSegment, set BriefingSettings, ha HASettings
 
 func (b *briefing) Running() bool { b.mu.Lock(); defer b.mu.Unlock(); return b.run }
 
+// wakes: Es läuft ein Weck-Briefing.
+func (b *briefing) wakes() bool { b.mu.Lock(); defer b.mu.Unlock(); return b.run && b.alarm }
+
 // Stop beendet ein laufendes Briefing samt dem Ton, der gerade spielt (Wecker aus, Stopp, andere Quelle).
 func (b *briefing) Stop() {
 	b.mu.Lock()
@@ -316,13 +320,13 @@ func (b *briefing) StartForAlarm(name string) {
 }
 
 func (b *briefing) play(segs []briefSegment, forAlarm bool) {
-	if !forAlarm && b.Running() { // löst es ein Weck-Briefing ab, klingelt danach der Weckton
+	if !forAlarm && b.wakes() { // löst es ein Weck-Briefing ab, klingelt danach der Weckton
 		b.a.sch.BriefingCut()
 	}
 	b.Stop() // ein laufendes ablösen
 	stop := make(chan struct{})
 	b.mu.Lock()
-	b.stop, b.run = stop, true
+	b.stop, b.run, b.alarm = stop, true, forAlarm
 	b.mu.Unlock()
 	a := b.a
 	defer func() {

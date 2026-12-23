@@ -231,11 +231,25 @@ func TestBriefingReplacesAlarmBriefing(t *testing.T) {
 	ta := ringing(t)
 	ta.brief = newBriefing(ta.app)
 	ta.sch.run.tone = false
-	ta.brief.stop, ta.brief.run = make(chan struct{}), true // das Weck-Briefing
-	time.AfterFunc(50*time.Millisecond, ta.pl.Stop)         // Gong zu Ende
+	ta.brief.stop, ta.brief.run, ta.brief.alarm = make(chan struct{}), true, true // das Weck-Briefing
+	time.AfterFunc(50*time.Millisecond, ta.pl.Stop)                               // Gong zu Ende
 	ta.brief.play([]briefSegment{}, false)
 	ta.sch.tick()
 	if ta.pl.kind != "alarm" {
 		t.Fatalf("Wecker verstummt: %+v", ta.pl)
+	}
+}
+
+// Hat ein Radio den Weckton ersetzt, holen ihn auch zwei Briefings von Hand nicht zurück.
+func TestBriefingsKeepAlarmReplaced(t *testing.T) {
+	ta := ringing(t)
+	ta.brief = newBriefing(ta.app)
+	ta.sch.run.tone = false
+	ta.brief.stop, ta.brief.run = make(chan struct{}), true // das erste von Hand
+	time.AfterFunc(50*time.Millisecond, ta.pl.Stop)
+	ta.brief.play([]briefSegment{}, false)
+	ta.sch.tick()
+	if ta.pl.kind != "" {
+		t.Fatalf("Weckton ist zurück: %+v", ta.pl)
 	}
 }

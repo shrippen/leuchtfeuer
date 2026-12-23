@@ -295,6 +295,7 @@ func (s *scheduler) ramp(r *alarmRun, target, secs int) {
 func (s *scheduler) endRun(restore bool) *alarmRun {
 	s.mu.Lock()
 	r := s.run
+	restore = restore && r != nil && r.Ringing // geschlummert: schon zurückgegeben (Snooze)
 	s.run = nil
 	r.stopRamp()
 	r.cancelFade()
