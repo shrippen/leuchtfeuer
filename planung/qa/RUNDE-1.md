@@ -1,12 +1,14 @@
 # QA-Runde 1, Leuchtfeuer, 23.12.2026, Stand 913adc8
 
-Jonas spielte J1 und J4 bis J6 ein zweites Mal, mit #119, #131 und #132 dazu: Im ersten Lauf störten der Seitensprung (Q1-01)
-und ein Fehler im Werkzeug. Gespielt wurde die Demo, kein echter Lautsprecher.
+Der Stand liegt auf dem Zweig `ha-ausbau` und enthält noch nicht gemergte PRs (#112, #118, #119, #120).
+
+Jonas spielte J1 und J4 bis J6 ein zweites Mal, mit den neueren Commits aus #119 und mit #131 und #132: Im ersten Lauf störten
+der Seitensprung (Q1-01) und ein Fehler im Werkzeug. Gespielt wurde die Demo, kein echter Lautsprecher.
 
 ## Kurz
 
 Die drei Testpersonen erreichten jede prüfbare Aufgabe, vier davon mit Umweg. Am meisten stört, dass Miriam mit dem Vorleser nach
-fast jeder Aktion ihre Stelle verliert und die Wecker nicht auseinanderhalten kann. Renate findet, was sie braucht, aber
+dem Speichern, Löschen und Abbrechen ihre Stelle verliert und die Wecker nicht auseinanderhalten kann. Renate findet, was sie braucht, aber
 Timer, Schlummertimer, Nachtmodus und Ruhezeit verwechselt sie.
 
 ## Die wichtigsten Funde
@@ -15,7 +17,7 @@ Timer, Schlummertimer, Nachtmodus und Ruhezeit verwechselt sie.
 - **Q1-02** (hoch): Nach „Speichern“, „Verwerfen“, „Timer abbrechen“ und „Löschen“ (Tasten) verliert die Tastatur ihre Stelle.
 - **Q1-03** (hoch): Wecker klingen für den Vorleser alle gleich.
 - **Q1-04** (mittel): Ein neuer Wecker entsteht außerhalb des Bilds und ohne Meldung.
-- **Q1-05** (mittel): Nach dem Speichern steht nirgends, wann der Wecker klingelt.
+- **Q1-05** (mittel): Nach dem Speichern ist nicht zu sehen, wann der eigene Wecker klingelt.
 - **Q1-06** (mittel): Timer und Schlummertimer sind auf der Übersicht nicht zu unterscheiden.
 - **Q1-07** (mittel): Die Ruhezeit ist schwer zu finden, „Nachtmodus“ führt in die Irre.
 - **Q1-08** (mittel): Hilfetexte ragen am Handy aus dem Bild.
@@ -27,18 +29,18 @@ Timer, Schlummertimer, Nachtmodus und Ruhezeit verwechselt sie.
 | Aufgabe | Persona | Ausgang |
 |---|---|---|
 | R1 | Renate | erreicht |
-| R2 | Renate | mit Umweg |
-| R3 | Renate | mit Umweg |
+| R2 | Renate | mit Umweg: erst den Schlummertimer für den Timer gehalten |
+| R3 | Renate | mit Umweg: erst „Nachtmodus“, dann die Ruhezeit weiter unten |
 | R4 | Renate | erreicht |
 | R5 | Renate | frei |
-| J1 | Jonas | mit Umweg |
+| J1 | Jonas | mit Umweg: Name im Router getrennt unter Netzwerk geändert |
 | J2 | Jonas | erreicht |
 | J3 | Jonas | erreicht |
 | J4 | Jonas | Weg gefunden, Ausführen in der Demo nicht möglich |
 | J5 | Jonas | erreicht |
 | J6 | Jonas | frei |
 | M1 | Miriam | erreicht |
-| M2 | Miriam | mit Umweg |
+| M2 | Miriam | mit Umweg: rückwärts durch die Felder, Schalter abgezählt |
 | M3 | Miriam | erreicht |
 | M4 | Miriam | erreicht |
 | M5 | Miriam | frei |
@@ -53,7 +55,7 @@ Wo nichts anderes steht, in frischer Sitzung nachgestellt. Belege unter `~/.cach
 - **Wo:** Jonas, alle Aufgaben
 - **Gesehen:** Nach dem Blättern steht die Seite spätestens nach einer Sekunde wieder oben, bei laufendem Timer immer wieder.
 - **Erwartet:** Die Seite bleibt stehen.
-- **Beleg:** jonas/actions.log
+- **Beleg:** jonas/actions.log Z. 80–86, Bild 31, 32
 - **Einordnung:** Auch in 1.0.4.
 - **Status:** behoben in #132, noch nicht gemergt
 
@@ -86,13 +88,13 @@ Wo nichts anderes steht, in frischer Sitzung nachgestellt. Belege unter `~/.cach
 - **Beleg:** miriam/actions.log Z. 13; renate/actions.log Z. 11–31
 - **Status:** offen
 
-### Q1-05 Nach dem Speichern steht nirgends, wann der Wecker klingelt
+### Q1-05 Nach dem Speichern ist nicht zu sehen, wann der eigene Wecker klingelt
 
 - **Art, Stufe:** fehlt in der Oberfläche, mittel
 - **Wo:** Renate R1
-- **Gesehen:** Nur „Gespeichert“.
+- **Gesehen:** Die Meldung sagt nur „Gespeichert“. Die Übersicht nennt nur den frühesten Wecker („Drehtag · Do., 05:45“); der neue um 06:00 fehlt dort.
 - **Erwartet:** „Klingelt morgen um 06:00“.
-- **Beleg:** renate/actions.log Z. 21–31
+- **Beleg:** renate Bild 14, 42
 - **Status:** offen
 
 ### Q1-06 Timer und Schlummertimer sind auf der Übersicht nicht zu unterscheiden
@@ -110,7 +112,7 @@ Wo nichts anderes steht, in frischer Sitzung nachgestellt. Belege unter `~/.cach
 - **Wo:** Renate R3
 - **Gesehen:** Sie steht unter Einstellungen → Klang ganz unten; weiter oben steht „Nachtmodus“, der etwas anderes tut.
 - **Erwartet:** Bei „nachts leise“ landet man richtig.
-- **Beleg:** renate/actions.log Z. 81–93
+- **Beleg:** renate/actions.log Z. 46–72, Bild 21, 28
 - **Einordnung:** Vorhanden, aber nicht auffindbar.
 - **Status:** offen
 
@@ -118,9 +120,9 @@ Wo nichts anderes steht, in frischer Sitzung nachgestellt. Belege unter `~/.cach
 
 - **Art, Stufe:** Fehler, mittel
 - **Wo:** Renate R3, Jonas J6
-- **Gesehen:** Auf der Seite Klang bei 390 px alle fünf, der längste um 132 px. Am Rechner sah Jonas es bei Sendspin; dort nicht nachgestellt.
+- **Gesehen:** Auf der Seite Klang bei 390 px, in der Nachprüfung alle fünf, einer um 132 px. Am Rechner sah Jonas es bei Sendspin; dort nicht nachgestellt.
 - **Erwartet:** Ganz lesbar.
-- **Beleg:** runde-1b/jonas Bild 34
+- **Beleg:** renate Bild 21; runde-1b/jonas Bild 34
 - **Einordnung:** Der Baustein kommt aus Kante; dort zu beheben.
 - **Status:** offen
 
@@ -143,7 +145,7 @@ Wo nichts anderes steht, in frischer Sitzung nachgestellt. Belege unter `~/.cach
 - **Beleg:** runde-1b/jonas Bild 18, 21
 - **Status:** offen
 
-### Q1-11 „API-Schlüssel erzeugen“ bei Home Assistant erzeugt keinen
+### Q1-11 „API-Schlüssel anlegen“ bei Home Assistant erzeugt keinen
 
 - **Art, Stufe:** unverständlich, mittel
 - **Wo:** Jonas J5
