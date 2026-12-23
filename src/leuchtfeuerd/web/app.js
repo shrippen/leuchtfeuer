@@ -15,7 +15,9 @@ function render() {
   const page = PAGES[route];
   SAVERS = [];
   renderRestart();
-  $('#view').innerHTML = page.view();
+  const view = $('#view');
+  view.style.minHeight = view.offsetHeight + 'px'; // bis layoutGrids die Kacheln verteilt hat, sonst springt die Seite
+  view.innerHTML = page.view();
   page.bind();
   showSavebar();
   renderBottomNav();
