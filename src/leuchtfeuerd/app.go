@@ -77,9 +77,11 @@ type app struct {
 	mu       sync.Mutex
 	buttons  []buttonEvent
 	lastRadi int
-	presses  map[string]*pressState
-	listener map[int]func(kind string, data map[string]any)
-	nextL    int
+	// zuletzt gespielter Webradio-Stream, für "Weiter" (control.go)
+	lastStream Preset
+	presses    map[string]*pressState
+	listener   map[int]func(kind string, data map[string]any)
+	nextL      int
 }
 
 func newApp(cfg *shellConfig, st *store) *app {
@@ -165,6 +167,7 @@ func (a *app) RadioPlay(idx int) error {
 	}
 	a.mu.Lock()
 	a.lastRadi = idx
+	a.lastStream = set.Radio[idx]
 	a.mu.Unlock()
 	a.vol.SetMute(false)
 	a.pl.PlayURL("radio", set.Radio[idx].Name, set.Radio[idx].URL)
@@ -182,6 +185,9 @@ func (a *app) PlayStream(name, url, uuid string) error {
 	if strings.TrimSpace(name) == "" {
 		name = url
 	}
+	a.mu.Lock()
+	a.lastStream = Preset{Name: name, URL: url, UUID: uuid}
+	a.mu.Unlock()
 	a.vol.SetMute(false)
 	a.pl.PlayURL("radio", name, url)
 	if a.rb != nil {
@@ -193,7 +199,9 @@ func (a *app) PlayStream(name, url, uuid string) error {
 func (a *app) RadioStop() {
 	if k, _, _, _ := a.pl.Info(); k == "radio" {
 		a.pl.Stop()
+		return
 	}
+	a.src.Update("radio", "idle", nil) // auch eine Pause über die Player-Taste endet hier
 }
 
 func (a *app) RadioIndex() int { a.mu.Lock(); defer a.mu.Unlock(); return a.lastRadi }
@@ -298,11 +306,7 @@ func (a *app) Do(action string) error {
 		}
 		return a.RadioPlay(a.RadioIndex())
 	case "radio_next":
-		n := len(a.st.Snapshot().Radio)
-		if n == 0 {
-			return nil
-		}
-		return a.RadioPlay((a.RadioIndex() + 1) % n)
+		return a.stepRadio(1)
 	case "alarm_stop":
 		a.sch.StopAlarm()
 	case "alarm_snooze":

@@ -30,15 +30,6 @@ function viewOverview() {
   <h3 class="mono muted small" style="margin:1.6rem 0 .6rem">${T('SERVICES', 'DIENSTE')}</h3>
   <div class="grid kpis" id="c-svc"></div>`;
 }
-function nowHTML() {
-  const list = S.sources || [];
-  if (!list.length) return `<h3>${T('Now playing', 'Läuft gerade')}</h3><p>${T('Nothing is playing.', 'Es spielt nichts.')}</p>`;
-  return `<h3>${T('Now playing', 'Läuft gerade')}</h3><div class="list">${list.map(x => `<div class="item"><div>
-      <div class="t">${x.title ? esc(x.title) : srcName(x.name)}</div>
-      <div class="s">${srcName(x.name)}${x.artist ? ' · ' + esc(x.artist) : ''}${x.album ? ' · ' + esc(x.album) : ''} · ${stateLabel(x.state)}</div></div>
-      <div class="row">${x.muted ? `<span class="pill" data-state="pending">${T('paused (other source)', 'pausiert (andere Quelle)')}</span>` : ''}
-      ${x.name === 'bluetooth' ? `<button class="btn btn-outline btn-sm" data-btc="${x.state === 'playing' ? 'pause' : 'play'}" aria-label="${tt('Play/pause', 'Abspielen/Pause')}">${ico(x.state === 'playing' ? 'pause' : 'play')}</button><button class="btn btn-outline btn-sm" data-btc="next" aria-label="${tt('Next', 'Weiter')}">${ico('next')}</button>` : ''}</div></div>`).join('')}</div>`;
-}
 function warnHTML() {
   const w = [], c = S.clock || {}, u = S.update || {};
   if (c.checked && !c.error && !c.synced) w.push(T(`The speaker clock is off by ${Math.round(c.offsetMs / 1000)} s; alarms may ring at the wrong time.`, `Die Uhr des Lautsprechers geht ${Math.round(c.offsetMs / 1000)} s falsch; Wecker klingeln dann zur falschen Zeit.`));
@@ -148,10 +139,6 @@ async function announce(tone) {
   const missed = (r.failed || []).map(x => x.name).join(', ');
   if (missed) toast(tt('Not reached: ', 'Nicht erreicht: ') + missed, 'error');
 }
-function bindNow() {
-  $$('[data-btc]').forEach(b => b.onclick = () => act(() => api('/api/bluetooth/control', 'POST', { action: b.dataset.btc })));
-}
-
 // Übersicht und Anzeigen, die sich laufend ändern, ohne Eingabefelder zu stören
 function tickOverview() {
   const focus = document.activeElement;
@@ -163,7 +150,9 @@ function tickOverview() {
   const sig = JSON.stringify({ ...S, now: 0, buttons: 0, sys: { ...S.sys, uptimeSecs: Math.floor(S.sys.uptimeSecs / 60) } }) + (S.timers.map(t => t.remaining).join());
   if (sig === lastSig) return;
   lastSig = sig;
+  const held = heldControl(); // Player-Taste mit Tastaturfokus: nach dem Neuzeichnen dorthin zurück
   $('#view').innerHTML = viewOverview(); fillOverview();
+  holdControl(held);
 }
 
 PAGES.overview = { view: viewOverview, bind: fillOverview, tick: tickOverview, enter: () => { lastSig = ''; } };

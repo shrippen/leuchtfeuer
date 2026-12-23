@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log"
 	"os"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -202,6 +203,8 @@ func (m *mqttBridge) command(name, payload string) {
 		if hw.ring != nil {
 			m.ringCommand(payload)
 		}
+	default:
+		m.controlCommand(name, payload)
 	}
 	m.publishState()
 }
@@ -220,6 +223,51 @@ func (m *mqttBridge) onEvent(kind string, data map[string]any) {
 		m.publishState()
 	default:
 		m.publishState()
+	}
+}
+
+// ---- Player-Tasten (control.go) ----
+
+// Beschriftung und Symbol der Player-Tasten in Home Assistant.
+var controlButtons = map[string][2]string{
+	ctlPlay:     {"Weiter", "mdi:play"},
+	ctlPause:    {"Pause", "mdi:pause"},
+	ctlNext:     {"Nächster", "mdi:skip-next"},
+	ctlPrevious: {"Zurück", "mdi:skip-previous"},
+}
+
+// discoverControls legt die Tasten an; verfügbar sind sie nur, wenn die Quelle im Vordergrund sie kann.
+func (m *mqttBridge) discoverControls(put func(comp, obj string, cfg map[string]any)) {
+	for _, c := range controlNames {
+		put("button", "source_"+c, map[string]any{
+			"name": controlButtons[c][0], "icon": controlButtons[c][1],
+			"command_topic": m.base + "/control/set", "payload_press": c,
+			"availability_mode": "all",
+			"availability": []map[string]string{
+				{"topic": m.base + "/status"}, {"topic": m.base + "/control/" + c + "/available"},
+			},
+		})
+	}
+}
+
+func (m *mqttBridge) publishControls() {
+	s, _ := m.app.src.target("")
+	for _, c := range controlNames {
+		state := "offline"
+		if slices.Contains(s.Controls, c) {
+			state = "online"
+		}
+		m.publish("control/"+c+"/available", state, true)
+	}
+}
+
+// controlCommand: Thema <base>/control/set mit play, pause, next oder previous.
+func (m *mqttBridge) controlCommand(name, payload string) {
+	if name != "control" {
+		return
+	}
+	if err := m.app.Control("", payload); err != nil {
+		logf("MQTT-Player-Taste %s: %v", payload, err)
 	}
 }
 
@@ -327,6 +375,7 @@ func (m *mqttBridge) publishState() {
 	m.publish("source", src, true)
 	m.publish("title", stitle, true)
 	m.publish("artist", sartist, true)
+	m.publishControls()
 	m.publish("sleep_minutes", strconv.Itoa((a.sch.SleepRemaining()+59)/60), true)
 	m.publish("ring", m.ringState(), true)
 	ws := a.wifiFn()
@@ -358,7 +407,9 @@ func (m *mqttBridge) discover(prefix string) {
 		cfg["unique_id"] = "leuchtfeuer_" + m.id + "_" + obj
 		cfg["object_id"] = "leuchtfeuer_" + obj
 		cfg["device"] = dev
-		cfg["availability_topic"] = m.base + "/status"
+		if cfg["availability"] == nil {
+			cfg["availability_topic"] = m.base + "/status"
+		}
 		b, _ := json.Marshal(cfg)
 		m.mu.Lock()
 		c := m.c
@@ -400,6 +451,7 @@ func (m *mqttBridge) discover(prefix string) {
 	put("button", "chime", map[string]any{"name": "Gong", "command_topic": T("chime/press"), "icon": "mdi:bell-ring"})
 	put("button", "briefing", map[string]any{"name": "Briefing abspielen", "command_topic": T("briefing/press"), "icon": "mdi:weather-sunset-up"})
 	put("button", "voice", map[string]any{"name": "Sprachassistent zuhören", "command_topic": T("voice/press"), "icon": "mdi:microphone"})
+	m.discoverControls(put)
 	// Erweiterungen des Geräts; fehlt eine, wird ihre Entität entfernt (leere Konfiguration)
 	drop := func(comp, obj string) {
 		m.mu.Lock()

@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"net/http"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -35,6 +36,11 @@ type sourceInfo struct {
 	Album  string    `json:"album"`
 	Since  time.Time `json:"since"`
 	Muted  bool      `json:"muted"`
+
+	Controls []string `json:"controls"`        // Player-Tasten, die die Quelle gerade kann (control.go)
+	Cover    string   `json:"cover,omitempty"` // Schlüssel des Titelbilds (cover.go)
+	art      coverImage
+	want     string // Adresse des Bilds, das gerade geholt wird
 }
 
 type SourceLimit struct {
@@ -72,6 +78,8 @@ type sourceHub struct {
 	releaseAt   time.Time
 	spotifyConn time.Time
 	procRoot    string
+
+	coverRT http.RoundTripper // Abruf der Titelbilder; nil: Standard, in Tests nachgebildet
 }
 
 func newSourceHub(a *app) *sourceHub {
@@ -82,6 +90,7 @@ func (h *sourceHub) settings() SourceSettings { return h.a.st.Snapshot().Sources
 
 // List liefert alle bekannten Quellen (spielende zuerst).
 func (h *sourceHub) List() []sourceInfo {
+	stations := len(h.a.st.Snapshot().Radio)
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	var out []sourceInfo
@@ -90,6 +99,12 @@ func (h *sourceHub) List() []sourceInfo {
 			if s := h.s[n]; s != nil && s.State == st {
 				c := *s
 				c.Muted = h.a.mix != nil && h.a.mix.Muted(n)
+				if n == "radio" {
+					c.Controls = radioControls(st, stations)
+				}
+				if c.Controls == nil {
+					c.Controls = []string{}
+				}
 				out = append(out, c)
 			}
 		}
@@ -130,11 +145,7 @@ func (h *sourceHub) Update(name, state string, meta map[string]string) {
 		state = "idle"
 	}
 	h.mu.Lock()
-	s := h.s[name]
-	if s == nil {
-		s = &sourceInfo{Name: name, State: "idle"}
-		h.s[name] = s
-	}
+	s := h.entry(name)
 	prev := s.State
 	s.State = state
 	changed := prev != state
@@ -152,6 +163,7 @@ func (h *sourceHub) Update(name, state string, meta map[string]string) {
 	}
 	if state == "idle" && meta == nil {
 		s.Title, s.Artist, s.Album = "", "", ""
+		s.Cover, s.art, s.want = "", coverImage{}, ""
 	}
 	if prev != "playing" && state == "playing" {
 		s.Since = h.a.clock()
@@ -163,6 +175,16 @@ func (h *sourceHub) Update(name, state string, meta map[string]string) {
 	if changed {
 		h.a.emit("source", map[string]any{"name": name, "state": state})
 	}
+}
+
+// entry liefert den Eintrag der Quelle und legt ihn bei Bedarf an (h.mu gehalten).
+func (h *sourceHub) entry(name string) *sourceInfo {
+	s := h.s[name]
+	if s == nil {
+		s = &sourceInfo{Name: name, State: "idle"}
+		h.s[name] = s
+	}
+	return s
 }
 
 func (h *sourceHub) onChange(name string, playing bool) {
@@ -354,6 +376,7 @@ func (h *sourceHub) spotifyEvent(env map[string]string) {
 			}
 		}
 		h.Update("spotify", st, map[string]string{"title": env["NAME"], "artist": strings.Join(artists, ", "), "album": env["ALBUM"]})
+		h.spotifyCover(env["COVERS"])
 	case "volume_changed":
 		v, err := strconv.Atoi(env["VOLUME"])
 		h.mu.Lock()

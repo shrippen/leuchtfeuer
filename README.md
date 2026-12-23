@@ -39,7 +39,8 @@ The sound can also go to another sound card (HDMI, USB) or a **Bluetooth speaker
 Port 80 on the Invoke, 8080 elsewhere; optional HTTPS, [Kante](https://github.com/shrippen/Kante) design, English/German,
 live updates. A **setup assistant** asks for name, time zone, place, stations and Home Assistant on the first start.
 
-- **Now playing** (title and artist from Spotify, AirPlay, Bluetooth, Cast, web radio) and volume
+- **Now playing** (title and artist from Spotify, AirPlay, Bluetooth, Cast, web radio; cover art from AirPlay and Spotify),
+  pause, resume and skip where the source allows it (Bluetooth, web radio; Cast: pause and resume), and volume
 - **Web radio** with a **station search** (radio-browser.info) and favourites on buttons
 - **Alarms** (fade-in, snooze, radio, beeps or any stream address, not on public holidays, skip once, fade out), **timers**
   and a **sleep timer**

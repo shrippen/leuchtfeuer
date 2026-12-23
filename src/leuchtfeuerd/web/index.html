@@ -5,6 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Leuchtfeuer</title>
   <link rel="icon" type="image/svg+xml" href="favicon.svg">
+  <!-- als App auf den Startbildschirm; mit Anmeldung geholt, sonst leitet der Lautsprecher zur Anmeldeseite -->
+  <link rel="manifest" href="manifest.webmanifest" crossorigin="use-credentials">
   <link rel="stylesheet" href="kante/shrippen.css">
   <link rel="stylesheet" href="kante/fonts.css">
   <link rel="stylesheet" href="app.css">
@@ -35,6 +37,7 @@
   <nav class="bottom-nav" id="bnav" aria-label="Pages"></nav>
   <div class="toast-stack" id="toasts" aria-live="polite"></div>
   <script src="core.js"></script>
+  <script src="player.js"></script>
   <script src="roomeq.js"></script>
   <script src="dnsfields.js"></script>
   <script src="pages/overview.js"></script>

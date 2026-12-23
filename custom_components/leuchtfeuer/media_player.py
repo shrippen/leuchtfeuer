@@ -51,6 +51,14 @@ FEATURES = (
     | MediaPlayerEntityFeature.MEDIA_ANNOUNCE
 )
 
+# Player-Tasten, die nur erscheinen, wenn die Quelle sie meldet (sources[].controls)
+CONTROL_FEATURES = {
+    "play": MediaPlayerEntityFeature.PLAY,
+    "pause": MediaPlayerEntityFeature.PAUSE,
+    "next": MediaPlayerEntityFeature.NEXT_TRACK,
+    "previous": MediaPlayerEntityFeature.PREVIOUS_TRACK,
+}
+
 # Zustand des eigenen Players (player.state)
 _PLAYER_STATE = {
     "playing": MediaPlayerState.PLAYING,
@@ -113,12 +121,29 @@ class LeuchtfeuerMediaPlayer(LeuchtfeuerEntity, MediaPlayerEntity):
     """Der Lautsprecher als Media-Player."""
 
     _attr_name = None  # Gerätename
-    _attr_supported_features = FEATURES
     _attr_media_content_type = MediaType.MUSIC
     _attr_volume_step = VOLUME_STEP / 100
 
     def __init__(self, coordinator: LeuchtfeuerCoordinator) -> None:
         super().__init__(coordinator, "media_player")
+
+    @property
+    def supported_features(self) -> MediaPlayerEntityFeature:
+        features = FEATURES
+        for action in (active_source(self.status) or {}).get("controls") or []:
+            features |= CONTROL_FEATURES.get(action, MediaPlayerEntityFeature(0))
+        return features
+
+    @property
+    def media_image_hash(self) -> str | None:
+        return (active_source(self.status) or {}).get("cover") or None
+
+    async def async_get_media_image(self) -> tuple[bytes | None, str | None]:
+        """Das Titelbild liegt hinter der Anmeldung des Lautsprechers: mit dem API-Schlüssel holen."""
+        src = active_source(self.status)
+        if not src or not src.get("cover"):
+            return None, None
+        return await self.coordinator.client.get_cover(src["name"])
 
     @property
     def state(self) -> MediaPlayerState:
@@ -193,6 +218,22 @@ class LeuchtfeuerMediaPlayer(LeuchtfeuerEntity, MediaPlayerEntity):
 
     async def async_media_stop(self) -> None:
         await self._call(self.coordinator.client.radio_stop())
+
+    async def _control(self, action: str) -> None:
+        src = active_source(self.status) or {}
+        await self._call(self.coordinator.client.control(src.get("name") or "", action))
+
+    async def async_media_play(self) -> None:
+        await self._control("play")
+
+    async def async_media_pause(self) -> None:
+        await self._control("pause")
+
+    async def async_media_next_track(self) -> None:
+        await self._control("next")
+
+    async def async_media_previous_track(self) -> None:
+        await self._control("previous")
 
     async def async_select_source(self, source: str) -> None:
         try:

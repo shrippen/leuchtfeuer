@@ -204,7 +204,7 @@ func (w *webServer) newMux() *http.ServeMux {
 	})
 	mux.HandleFunc("/metrics", w.metrics)
 	for _, add := range []func(*http.ServeMux){
-		w.playRoutes, w.actionRoutes, w.soundRoutes, w.measureRoutes, w.briefingRoutes, w.optionRoutes,
+		w.playRoutes, w.playerRoutes, w.actionRoutes, w.soundRoutes, w.measureRoutes, w.briefingRoutes, w.optionRoutes,
 		w.peerRoutes, w.accessRoutes, w.deviceRoutes, w.outputRoutes, w.cmdRoutes, w.backupRoutes, w.updateRoutes,
 		w.groupRoutes,
 	} {

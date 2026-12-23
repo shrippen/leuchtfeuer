@@ -13,6 +13,9 @@ Announcements can go to all your speakers at once.
 - Announcements everywhere: the web interface offers "Here / Everywhere" once other speakers are added, the Home Assistant action `leuchtfeuer.announce` has `everywhere`, the API and MQTT take `targets`. No synchronous playback; speakers that are off are named, the others still play.
 - Raspberry Pi and other Linux computers: the setup assistant and Settings show the sound cards by what they are (headphone jack, HDMI, USB, HAT) and play a short test tone on each before you choose one. A card in use by PipeWire or PulseAudio and a missing card are explained.
 - Groups: several Leuchtfeuer speakers play the same music at the same time. Choose them under Speakers > Group; volume, alarms and announcements stay per room. A Raspberry Pi needs `snapclient` and `snapserver` for it (see the installation guide).
+- Player buttons: pause, resume, previous and next for Bluetooth and web radio, pause and resume for Cast, shown only where they work. Web interface, Home Assistant media player, MQTT and `POST /api/source/control`. Spotify, AirPlay, UPnP, Sendspin, Tidal and Snapcast have none: control them from the playing device.
+- Cover art for AirPlay and Spotify, in the web interface and in Home Assistant. For Spotify the speaker fetches the image over https from `i.scdn.co`.
+- The web interface can be added to the home screen.
 
 #### Fixed
 - New installations had no release signing key, so the web interface refused every update. A first installation now sets it.
@@ -29,6 +32,9 @@ Durchsagen gehen auf Wunsch an alle Lautsprecher zugleich.
 - Durchsagen überall: Die Weboberfläche bietet „Hier / Überall“, sobald andere Lautsprecher eingetragen sind, die Home-Assistant-Aktion `leuchtfeuer.announce` hat `everywhere`, API und MQTT nehmen `targets`. Ohne Gleichlauf; ausgeschaltete Lautsprecher werden genannt, die anderen spielen trotzdem.
 - Raspberry Pi und andere Linux-Rechner: Einrichtungsassistent und Einstellungen zeigen die Soundkarten verständlich (Kopfhörerbuchse, HDMI, USB, HAT) und spielen vor der Wahl auf jeder einen kurzen Testton. Eine von PipeWire oder PulseAudio belegte und eine fehlende Karte werden erklärt.
 - Gruppen: Mehrere Leuchtfeuer spielen gleichzeitig dieselbe Musik. Auswahl unter Lautsprecher > Gruppe; Lautstärke, Wecker und Durchsagen bleiben je Raum. Ein Raspberry Pi braucht dafür `snapclient` und `snapserver` (siehe Installationsanleitung).
+- Player-Tasten: Pause, Weiter, Zurück und Nächster bei Bluetooth und Webradio, Pause und Weiter bei Cast, nur wo sie wirken. In Weboberfläche, Home-Assistant-Mediaplayer, MQTT und `POST /api/source/control`. Spotify, AirPlay, UPnP, Sendspin, Tidal und Snapcast haben keine: Sie werden am abspielenden Gerät bedient.
+- Titelbilder bei AirPlay und Spotify, in der Weboberfläche und in Home Assistant. Bei Spotify holt der Lautsprecher das Bild per https von `i.scdn.co`.
+- Die Weboberfläche lässt sich auf den Startbildschirm legen.
 
 #### Behoben
 - Neue Installationen hatten keinen Signaturschlüssel, deshalb lehnte die Weboberfläche jedes Update ab. Die Erstinstallation trägt ihn jetzt ein.
