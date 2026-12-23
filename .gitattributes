@@ -7,3 +7,5 @@
 /AUDIT.md export-ignore
 /structure.baseline export-ignore
 /tools/structure-check.py export-ignore
+/tools/experiments export-ignore
+/planung/VERSUCHE.md export-ignore
