@@ -6,6 +6,7 @@ const net = require('net');
 const path = require('path');
 const { spawn } = require('child_process');
 
+const PORT = 8080; // im eigenen Netz-Namensraum immer frei
 const DIR = '.sitzung', SOCKET = path.join(DIR, 'socket'), LOG = 'actions.log';
 const LOCALE = { de: 'de-DE', en: 'en-US' };
 const TIMEZONE = 'Europe/Berlin'; // wie der Lautsprecher der Demo
@@ -44,17 +45,21 @@ function send(args) {
 
 // ---------------------------------------------------------------- Sitzung
 class Session {
-  constructor() { this.shots = 0; this.dialog = null; this.chooser = null; }
+  constructor() {
+    this.shots = Math.max(0, ...fs.readdirSync('.').map(f => +(/^shot-(\d+)\.png$/.exec(f) || [])[1] || 0)); // nach einem Neustart weiterzählen
+    this.dialog = null;
+    this.chooser = null;
+  }
 
   async start() {
-    const { QA_LANG: lang, QA_SIZE: size, QA_PORT: port, QA_TARGET: target } = process.env;
+    const { QA_LANG: lang, QA_SIZE: size, QA_TARGET: target } = process.env;
     const [width, height] = size.split('x').map(Number), phone = width < NARROW;
-    this.url = `http://127.0.0.1:${port}`;
-    this.demo = spawn(path.resolve(DIR, 'leuchtfeuerd'), ['-demo', path.resolve(DIR, 'world.json'), '-listen', `127.0.0.1:${port}`], {
-      env: { PATH: process.env.PATH, HOME: path.resolve(DIR, 'home'), TMPDIR: path.resolve(DIR), DEMO_LANG: lang, LEUCHTFEUER_TARGET: target }, stdio: 'ignore',
+    this.url = `http://127.0.0.1:${PORT}`;
+    this.demo = spawn(path.resolve(DIR, 'leuchtfeuerd'), ['-demo', path.resolve(DIR, 'world.json'), '-listen', `127.0.0.1:${PORT}`], {
+      cwd: DIR, env: { PATH: '/nichts', HOME: path.resolve(DIR, 'home'), TMPDIR: path.resolve(DIR, 'tmp'), DEMO_LANG: lang, LEUCHTFEUER_TARGET: target }, stdio: 'ignore',
     });
     await this.waitForDemo();
-    this.browser = await require('playwright').chromium.launch({ args: ['--lang=' + LOCALE[lang]], env: { ...process.env, LANGUAGE: lang } }); // auch für Uhrzeit- und Datumsfelder
+    this.browser = await require('playwright').chromium.launch({ args: ['--lang=' + LOCALE[lang]], env: { ...process.env, LANGUAGE: lang, TMPDIR: path.resolve(DIR, 'tmp') } }); // auch für Uhrzeit- und Datumsfelder
     this.context = await this.browser.newContext({ viewport: { width, height }, locale: LOCALE[lang], timezoneId: TIMEZONE, isMobile: phone, hasTouch: phone, acceptDownloads: true });
     await this.context.route(u => u.origin !== this.url, r => { log('VORFALL Zugriff nach außen gesperrt: ' + r.request().url()); return r.abort(); });
     this.context.on('page', p => this.watch(p));
@@ -95,7 +100,7 @@ class Session {
     // Eine Rückfrage hält die Seite an, bis sie beantwortet ist: nicht auf das Ende der Aktion warten
     const asked = new Promise(r => { const t = setInterval(() => { if (this.dialog) { clearInterval(t); r(''); } }, 50); setTimeout(() => clearInterval(t), 5000); });
     const text = cmd === 'dialog' ? await COMMANDS.dialog(this, ...a) : await Promise.race([COMMANDS[cmd](this, ...a), asked]);
-    if (!['shot', 'tree', 'find', 'stop'].includes(cmd)) await this.settle();
+    if (!['shot', 'tree', 'find', 'ping', 'api', 'stop'].includes(cmd)) await this.settle();
     return (text || 'ok') + this.notes();
   }
 
@@ -134,6 +139,7 @@ const COMMANDS = {
   },
   async upload(s, file) {
     if (!s.chooser) return 'Es ist keine Dateiauswahl offen.';
+    if (path.relative('.', path.resolve(file)).startsWith('..')) return 'Nur Dateien aus dem Arbeitsordner.';
     await s.chooser.setFiles(path.resolve(file));
     s.chooser = null;
     return '';
@@ -147,6 +153,8 @@ const COMMANDS = {
   },
   text: (s, role, name, ...words) => byName(s, role, name).fill(words.join(' ')),
   focus: s => s.page.evaluate(() => { const e = document.activeElement; return e === document.body ? 'nichts' : `${e.getAttribute('role') || e.tagName.toLowerCase()}: ${e.getAttribute('aria-label') || (e.labels && e.labels[0] ? e.labels[0].innerText : e.innerText) || ''}`; }),
+  ping: () => 'läuft',
+  api: (s, p) => s.page.request.get(s.url + p).then(r => r.text()), // nur für tests/qa_test.sh
   stop: () => 'Sitzung beendet',
 };
 
@@ -161,6 +169,7 @@ async function serve() {
   let last = Promise.resolve(); // ein Befehl nach dem anderen
   net.createServer({ allowHalfOpen: true }, c => {
     let inp = '';
+    c.on('error', () => {}); // Der Aufruf wurde abgebrochen, die Sitzung läuft weiter
     c.on('data', d => { inp += d; });
     c.on('end', () => {
       last = last.then(async () => {

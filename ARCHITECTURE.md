@@ -29,7 +29,7 @@ Linux).
 | `device/src/` | The audio plug-ins in C: equalizer, the tap for the visualizer, the output into a pipe for groups, two shims. |
 | `targets/<id>/` | The device's part: its hook functions (`target.sh`), audio output, own services, packaging, optional modules (Tidal, AirPlay 2). `generic/image/` is the setup of the Raspberry Pi image, which runs before Leuchtfeuer is installed. |
 | `custom_components/leuchtfeuer/` | The Home Assistant integration (installed through HACS). |
-| `tools/`, `build.sh`, `scripts/` | Building each program (`build-*.sh`, Docker toolchains), the release package, Kante sync, the structure check (synced copy); assembling and checking an installation. The Invoke's tools for flashing and backup lie here too, beside the shared ones. |
+| `tools/`, `build.sh`, `scripts/` | Building each program (`build-*.sh`, Docker toolchains), the release package, Kante sync, the structure check (synced copy); assembling and checking an installation; the hidden session for QA rounds (`qa-session.sh`, `qactl.js`). The Invoke's tools for flashing and backup lie here too, beside the shared ones. |
 | `flash.sh`, `install.sh`, `uninstall.sh` | Flashing the Invoke step by step with the tools from `tools/` and `scripts/`; installing on and removing from the Invoke over the network. An exception at the top level, where the guides point; `generic` has `targets/generic/setup.sh`, and `docs/get.sh`, the public one-command installer that fetches and checks the package, installs the programs and starts `setup.sh`. |
 | `tests/` | Everything that runs without a speaker (`run.sh`); Go tests lie beside their file. |
 | `demo/`, `docs/` | The demo world for screenshots; guides, the API, the landing page. |
