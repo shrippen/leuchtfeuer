@@ -1,7 +1,7 @@
 'use strict';
 // Seite „alarms“ der Weboberfläche: Aufbau, Bedienung und laufende Aktualisierung; trägt sich unten in PAGES ein.
 
-const timersHTML = () => S.timers.map(t => `<div class="item"><div><div class="t">${esc(t.name)}</div><div class="s">${fmtDur(t.remaining)}</div></div><button class="btn btn-outline btn-sm" data-tcancel="${t.id}">${ico('trash')}</button></div>`).join('');
+const timersHTML = () => S.timers.map(t => `<div class="item"><div><div class="t">${esc(t.name)}</div><div class="s">${fmtDur(t.remaining)}${t.paused ? ' · ' + T('paused', 'angehalten') : ''}</div></div><button class="btn btn-outline btn-sm" data-tcancel="${t.id}">${ico('trash')}</button></div>`).join('');
 // was nur für den nächsten Termin gilt und kein Feld hat, bleibt beim Speichern erhalten
 const keepOnce = (a = {}) => ({ skipDate: a.skipDate || '', move: a.move });
 const movedBtn = a => isMoved(a) ? `<button class="btn btn-outline btn-sm" data-amove="0" data-id="${esc(a.id)}">${T('Once at', 'Einmal um')} ${fmtTime(a.move.to)} ${T('— undo', '— zurücknehmen')}</button>` : '';

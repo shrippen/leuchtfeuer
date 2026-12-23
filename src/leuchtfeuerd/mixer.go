@@ -27,7 +27,7 @@ import (
 // senkt laute Quellen dauerhaft ab, damit alle etwa gleich laut sind.
 
 // sourceNames sind die Quellen mit eigenem Softvol-Regler (Empfänger und Radio).
-var sourceNames = []string{"spotify", "upnp", "cast", "airplay", "bluetooth", "sendspin", "tidal", "snapcast", "radio"}
+var sourceNames = []string{"spotify", "upnp", "cast", "airplay", "bluetooth", "sendspin", "tidal", "snapcast", "radio", groupSource}
 
 // allSourceNames sind alle Quellen, die spielen können: sourceNames plus die, die an den Reglern vorbeilaufen.
 var allSourceNames = append(append([]string{}, sourceNames...), "alarm", "announce", "briefing", "measure")
@@ -76,6 +76,7 @@ type mixSync struct {
 	kick    chan struct{}
 	muted   map[string]bool
 	duck    int            // dB, 0 = aus
+	only    string         // nur diese Quelle absenken ("" = alle); die Leitung einer Gruppe senkt nur ihren Raum ab
 	annPct  int            // Lautstärke der Durchsage in % des Reglerbereichs, 0 = wie "system"
 	trim    map[string]int // dauerhafte Absenkung je Quelle in dB
 	written map[string]int
@@ -155,6 +156,14 @@ func (x *mixSync) Duck(db int) {
 	x.Kick()
 }
 
+// DuckOnly beschränkt das Absenken auf eine Quelle ("" = alle).
+func (x *mixSync) DuckOnly(src string) {
+	x.mu.Lock()
+	x.only = src
+	x.mu.Unlock()
+	x.Kick()
+}
+
 // SetAnnounceLevel setzt die Lautstärke der nächsten Durchsage (0 = wie das Gerät).
 func (x *mixSync) SetAnnounceLevel(pct int) {
 	x.mu.Lock()
@@ -169,6 +178,9 @@ func (x *mixSync) target(src string) int {
 	defer x.mu.Unlock()
 	if x.muted[src] {
 		return 0
+	}
+	if x.only != "" && src != x.only {
+		return softvolForDB(x.trim[src])
 	}
 	return softvolForDB(x.duck + x.trim[src])
 }

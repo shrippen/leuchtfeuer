@@ -21,4 +21,6 @@ func (w *webServer) updateRoutes(mux *http.ServeMux) {
 		return a.uploadUpdate(r)
 	})
 	post("/api/update/rollback", func(r *http.Request) error { return rollbackUpdate() })
+	post("/api/update/dismiss", func(r *http.Request) error { return a.notice.Dismiss() })
+	post("/api/update/trust-key", func(r *http.Request) error { return a.trustPackageKey() })
 }

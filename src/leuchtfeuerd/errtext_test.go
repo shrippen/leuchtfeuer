@@ -74,3 +74,11 @@ func TestHTTPSFormBilingual(t *testing.T) {
 		}
 	}
 }
+
+// Mehrere Fehler, etwa je Mitglied einer Gruppe, ergeben eine Meldung mit genau einem Sprachtrenner.
+func TestJoinErrs(t *testing.T) {
+	err := errText("Nicht dabei: %v", "Not joined: %v", joinErrs([]error{peerErr("Bad", "nein / no"), errors.New("EOF")}))
+	if want := "Nicht dabei: Bad: nein; EOF / Not joined: Bad: no; EOF"; err.Error() != want {
+		t.Errorf("%q, erwartet %q", err, want)
+	}
+}

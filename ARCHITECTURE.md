@@ -17,28 +17,28 @@ Linux).
 
 | Path | Its one task |
 |---|---|
-| `src/leuchtfeuerd/` | The service on the speaker, one Go program, one file per topic: alarms and timers (`sched`), sources, briefing with calendar, announcements, sound, light ring, voice satellite, other speakers, updates, backup, HTTPS, access. |
+| `src/leuchtfeuerd/` | The service on the speaker, one Go program, one file per topic: alarms and timers (`sched`), sources, briefing with calendar, announcements, sound, light ring, voice satellite, other speakers, groups of speakers, updates, backup, HTTPS, access. |
 | `src/leuchtfeuerd/web.go`, `mqtt.go`, `bus.go`, `events.go` | The ways in: the HTTP API with the web interface (`web.go` builds the mux; each topic's addresses stand in `<topic>_api.go`), Home Assistant over MQTT, the local bus for the own receivers, the events of foreign receivers. |
 | `src/leuchtfeuerd/app.go` | The core's state, the small interfaces it works against (volume, player, LED), web radio (play, stop), the device's buttons (multiple press, button to action), and `Do`, which gives actions a name and runs them through the functions of the topics. |
 | `src/leuchtfeuerd/store.go`, `cfg.go` | The settings: the service's own (JSON) and the shell configuration the hook shares. Each section's `check()` sits in the file of its topic; `settings_api.go` maps a section of `PUT /api/settings` to its check. |
 | `src/leuchtfeuerd/target.go`, `target_<id>.go` | What a device provides: volume (required), and the extensions buttons, light ring, vendor sounds. The only Go files that know a device. |
-| `src/leuchtfeuerd/web/` | The web interface in the browser: `app.js` (frame: navigation, header, the tick that calls the open page), `core.js` (shared helpers, state, labels of the sources), `pages/<page>.js` (one file per page: view, handlers, its own tick, registered in `PAGES`), `roomeq.js` (analysis of the room measurement), `dnsfields.js` (the HTTPS fields of each DNS provider, from the service's table), login. `kante/` is a synced copy of the design system, never edited here. |
-| `src/castrecv/`, `src/btagent/` | The own receivers: Cast, and the Bluetooth agent (pairing, volume, media keys). |
+| `src/leuchtfeuerd/web/` | The web interface in the browser: `app.js` (frame: navigation, header, the tick that calls the open page), `core.js` (shared helpers, state, labels of the sources), `player.js` (the overview's now-playing card: cover art and player buttons), `pages/<page>.js` (one file per page: view, handlers, its own tick, registered in `PAGES`), `roomeq.js` (analysis of the room measurement), `dnsfields.js` (the HTTPS fields of each DNS provider, from the service's table), login. `kante/` is a synced copy of the design system, never edited here. |
+| `src/castrecv/`, `src/btagent/`, `src/sendspin/` | The own receivers: Cast, the Bluetooth agent (pairing, volume, media keys), and Sendspin for Music Assistant (C++ on the library sendspin-cpp, with its own small client of the local bus in `bus.cpp`). |
 | `src/lfbus/`, `src/wamp/`, `src/relsign/` | The client of the local bus; the client for the Invoke's vendor software; signing and checking a release. |
 | `device/leuchtfeuer/` | The shared part installed on the device: the hook (services, firewall, logs, updates, watchdog), the audio chain, one start script per receiver in `services/`, update and migration. |
-| `device/src/` | The audio plug-ins in C: equalizer, the tap for the visualizer, two shims. |
-| `targets/<id>/` | The device's part: its hook functions (`target.sh`), audio output, own services, packaging, optional modules (Tidal). |
+| `device/src/` | The audio plug-ins in C: equalizer, the tap for the visualizer, the output into a pipe for groups, two shims. |
+| `targets/<id>/` | The device's part: its hook functions (`target.sh`), audio output, own services, packaging, optional modules (Tidal, AirPlay 2). `generic/image/` is the setup of the Raspberry Pi image, which runs before Leuchtfeuer is installed. |
 | `custom_components/leuchtfeuer/` | The Home Assistant integration (installed through HACS). |
 | `tools/`, `build.sh`, `scripts/` | Building each program (`build-*.sh`, Docker toolchains), the release package, Kante sync, the structure check (synced copy); assembling and checking an installation. The Invoke's tools for flashing and backup lie here too, beside the shared ones. |
-| `install.sh`, `uninstall.sh` | Installing on and removing from the Invoke over the network. An exception at the top level, where the guides point; `generic` has `targets/generic/setup.sh`. |
+| `flash.sh`, `install.sh`, `uninstall.sh` | Flashing the Invoke step by step with the tools from `tools/` and `scripts/`; installing on and removing from the Invoke over the network. An exception at the top level, where the guides point; `generic` has `targets/generic/setup.sh`, and `docs/get.sh`, the public one-command installer that fetches and checks the package, installs the programs and starts `setup.sh`. |
 | `tests/` | Everything that runs without a speaker (`run.sh`); Go tests lie beside their file. |
 | `demo/`, `docs/` | The demo world for screenshots; guides, the API, the landing page. |
 
 ## Layers
 
 ```
- browser (web/)   Home Assistant            castrecv, btagent   librespot, shairport
-      │           (integration)   (MQTT)         │ src/lfbus          │
+ browser (web/)   Home Assistant            castrecv, btagent,  librespot, shairport
+      │           (integration)   (MQTT)    sendspin │ local bus      │
       ▼                │            │            ▼                    ▼
    web.go: HTTP API ◄──┘         mqtt.go      bus.go             events.go
       └───────────────────┬─────────┴────────────┴───────────────────┘

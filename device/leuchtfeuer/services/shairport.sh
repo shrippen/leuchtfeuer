@@ -6,7 +6,8 @@
 # requires: shairport-sync
 # default: on
 # uses: DEVICE_NAME
-# AirPlay-Empfänger (shairport-sync 5.6.3, AirPlay 1): iPhone, iPad und Mac spielen auf Leuchtfeuer. Ausgabe über ALSA
+# AirPlay-Empfänger (shairport-sync 5.6.3, AirPlay 1; mit dem Modul airplay2 AirPlay 2): iPhone, iPad und Mac spielen auf
+# Leuchtfeuer. Ausgabe über ALSA
 # "leuchtfeuer_airplay" (Quellen-Regler, dann wie alle Musikdienste), mDNS über das eingebaute tinysvcmdns,
 # bei Paketen des Systems über Avahi.
 # Abschalten: Weboberfläche (Einstellungen > Dienste) oder SERVICE_AIRPLAY="off" (alt: AIRPLAY="off"); dann startet der
@@ -34,7 +35,8 @@ sessioncontrol = {
 };
 metadata = {
   enabled = "yes";
-  include_cover_art = "no";
+  include_cover_art = "yes";
+  cover_art_cache_directory = "/dev/null/coverart";
   pipe_name = "${LEUCHTFEUER_RUN:-/run}/shairport-sync-metadata";
 };
 alsa = { output_device = "leuchtfeuer_airplay"; };

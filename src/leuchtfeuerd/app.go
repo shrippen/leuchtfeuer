@@ -41,8 +41,9 @@ type ledAPI interface {
 type app struct {
 	cfg     *shellConfig
 	st      *store
-	bus     *localBus  // eigene Programme (btagent, castrecv), bus.go
-	out     *outputMgr // Ausgabe der Tonkette (output.go)
+	bus     *localBus    // eigene Programme (btagent, castrecv), bus.go
+	out     *outputMgr   // Ausgabe der Tonkette (output.go)
+	spin    *sendspinHub // Empfänger für Music Assistant (sendspin.go)
 	vol     audioCtl
 	pl      playerCtl
 	led     ledAPI
@@ -56,11 +57,13 @@ type app struct {
 	eq      *eqWriter
 	brief   *briefing // Morgen-Briefing (briefing.go)
 	rb      *radioBrowser
-	meas    *measurer   // Raum einmessen (measure.go)
-	sounds  *soundStore // Klänge austauschen (sounds.go)
-	voice   *voiceSat   // Sprachassistent (voice.go)
-	peers   *peerHub    // andere Leuchtfeuer (peers.go)
-	logs    *logHub     // Protokolle live, Syslog, Aussetzer (logs.go)
+	meas    *measurer     // Raum einmessen (measure.go)
+	sounds  *soundStore   // Klänge austauschen (sounds.go)
+	voice   *voiceSat     // Sprachassistent (voice.go)
+	peers   *peerHub      // andere Leuchtfeuer (peers.go)
+	notice  *updateNotice // Update-Hinweis (notice.go), nil im Demo-Modus und in Tests
+	grp     *groupHub     // mehrere Lautsprecher spielen gemeinsam (group.go)
+	logs    *logHub       // Protokolle live, Syslog, Aussetzer (logs.go)
 	started time.Time
 	version string
 	// Netzverbindung nach außen (httpget.go)
@@ -77,9 +80,11 @@ type app struct {
 	mu       sync.Mutex
 	buttons  []buttonEvent
 	lastRadi int
-	presses  map[string]*pressState
-	listener map[int]func(kind string, data map[string]any)
-	nextL    int
+	// zuletzt gespielter Webradio-Stream, für "Weiter" (control.go)
+	lastStream Preset
+	presses    map[string]*pressState
+	listener   map[int]func(kind string, data map[string]any)
+	nextL      int
 }
 
 func newApp(cfg *shellConfig, st *store) *app {
@@ -88,6 +93,8 @@ func newApp(cfg *shellConfig, st *store) *app {
 	a.client = newWebClient()
 	a.bus = newLocalBus(a)
 	a.out = newOutputMgr(a)
+	a.grp = newGroupHub(a)
+	a.spin = newSendspinHub(a)
 	a.src = newSourceHub(a)
 	a.vol = hw.newVolume(a)
 	a.vol.OnChange(func() {
@@ -165,6 +172,7 @@ func (a *app) RadioPlay(idx int) error {
 	}
 	a.mu.Lock()
 	a.lastRadi = idx
+	a.lastStream = set.Radio[idx]
 	a.mu.Unlock()
 	a.vol.SetMute(false)
 	a.pl.PlayURL("radio", set.Radio[idx].Name, set.Radio[idx].URL)
@@ -182,6 +190,9 @@ func (a *app) PlayStream(name, url, uuid string) error {
 	if strings.TrimSpace(name) == "" {
 		name = url
 	}
+	a.mu.Lock()
+	a.lastStream = Preset{Name: name, URL: url, UUID: uuid}
+	a.mu.Unlock()
 	a.vol.SetMute(false)
 	a.pl.PlayURL("radio", name, url)
 	if a.rb != nil {
@@ -193,7 +204,9 @@ func (a *app) PlayStream(name, url, uuid string) error {
 func (a *app) RadioStop() {
 	if k, _, _, _ := a.pl.Info(); k == "radio" {
 		a.pl.Stop()
+		return
 	}
+	a.src.Update("radio", "idle", nil) // auch eine Pause über die Player-Taste endet hier
 }
 
 func (a *app) RadioIndex() int { a.mu.Lock(); defer a.mu.Unlock(); return a.lastRadi }
@@ -298,11 +311,7 @@ func (a *app) Do(action string) error {
 		}
 		return a.RadioPlay(a.RadioIndex())
 	case "radio_next":
-		n := len(a.st.Snapshot().Radio)
-		if n == 0 {
-			return nil
-		}
-		return a.RadioPlay((a.RadioIndex() + 1) % n)
+		return a.stepRadio(1)
 	case "alarm_stop":
 		a.sch.StopAlarm()
 	case "alarm_snooze":

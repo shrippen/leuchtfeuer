@@ -13,8 +13,43 @@ For the **Harman Kardon Invoke** there is a separate guide, because it needs a h
   `armv7`, with a speaker or amplifier on a sound card (3.5 mm, HDMI, USB DAC, I²S HAT). Network, preferably wired or good
   Wi-Fi.
 - **The package:** from the [releases](https://github.com/shrippen/leuchtfeuer/releases); nothing to build.
-- **Receivers** come from your distribution (see step 3); Leuchtfeuer brings its own web interface, Cast receiver and
+- **Receivers** come from your distribution (see step 3); Leuchtfeuer brings its web interface, Spotify, Sendspin and Cast receivers and
   Bluetooth agent.
+
+## Raspberry Pi without screen and keyboard
+
+For a Raspberry Pi 2 or newer there is an image: Raspberry Pi OS Lite that sets itself up over the phone.
+
+1. Build it on a Linux PC: `sudo tools/make-pi-image.sh arm64` (Raspberry Pi 3 or newer; `armhf` for the 2). It needs `mtools`,
+   `xz` and about 4 GB of space.
+2. Write `dist/leuchtfeuer-pi-<version>-arm64.img.xz` to a card of 8 GB or more, e.g. with the
+   [Raspberry Pi Imager](https://www.raspberrypi.com/software/) ("Use custom"), and start the Raspberry Pi with it.
+3. After about three minutes connect the phone to the Wi-Fi **Leuchtfeuer-XXXX**, password `leuchtfeuer`. The setup page opens by
+   itself, otherwise go to `http://10.42.0.1/`. With a network cable open `http://leuchtfeuer.local/` instead.
+4. Choose your Wi-Fi, a name and a password for the web interface. The speaker then loads the newest Leuchtfeuer, checks its
+   signature and installs it, in about ten minutes. Go on at `http://leuchtfeuer.local:8080/`; the sound card is under
+   Settings > Output.
+
+- The password of the setup Wi-Fi stands in this guide, so somebody nearby could listen while you type. If that bothers you, use
+  a cable, or change it in `leuchtfeuer.txt` on the card before the first start.
+- The setup Wi-Fi closes after ten minutes without use and opens again after another try with the known network. Later it
+  only comes when the speaker starts and finds no network (new router, moved house), and then the page wants the password of the
+  web interface.
+- Without a cable, if the installation fails three times, the setup Wi-Fi comes back so that you can choose another network with internet access.
+- There is no login over SSH. `user-data` and `network-config` on the card (cloud-init) can set up a user and your Wi-Fi.
+
+## The short way (Debian 12, Raspberry Pi OS 12 or newer)
+
+```sh
+curl -fsSL https://shrippen.github.io/leuchtfeuer/get.sh | sudo sh
+```
+
+The script picks the package for your device, checks its signature, asks for the name and the sound card, installs the programs
+for playback and the receivers, and starts Leuchtfeuer. Run it again to update; settings stay. Then go to
+[First start](#4-first-start). To read it first: [get.sh](get.sh). Without questions:
+`… | sudo sh -s -- --name Kitchen --card Headphones`.
+
+Steps 1 to 3 are the same by hand, for other distributions too.
 
 ## 1. Get the package
 
@@ -28,8 +63,9 @@ sha256sum -c leuchtfeuer-*-generic-arm64.tar.gz.sha256
 
 ### Or build it yourself
 
-Needs `git`, Go ≥ 1.22 and a C compiler for the device (`cc` on the device itself, or a cross compiler:
-`aarch64-linux-gnu-gcc` for `arm64`, `arm-linux-gnueabihf-gcc` for `armv7`).
+Needs a 64-bit computer (x86-64 or ARM) with `git`, `curl`, `make`, `cmake`, `python3`, Docker (for librespot),
+Go ≥ 1.22 and a C compiler for the device (`cc` for the computer itself, or a cross compiler: `aarch64-linux-gnu-gcc` for
+`arm64`, `arm-linux-gnueabihf-gcc` for `armv7`).
 
 ```sh
 git clone https://github.com/shrippen/leuchtfeuer.git && cd leuchtfeuer
@@ -70,29 +106,33 @@ sudo systemctl disable --now shairport-sync gmediarender snapclient
 
 | Receiver | Program | Notes |
 |---|---|---|
-| Spotify Connect | `librespot` | needs Spotify Premium; no package in Debian and Raspberry Pi OS, see below |
-| AirPlay 1 | `shairport-sync` | |
+| Spotify Connect | `librespot`, part of the package | needs Spotify Premium |
+| AirPlay 1 | `shairport-sync` | AirPlay 2 as a module, see below |
 | UPnP / DLNA | `gmediarender` (gmrender-resurrect) | |
 | Snapcast | `snapclient` | off by default; set `SNAPCAST_SERVER` |
-| Sendspin (Music Assistant) | `sendspin-player` from [sendspin-go](https://github.com/Sendspin/sendspin-go/releases) | put it into `/opt/leuchtfeuer/bin/` |
+| Sendspin (Music Assistant) | `sendspin-player`, part of the package | Music Assistant finds the speaker by itself; if not, set `SENDSPIN_SERVER` |
 | Cast (for Music Assistant, Home Assistant, VLC) | `castrecv`, part of the package | |
-| Bluetooth A2DP | the system's `bluetoothd` and bluez-alsa (`sudo apt install bluez bluez-alsa-utils`) | switch on in Settings > Services; Leuchtfeuer adds its agent |
+| Bluetooth A2DP | the system's `bluetoothd` and bluez-alsa (`sudo apt install bluez bluez-alsa-utils`) | switch off its own playback (`sudo systemctl disable --now bluealsa-aplay`), then switch Bluetooth on in Settings > Services; Leuchtfeuer adds its agent |
 
-#### Spotify Connect
+### AirPlay 2 (optional module)
 
-Debian and Raspberry Pi OS have no `librespot` package. Until Leuchtfeuer brings it, build it yourself. This needs Rust ≥ 1.85,
-so Debian 13 (trixie) or newer; on older systems install Rust with [rustup](https://rustup.rs) instead of the `cargo` package:
+The receiver of Debian and Raspberry Pi OS speaks AirPlay 1: one speaker at a time. With the module an iPhone or a Mac
+groups Leuchtfeuer with HomePods, Apple TVs and other AirPlay 2 speakers. It runs on Debian 12 or newer, not on the Invoke.
+You build it yourself, on any PC with Docker:
 
 ```sh
-sudo apt install git cargo build-essential
-git clone --depth 1 --branch v0.8.0 https://github.com/librespot-org/librespot.git && cd librespot
-curl -fsSL https://raw.githubusercontent.com/shrippen/leuchtfeuer/main/tools/patches/librespot-fixed-volume.patch | git apply
-cargo build --release --locked --no-default-features --features "rustls-tls-webpki-roots,with-libmdns"
-sudo install target/release/librespot /opt/leuchtfeuer/bin/
+tools/make-airplay2-module.sh arm64      # or armv7 (32-bit system), amd64 -> dist/leuchtfeuer-airplay2-<version>-arm64.tar.gz
+# on the device:
+sudo sh /opt/leuchtfeuer/setup.sh --module leuchtfeuer-airplay2-<version>-arm64.tar.gz
+sudo sh /opt/leuchtfeuer/setup.sh --remove-module airplay2                # back to AirPlay 1
 ```
 
-The patch keeps the volume from being applied twice. On a small device the build takes long; a stronger computer of the
-same architecture works too.
+- The module brings [Shairport Sync](https://github.com/mikebrady/shairport-sync) with AirPlay 2 and its clock service
+  [nqptp](https://github.com/mikebrady/nqptp). nqptp needs the UDP ports 319 and 320 for itself.
+- With `FIREWALL="on"`, AirPlay 2 also needs the ports Linux picks by itself: put `tcp 32768:60999` and `udp 32768:60999`
+  into `/opt/leuchtfeuer/ports.local`. That opens every program listening there; take the lines out again with the module.
+- FFmpeg, OpenSSL and other libraries are built in, so the system's updates do not reach them. To get them, run
+  `git pull` and build and add the module again from time to time.
 
 ### Tidal Connect (optional module, ARM only)
 
@@ -119,9 +159,30 @@ HTTPS goes through a current curl with mbedTLS, its own TLS uses OpenSSL 1.0.2u 
 stays off), FFmpeg 3.4.13 is built without network and TLS. The program itself cannot be updated; it listens on port
 2019/tcp in your network.
 
+### Groups: the same music in several rooms
+
+Several Leuchtfeuer speakers can play the same music at the same time. Every speaker needs `snapclient`, the one that
+leads also `snapserver`. Their own system services are not needed and would occupy the sound card:
+
+```sh
+sudo apt install snapclient snapserver
+sudo systemctl disable --now snapclient snapserver
+```
+
+Add the other speakers under **Speakers**, choose them in the card **Group** and press **Play together**. A Raspberry Pi
+leads before an Invoke; between equals, the speaker you are using leads.
+
+- What plays on the leading speaker plays on all of them, about one second later. Web radio, Spotify, AirPlay and the
+  other sources go to the leading speaker.
+- Volume, alarms, timers, announcements and the briefing stay per room. An alarm, a timer or the briefing on the leading
+  speaker ends its web radio, and with it the group's; a station after a briefing you started yourself plays in all rooms.
+- The other speakers must reach the leading one on TCP port 1714 and on its web interface. The stream is not encrypted.
+- The group lasts until you dissolve it or the leading speaker restarts. If the leading speaker is unreachable for a
+  minute, the others play on their own again.
+
 ## 4. First start
 
-Open `http://<device>:8080/` and sign in. A fresh installation starts with the **setup assistant**: name, time zone and
+Open `http://<device>:8080/` and sign in. A fresh installation starts with the **setup assistant**: name, sound card (play a test tone on each and choose the one you hear; also later under Settings > Speaker & output), time zone and
 public holidays, the place for the weather, a few web radio stations and whether you use Home Assistant. After that the
 device appears under its name in Spotify, AirPlay, UPnP apps and Music Assistant.
 
@@ -133,13 +194,14 @@ interface runs:
 | Setting | Meaning |
 |---|---|
 | `ALSA_CARD` | sound card for output and volume (number or name from `aplay -l`) |
-| `ALSA_OUTPUT` | set to `"pipewire"` or `"pulse"` when a sound server holds the card (desktop systems) |
+| `ALSA_OUTPUT` | set to `"pipewire"` or `"pulse"` when a sound server holds the card (desktop systems); applies to the "Built-in output" only, after a restart |
 | `WEB_PORT`, `WEB_TLS` | port of the web interface; HTTPS: `on` (own certificate) or `acme` (Let's Encrypt, `ACME_*`, see `config.example`; also System > HTTPS) |
 | `WIFI_IFACE` | network interface (empty = the one of the default route) |
 | `SERVICE_<NAME>` | which receivers run (also in Settings > Services) |
 | `SNAPCAST_SERVER`, `SENDSPIN_SERVER` | servers when they are not found automatically |
 | `FIREWALL` | `on` builds an iptables chain for the switched-on services (off by default) |
-| `UPDATE_PUBKEY` | release signing key for updates from the web interface |
+| `UPDATE_PUBKEY` | release signing key for updates from the web interface (set on a first installation) |
+| `LEUCHTFEUER_UPDATE_CHECK` | `0` switches the update hint off (also in Settings > Backup & update) |
 
 After changing the file: `sudo systemctl restart leuchtfeuer`.
 
@@ -150,6 +212,7 @@ Assistant integration in [HOMEASSISTANT.md](HOMEASSISTANT.md).
 
 - **Update:** download a newer package and run its `setup.sh` again; settings, keys and pairings stay. With a release signing
   key (`UPDATE_PUBKEY`) Settings > Backup & update can install signed packages and rolls a failing update back by itself.
+  An installation without the key offers the one from its package there, with its fingerprint, to confirm.
 - **Uninstall:** `sudo sh /opt/leuchtfeuer/setup.sh --uninstall` (settings stay), `--purge` deletes them too.
 
 ## Troubleshooting
@@ -158,7 +221,7 @@ Assistant integration in [HOMEASSISTANT.md](HOMEASSISTANT.md).
 |---|---|
 | Web interface does not open | `systemctl status leuchtfeuer`; is the port (`WEB_PORT`) taken or blocked by a firewall? |
 | A receiver says "not installed" | its program is missing (table in step 3); install it, it starts within 30 s |
-| No sound | `aplay -l` shows the card; `ALSA_CARD` set to it? A sound server holds the card: `ALSA_OUTPUT="pipewire"` |
+| No sound | Settings > Speaker & output: play the test tone and choose the card you hear. No card listed: a HAT needs its `dtoverlay` line in `/boot/firmware/config.txt`, then reboot. `ALSA_CARD` sets the card of the default output and volume. A sound server holds the card: switch the output to "Built-in output", set `ALSA_OUTPUT="pipewire"` (or `"pulse"`) in `config` and restart Leuchtfeuer; if it is already set, choose the card in the sound server |
 | Logs | `/opt/leuchtfeuer/log/` and `/opt/leuchtfeuer/hook.log`, or Settings > Services > Log, or `journalctl -u leuchtfeuer` |
 | Spotify stays silent, the web interface says the account is not allowed | Spotify refuses some accounts, especially new ones ([librespot #1649](https://github.com/librespot-org/librespot/issues/1649)). Leuchtfeuer cannot change that; use AirPlay or Bluetooth |
 | Not found in apps | mDNS between Wi-Fi and LAN (see [INVOKE.md](INVOKE.md#discovery-across-wi-fi--lan), same for every device) |

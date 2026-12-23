@@ -1,0 +1,141 @@
+package main
+
+import (
+	"net/http"
+	"sync"
+	"time"
+)
+
+// Sendspin (Music Assistant): Der Empfänger src/sendspin meldet sich über den lokalen Bus (POST /sendspin), sobald sich
+// etwas ändert und sonst alle 20 s. leuchtfeuerd lädt damit per mDNS die Server ein (_sendspin._tcp) und zeigt in der
+// Weboberfläche die Kopplung:
+//
+//	Server will koppeln ──► "code" (6 Ziffern, im Server eintippen) ──► gekoppelt
+//	nach zu vielen falschen Codes:  "asked" ──[Erlauben]──► "code"
+//
+// Ohne Kopplung spielt der Lautsprecher auch, ebenso verschlüsselt; gekoppelt weiß der Server, mit wem er spricht.
+
+const (
+	sendspinGone = time.Minute // so lange gilt die letzte Meldung
+
+	sendspinAllow  = "allow"
+	sendspinCancel = "cancel"
+)
+
+type sendspinReport struct {
+	Port      int    `json:"port,omitempty"` // Port für Server, 0 = der Empfänger verbindet sich selbst (SENDSPIN_SERVER)
+	Connected bool   `json:"connected"`
+	Paired    bool   `json:"paired"`
+	Server    string `json:"server"`
+	Pairing   string `json:"pairing"` // "" | asked | code | failed
+	Code      string `json:"code"`    // Kopplungscode, solange pairing = code
+}
+
+type sendspinHub struct {
+	a        *app
+	mu       sync.Mutex
+	last     sendspinReport
+	seen     time.Time
+	announce func(port int) (stop func()) // mDNS (peers.go); nil bis Run: vorher kennt der Dienst seine Kennung nicht
+	stop     func()                       // laufende Anmeldung
+	port     int                          // ihr Port, 0 = keine
+}
+
+func newSendspinHub(a *app) *sendspinHub {
+	return &sendspinHub{a: a}
+}
+
+// busReport: POST /sendspin am lokalen Bus.
+func (h *sendspinHub) busReport(r *http.Request) error {
+	var v sendspinReport
+	if err := decode(r, &v); err != nil {
+		return err
+	}
+	h.Report(v)
+	return nil
+}
+
+// Report nimmt eine Meldung des Empfängers an.
+func (h *sendspinHub) Report(r sendspinReport) {
+	h.mu.Lock()
+	changed := h.last != r
+	h.last, h.seen = r, h.a.clock()
+	h.apply(r.Port)
+	h.mu.Unlock()
+	if changed {
+		h.a.emit("sendspin", nil)
+	}
+}
+
+// Status liefert den letzten Stand; leer, wenn der Empfänger nicht (mehr) läuft.
+func (h *sendspinHub) Status() sendspinReport {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if h.expired() {
+		return sendspinReport{}
+	}
+	return h.last
+}
+
+// tick räumt nach einem beendeten Empfänger auf: mDNS abmelden, Quelle nicht länger als spielend führen.
+func (h *sendspinHub) tick() {
+	h.mu.Lock()
+	gone := h.expired() && h.last != (sendspinReport{})
+	if gone {
+		h.last = sendspinReport{}
+		h.apply(0)
+	}
+	h.mu.Unlock()
+	if gone {
+		h.a.src.Update("sendspin", "idle", nil)
+	}
+}
+
+// Run beginnt mit den mDNS-Anmeldungen; die nächste Meldung des Empfängers löst die erste aus.
+func (h *sendspinHub) Run(p *peerHub) {
+	h.mu.Lock()
+	h.announce = p.AnnounceSendspin
+	h.mu.Unlock()
+	for range time.Tick(10 * time.Second) {
+		h.tick()
+	}
+}
+
+// expired und apply: nur unter mu aufrufen.
+func (h *sendspinHub) expired() bool { return h.a.clock().Sub(h.seen) > sendspinGone }
+
+// apply gleicht die mDNS-Anmeldung an den Port an (0 = keine).
+func (h *sendspinHub) apply(port int) {
+	if port == h.port || h.announce == nil {
+		return
+	}
+	if h.stop != nil {
+		h.stop()
+		h.stop = nil
+	}
+	if h.port = port; port > 0 {
+		h.stop = h.announce(port)
+	}
+}
+
+// Pair gibt die Entscheidung des Nutzers an den Empfänger weiter.
+func (h *sendspinHub) Pair(action string) error {
+	if action != sendspinAllow && action != sendspinCancel {
+		return errText("allow oder cancel", "allow or cancel")
+	}
+	if h.Status().Pairing == "" {
+		return errText("keine Kopplung offen", "no pairing in progress")
+	}
+	h.a.bus.Publish("sendspin-pairing", map[string]string{"action": action})
+	return nil
+}
+
+func (w *webServer) sendspinRoutes(mux *http.ServeMux) {
+	postRoute(mux)("/api/sendspin/pairing", func(r *http.Request) error {
+		var v struct{ Action string }
+		if err := decode(r, &v); err != nil {
+			return err
+		}
+		return w.app.spin.Pair(v.Action)
+	})
+}

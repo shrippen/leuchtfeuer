@@ -2,21 +2,18 @@
 # title: Sendspin
 # group: sendspin
 # process: sendspin-player
-# ports:
+# ports: tcp 8928
 # requires: sendspin-player
 # default: on
 # uses: DEVICE_NAME SENDSPIN_SERVER
-# Sendspin-Player (sendspin-go) für Music Assistant. Der Player verbindet sich selbst zum
-# Server; mit SENDSPIN_SERVER in $LEUCHTFEUER_DIR/config fest "host:8927" (mDNS-Suche klappt über manche
-# Router zwischen WLAN und LAN nicht), sonst mDNS. Ausgabe über das ALSA-Standardgerät, das asound-music.conf mit
-# LEUCHTFEUER_SRC=sendspin auf "leuchtfeuer_sendspin" (Quellen-Regler) legt; höchstens 48 kHz/24 bit anbieten (DSP läuft mit 48 kHz, spart Resampling).
+# Sendspin-Empfänger für Music Assistant (src/sendspin, verschlüsselt). leuchtfeuerd lädt den Server per mDNS ein, er
+# verbindet sich mit Port 8928. Findet er den Lautsprecher nicht (mDNS kommt nicht durch jeden Router), verbindet sich
+# der Lautsprecher mit SENDSPIN_SERVER="host:8927" in $LEUCHTFEUER_DIR/config selbst. Ausgabe über "leuchtfeuer_sendspin"
+# (Quellen-Regler); die Lautstärke führt leuchtfeuerd (lokaler Bus). Schlüssel und Kopplungen: sendspin/state.json.
 D=${LEUCHTFEUER_DIR:-/data/leuchtfeuer}; PATH=$D/bin:$PATH
 . $D/config 2>/dev/null
 NAME=${DEVICE_NAME:-${LEUCHTFEUER_NAME:-Leuchtfeuer}}
-export ALSA_CONFIG=$D/asound-music.conf LEUCHTFEUER_SRC=sendspin
-export HOME=$D/sendspin
-mkdir -p "$HOME"
-cd "$HOME" || exit 1
-SERVER=""; [ -n "$SENDSPIN_SERVER" ] && SERVER="--server $SENDSPIN_SERVER"
-exec sendspin-player --daemon --name "$NAME" $SERVER \
-  --max-sample-rate 48000 --max-bit-depth 24
+export ALSA_CONFIG=$D/asound-music.conf
+mkdir -p "$D/sendspin" && chmod 700 "$D/sendspin"
+exec sendspin-player --name "$NAME" --device leuchtfeuer_sendspin --server "$SENDSPIN_SERVER" \
+  --state "$D/sendspin/state.json" --version-info "$(cat "$D/VERSION" 2>/dev/null)"

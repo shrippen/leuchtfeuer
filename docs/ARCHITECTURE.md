@@ -12,14 +12,14 @@ Leuchtfeuer is device-independent; what one device needs on top lives in one pla
 
 | Layer | Shared | Device-specific |
 |---|---|---|
-| leuchtfeuerd | everything; volume is the only thing a target must provide | `src/leuchtfeuerd/target_<id>.go`: volume driver, extensions **buttons** and **ring** (light ring), vendor sounds, mixer card, temperature, Wi-Fi interface. The status reports `device.capabilities`; the web interface, MQTT and the API show only what the device has. |
+| leuchtfeuerd | everything; volume is the only thing a target must provide | `src/leuchtfeuerd/target_<id>.go`: volume driver, extensions **buttons** and **ring** (light ring), vendor sounds, sound card help, mixer card, temperature, Wi-Fi interface. The status reports `device.capabilities`; the web interface, MQTT and the API show only what the device has. |
 | Hook | `device/leuchtfeuer/hook.sh`: services, firewall, NTP, logs, updates, watchdog | `targets/<id>/target.sh`: `target_init`, `target_tick`, `target_fw_rules`, `target_net` and defaults (name, firewall, interface) |
 | Audio | `device/leuchtfeuer/asound-music.conf`: sources, tap, EQ, volume | `targets/<id>/asound-target.conf` + `target.env` (`@OUT@` output, `@CARD@`, `@LEUCHTFEUER_DIR@`) |
 | Services | `device/leuchtfeuer/services/*.sh` (`# requires:` names the programs) | `targets/<id>/services/*.sh` (Invoke: BlueZ build, Tidal) |
 | Package | `scripts/assemble.sh --target <id>` | `targets/<id>/assemble.sh` (programs, system files) |
 
 Targets today: **invoke** (Harman Kardon Invoke; WAMP link to the vendor software, buttons, light ring, vendor sounds)
-and **generic** (any Linux with systemd and ALSA; no extensions, leuchtfeuerd owns the volume, music services come from
+and **generic** (any Linux with systemd and ALSA; one extension, the sound card help; leuchtfeuerd owns the volume, music services come from
 the distribution's packages, installed by `setup.sh` as `leuchtfeuer.service`).
 
 Own programs (btagent, castrecv) talk to leuchtfeuerd over the **local bus** (`src/lfbus`; HTTP + Server-Sent Events on
@@ -91,10 +91,9 @@ alarm/timer tones -> "leuchtfeuer_music" directly         announcements -> "leuc
 `asound-music.conf` (on the Invoke loaded through the `ALSA_CONFIG` hook of `/etc/asound.conf`; on `generic` appended to
 the alsa-lib base configuration with `ALSA_CONFIG_PATH`) defines these PCMs. Every source has its
 own PCM with its own softvol control `Quelle <source>` (spotify, upnp, cast, airplay, bluetooth, sendspin, tidal, snapcast,
-radio): normally at 255 (0 dB), so it does not change the volume; leuchtfeuerd uses it to mute one source (source rule) or to
-lower all of them during an announcement. Programs that only use the ALSA default device (Sendspin/miniaudio,
-Tidal/PortAudio) get their source PCM through `LEUCHTFEUER_SRC` (`default` = `leuchtfeuer_${LEUCHTFEUER_SRC:-music}`, ALSA `@func getenv`),
-with a `hint` block, otherwise miniaudio picks the ALSA `null` device.
+radio, group): normally at 255 (0 dB), so it does not change the volume; leuchtfeuerd uses it to mute one source (source rule) or to
+lower all of them during an announcement. Programs that only use the ALSA default device (Tidal/PortAudio) get their source PCM through `LEUCHTFEUER_SRC` (`default` = `leuchtfeuer_${LEUCHTFEUER_SRC:-music}`, ALSA `@func getenv`),
+with a `hint` block.
 
 Invoke: the vendor service `audio-ui` ducks the ALSA control `music` to 0 at every click of the volume knob, which made
 music drop out. The services therefore use their **own** control `Leuchtfeuer Music`, which `audio-ui` does not know.
@@ -113,7 +112,7 @@ writing); the plugin maps the file read-only and picks up changes at once. Witho
 interface (Settings > Output, `output.go`) can point it elsewhere by writing `$LEUCHTFEUER_DIR/output.conf`, which the last
 line of `asound-music.conf` includes and which overrides the alias (`pcm.!leuchtfeuer_sink`):
 
-- `card:<n>`: dmix on `hw:<n>,0`, 48 kHz (other sound cards of the hardware, HDMI, USB),
+- `card:<ID>`: dmix on `hw:<ID>,<first playback device>`, 48 kHz (other sound cards of the hardware, HDMI, USB; `soundcard.go`),
 - `bt:<MAC>`: ALSA plugin `bluealsa` (`device`, `profile a2dp`), i.e. bluez-alsa as A2DP **source**.
 
 ALSA reads the configuration when a program starts, so after a switch leuchtfeuerd stops the speaker's own playback and
@@ -136,11 +135,11 @@ interface shows "not connected" and switching back to the built-in output restor
 |---|---|---|---|
 | `librespot.sh` | librespot 0.8.0 (static musl, patched: `--volume-ctrl fixed` does not attenuate) | 57500/tcp (zeroconf) | output via `aplay -D leuchtfeuer_spotify`; `--onevent` reports playing, track and volume to leuchtfeuerd |
 | `gmrender.sh` | gmrender-resurrect + libupnp (static), GStreamer of the device | 49494/tcp, 1900/udp | UUID derived from the Wi-Fi MAC |
-| `sendspin.sh` | sendspin-go 1.8.2 | outgoing 8927 | `Alsa.NoMMap = 1` patch (mmap on dmix/softvol spun a core); `SENDSPIN_SERVER` |
+| `sendspin.sh` | own player on sendspin-cpp 0.9.5 (`src/sendspin`) | TCP 8928, or outgoing 8927 | encrypted (Noise). The server connects to the speaker (`leuchtfeuerd` announces `_sendspin._tcp`); with `SENDSPIN_SERVER` the speaker connects itself. Keys and pairings in `sendspin/state.json` (0600, not in the backup) |
 | `castrecv.sh` | `src/castrecv` (Go) | 8009/tcp (TLS), 8008, 8443 | Cast receiver emulation, plays with `gst-launch-1.0` |
 | `tidal-2/3-*.sh` | iFi `tidal_connect_application` + bundled libs, avahi 0.6.32 (LD_PRELOAD shim for the missing `avahi` user) | 2019/tcp | optional |
-| `shairport.sh` | shairport-sync 5.6.3 (AirPlay 1, Apple ALAC decoder), tinysvcmdns | 5000/tcp, 6001-6011/udp | does not attenuate; volume, play begin/end and metadata pipe go to leuchtfeuerd |
-| `snapclient.sh` | snapclient 0.35 (static musl, file player) + `aplay -D leuchtfeuer_snapcast` | outgoing 1704 | off by default; `SNAPCAST_SERVER` |
+| `shairport.sh` | shairport-sync 5.6.3 (AirPlay 1, Apple ALAC decoder), tinysvcmdns; on `generic` the system package, with Avahi, or AirPlay 2 from the module `airplay2` (with `airplay2-nqptp.sh`: 319-320/udp, 7000/tcp) | 5000/tcp, 6001-6011/udp | does not attenuate; volume, play begin/end and metadata pipe go to leuchtfeuerd |
+| `snapclient.sh` | snapclient 0.35 (Invoke: `tools/build-snapclient.sh`; file player) + `aplay -D leuchtfeuer_snapcast` | outgoing 1704 | off by default; `SNAPCAST_SERVER` |
 | `leuchtfeuerd.sh` | `src/leuchtfeuerd` | 80/tcp (443 with `WEB_TLS`, `on` or `acme`) | see below |
 | `dbus.sh` (Invoke) | system bus: `dbus-daemon` of the device with `dbus-system.conf` (the firmware has none) | – | always on (group `core`); needed by Bluetooth and Tidal |
 | `bluetooth-1..4-*.sh` | bluetoothd, `btagent`, bluealsa, bluealsa-aplay | – | see below |
@@ -182,7 +181,7 @@ set itself count as echoes for 2 s on both sides, so late echoes of quick steps 
 `btagent` also reads the phone's AVRCP player (`org.bluez.MediaPlayer1`: status, title, artist, album) and reports it with
 `POST /source`, as playing only while an incoming A2DP stream from the same phone is active (a phone that plays over
 AirPlay counts as paused); it pauses the phone on the bus event `claim` from another source and takes `bt-control` (play, pause,
-next, previous) from the web interface.
+next, previous) from the web interface, Home Assistant and MQTT. Player buttons and cover art: `control.go`, `cover.go`.
 
 ## Cast receiver (`src/castrecv`)
 
@@ -205,19 +204,20 @@ change (knob, web) updates the sender's volume slider at once (`RECEIVER_STATUS`
 | Web radio, alarm and timer tones | `gst-launch-1.0` (streams) or generated beeps piped to `aplay`, always on ALSA `leuchtfeuer_music`. Web radio reconnects after an error or the end of a live stream (2, 4, 8, 16, 30 s; gives up after 8 tries in a row, state `reconnecting`). An alarm whose stream does not play within 15 s or ends while it rings switches to the built-in alarm tone. |
 | Station search | `radiosearch.go`: radio-browser.info through leuchtfeuerd (server list from `all.api.radio-browser.info`, failover); `POST /api/radio/url` plays any stream without saving it |
 | Briefing | `briefing.go` (assembly, speech, playback), `briefing_fetch.go` (sources), `ical.go`. Sources: Open-Meteo (weather, place search), Bright Sky (DWD warnings), DWD pollen JSON, ICS calendars (own parser: RRULE, EXDATE, RECURRENCE-ID, TZID incl. Windows names), podcast RSS (newest enclosure), Home Assistant `/api/template`. All are fetched in parallel, at most 8 s each. Consecutive texts are merged and spoken through HA `/api/tts_get_url` or an own TTS address, then played one after the other as player kind `briefing`. As an alarm sound: chime, briefing, then a station (with the alarm fallback). It is prepared 4 min ahead. |
-| Voice assistant | `voice.go`, `wyoming.go`: Wyoming satellite on TCP 10700, announced as `_wyoming._tcp`. Microphone `arecord` 16 kHz/16 bit/mono, 1024 samples per chunk. Mode `wake`: streams continuously, wake word on HA. Mode `button`: pipeline from `asr`. The answer goes to `leuchtfeuer_announce` while the music is lowered; the microphone sends silence meanwhile (no echo cancellation). Ring scene in Cortana blue. The port goes to `/data/leuchtfeuer/ports.leuchtfeuerd` for the hook's firewall. |
-| Other speakers | `peers.go`: mDNS `_leuchtfeuer._tcp` (announce and browse, grandcat/zeroconf as in castrecv). Peers are added with their API key; https peers get their certificate fingerprint pinned (TOFU). leuchtfeuerd itself fetches status, copies settings sections (`PUT /api/settings/<section>` on the peer), starts updates and runs actions. |
+| Voice assistant | `voice.go`, `wyoming.go`: Wyoming satellite on TCP 10700, announced as `_wyoming._tcp`. Microphone `arecord` 16 kHz/16 bit/mono, 1024 samples per chunk. Mode `wake`: streams continuously, wake word on HA. Mode `button`: pipeline from `asr`. The answer goes to `leuchtfeuer_announce` while the music is lowered; the microphone sends silence meanwhile (no echo cancellation). Voice timers (`sched_voice.go`) become ordinary timers, matched by the Wyoming id; the speaker's own clock rings them. Ring scene in Cortana blue. The port goes to `/data/leuchtfeuer/ports.leuchtfeuerd` for the hook's firewall. |
+| Other speakers | `peers.go`: mDNS `_leuchtfeuer._tcp` (announce and browse, grandcat/zeroconf as in castrecv). `mdns.go` holds all announcements of leuchtfeuerd (also `_wyoming._tcp`, `_sendspin._tcp`), compares the addresses every 10 s and announces all of them again when they change. Peers are added with their API key; https peers get their certificate fingerprint pinned (TOFU). leuchtfeuerd itself fetches status, copies settings sections (`PUT /api/settings/<section>` on the peer), starts updates, runs actions and forwards announcements. |
+| Groups | `group*.go`: one speaker leads. There, `output.conf` sends every source into its own pipe (ALSA plug-in `leuchtfeuer-pipe.c`, paced by the clock) instead of the sound card; snapserver (TCP 1714, one stream per source) hands the sound to snapclient on every speaker, the leading one included, which plays it as source `group`. leuchtfeuerd starts both programs and chooses the stream by the source rule over snapserver's control port, which listens on 127.0.0.1 only (1715). The others ask the leading speaker for title and state every 2 s with the key of the group, which is kept in memory only. Alarms, announcements and volume bypass the pipes, so they stay per room. |
 | Access, logs, metrics | `tokens.go` (API keys `lf_…`, SHA-256 stored, scopes `read`/`full`, access management session-only), `sshkeys.go` (`authorized_keys` list/add/delete, never the last key), `auth.go` (origin check for cookie requests, CSP and other headers), `logs.go` (tails all service logs every second, copytruncate-aware; SSE live log; syslog RFC 5424 over UDP/TCP; counts `underrun` lines; hands the librespot lines to `spotify.go`, which recognises a refused account or a disrupted service), `metrics.go` (Prometheus text format). See [API.md](API.md). |
 | Sounds | `sounds.go`: finds the WAV sounds of the vendor software (start, error, pairing …) below `hw.SoundDirs`. An uploaded file (WAV parsed in Go, other formats decoded by GStreamer) is converted to the original's rate, channels and bits and bind-mounted over it. `sounds/vendor.map` lists the replacements; the hook mounts them at boot before it restarts the vendor services. Leuchtfeuer's own tones (alarm, timer, chime, bell, beep) play `sounds/tone-<id>.wav` instead of the generated sequence when one exists. Part of the backup. |
 | Target | `target.go` (interface, capabilities), `target_invoke.go`, `target_generic.go`. `LEUCHTFEUER_TARGET` (set by the hook) or `TARGET` in config selects it; see *Targets* and [TARGETS.md](TARGETS.md). |
-| Local bus | `bus.go`: HTTP + SSE on `$LEUCHTFEUER_RUN/leuchtfeuer-bus.sock` for btagent and castrecv (see *Targets*) |
+| Local bus | `bus.go`: HTTP + SSE on `$LEUCHTFEUER_RUN/leuchtfeuer-bus.sock` for btagent, castrecv and sendspin-player (see *Targets*) |
 | Room measurement | `measure.go`: pink noise (Kellet filter) through `leuchtfeuer_music` while the EQ is neutral and other sources paused. Analysis in the browser (`web/roomeq.js`, tested with node): 1/6-octave smoothing, reference 200 Hz–2 kHz, up to 4 cut-only peaking filters for peaks of 3 dB or more between 35 and 350 Hz. |
 | Alarms, timers | scheduler in the configured IANA time zone; `alarm_due.go` decides when an alarm is due: a time that summer time skips rings at the first minute after it, a doubled time only once, and an alarm missed or interrupted by a restart or a clock change rings up to 30 minutes late; fade-in through the volume driver; ring animations `alarm`, `timer` (Invoke: `L_111_c_alarm`, `L_112_c_timer` via `com.harman.ledAnimate`) |
 | Wi-Fi guard | `wpa_cli` (`status`, `signal_poll`, `scan_results`, `roam`) + `ping` to the default gateway; per-access-point penalty list |
 | Home Assistant | MQTT 3.1.1 (paho), discovery topics under `homeassistant/`, state under `leuchtfeuer/<mac>/…`, availability via last will |
-| Sources | `sources.go`: who plays what. Spotify and AirPlay report through `leuchtfeuerd -source-event ...` (librespot `--onevent`, shairport-sync session commands) over the Unix socket `/run/leuchtfeuer-events.sock`; AirPlay titles from the metadata pipe; Bluetooth and Cast over the local bus (`POST /source`); UPnP, Sendspin, Tidal and Snapcast count as playing while one of their processes has an ALSA playback device open (`/proc/*/fd`, matched to the service by its parent processes). **Source rule** `last`: when a source starts, the bus event `claim` makes Bluetooth and Cast pause, web radio stops, the others are muted through their source control; 5 s after the newest one ends they come back. Volume limits (overall, per source) and a start volume per source |
+| Sources | `sources.go`: who plays what. Spotify and AirPlay report through `leuchtfeuerd -source-event ...` (librespot `--onevent`, shairport-sync session commands) over the Unix socket `/run/leuchtfeuer-events.sock`; AirPlay titles from the metadata pipe; Bluetooth, Cast and Sendspin over the local bus (`POST /source`); UPnP, Tidal and Snapcast count as playing while one of their processes has an ALSA playback device open (`/proc/*/fd`, matched to the service by its parent processes). **Source rule** `last`: when a source starts, the bus event `claim` makes Bluetooth and Cast pause, web radio stops, the others are muted through their source control; 5 s after the newest one ends they come back. Volume limits (overall, per source) and a start volume per source |
 | Sound | `eq.go` -> `/dev/shm/leuchtfeuer-eq` (layout `IEQ2`, 128 bytes: bass/treble shelves, compressor, up to 6 peaking filters for room correction) for the LADSPA plugin (see *Audio path*). The plugin checks the file size before mapping it; an old `IEQ1` file means pass-through. |
-| Announcements | `announce.go`: URL (TTS, door bell) or built-in tones on `leuchtfeuer_announce`, sources lowered by `DuckDB` meanwhile, one after the other |
+| Announcements | `announce.go`: URL (TTS, door bell) or built-in tones on `leuchtfeuer_announce`, sources lowered by `DuckDB` meanwhile, one after the other. With `targets` it is also posted to other speakers in parallel (4 s each at most, without `targets`, so no loops) |
 | Sleep timer | fades out over 30 s, then stops every source (radio stops, Bluetooth/Cast pause, the rest muted until they start again) |
 | Light ring scenes | before the visualizer: sunrise light (an alarm's `sunriseMin`), remaining time of the next timer; lamp mode (`static`) and own colour; Home Assistant light |
 | Clock | SNTP query to `NTP_SERVER` every 30 min, deviation shown in the web interface |
@@ -228,7 +228,8 @@ The core works against small interfaces (volume, player, LED) and an injectable 
 
 **Demo mode and release check.** `tools/build-leuchtfeuerd.sh` builds the release binary and aborts if the demo marker
 (`LEUCHTFEUER-DEMO-BUILD`) is inside. The demo (`-tags demo`, `demo/start.sh`) is a separate build for screenshots with the shared
-"Studio Weber" data; it has no command line switch or data in the normal build.
+"Studio Weber" data; it has no command line switch or data in the normal build. It shows an Invoke, with
+`LEUCHTFEUER_TARGET=generic` a Raspberry Pi.
 
 ### Light ring
 
@@ -283,6 +284,13 @@ and only files below `bin/`, `lib/`, `services/`, `bluez/{bin,lib}/` and the sys
 `.github/workflows/release.yml` (on GitHub only) builds, signs and publishes on a tag `v*`; `install.sh --prebuilt` installs such a package
 without building.
 
+The key comes from `docs/release-key.pub`: `scripts/assemble.sh` puts it into the package as `lib/release-key.pub` (and into
+`config.example`), `install.sh` and `setup.sh` set it on a first installation. An installation without `UPDATE_PUBKEY`
+offers the package's key in the web interface (`updatekey.go`, session only); an update never writes `config`.
+
+The update hint (`notice.go`) is separate: at most once a day leuchtfeuerd fetches `versions.json` from
+shrippen.github.io, keeps the answer in `update-check.json` and shows a newer release with a link.
+
 ## Shared Go modules
 
 `src/lfbus` (client of the local bus) is used by btagent and castrecv, `src/wamp` (Rawsocket/MessagePack client and a
@@ -292,7 +300,7 @@ reconnecting `Hub`) only by leuchtfeuerd's Invoke target; both through `replace`
 
 `build.sh` runs `tools/build-*.sh`. Toolchains are Docker images: `tools/docker/xenial-armhf*.Dockerfile` (Ubuntu
 16.04 cross, glibc 2.23 like the speaker; GStreamer/GLib headers), `armv7-musl.Dockerfile` (static dropbear and
-librespot), `rust-armv7.Dockerfile`. The Go programs are pure Go (`CGO_ENABLED=0`) except sendspin-go (cgo, miniaudio).
+librespot), `rust-musl.Dockerfile` (one image per architecture). The Go programs are pure Go (`CGO_ENABLED=0`). `sendspin-player` is C++ and needs no container: `tools/build-sendspin.sh` compiles it with Zig against glibc 2.23 (armv7) or 2.31.
 Outputs go to `build/` (not in git). `tools/build-generic.sh <arch>` builds the own programs and the LADSPA plugins for
 `generic` (amd64, arm64, armv7) into `build/generic-<arch>/`.
 
@@ -316,4 +324,4 @@ Outputs go to `build/` (not in git). `tools/build-generic.sh <arch>` builds the 
 - Updates from the web interface need a valid Ed25519 signature (`UPDATE_PUBKEY`); without a key the feature is off.
 - Bluetooth pairing needs no PIN, but is only possible during the 2-minute window after a press on the speaker's
   Bluetooth button (default). `BLUETOOTH_PAIRING="always"` makes it permanently open to anyone in range.
-- mDNS announcements come from avahi (Tidal), librespot (libmdns) and castrecv.
+- mDNS announcements come from avahi (Tidal, AirPlay with the system package), shairport-sync, librespot (libmdns), castrecv and leuchtfeuerd.

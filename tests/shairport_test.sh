@@ -15,5 +15,6 @@ check(){ # <Ausgabe von shairport-sync -V> <erwartetes Verfahren>
 }
 check "5.6.3-mbedTLS-tinysvcmdns-ALSA-metadata-sysconfdir:/etc" tinysvcmdns
 check "4.3.7-OpenSSL-Avahi-ALSA-soxr-metadata-mqtt-sysconfdir:/etc" avahi
+check "5.6.3-AirPlay2-smi11-OpenSSL-Avahi-ALSA-metadata-sysconfdir:/etc" avahi
 [ $fail = 0 ] && echo "AirPlay-Dienst: mDNS-Verfahren in Ordnung"
 exit $fail

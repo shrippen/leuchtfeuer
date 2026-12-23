@@ -13,7 +13,7 @@ const ICON = {
   plus: '<path d="M12 5v14M5 12h14"/>', trash: '<path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"/>',
   bt: '<path d="M7 7l10 10-5 4V3l5 4L7 17"/>', save: '<path d="M5 4h11l3 3v13H5zM8 4v5h7V4M8 20v-6h8v6"/>',
   snooze: '<path d="M5 6h6L5 12h6M13 9h5l-5 5h5"/>', test: '<circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3"/>',
-  restart: '<path d="M4 12a8 8 0 1 0 3-6.2M4 4v5h5"/>', pause: '<path d="M8 5v14M16 5v14"/>', next: '<path d="M6 5l9 7-9 7zM18 5v14"/>',
+  restart: '<path d="M4 12a8 8 0 1 0 3-6.2M4 4v5h5"/>', pause: '<path d="M8 5v14M16 5v14"/>', next: '<path d="M6 5l9 7-9 7zM18 5v14"/>', previous: '<path d="M18 5l-9 7 9 7zM6 5v14"/>',
   bell: '<path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 20a2 2 0 0 0 4 0"/>', moon: '<path d="M20 14A8 8 0 1 1 10 4a7 7 0 0 0 10 10z"/>',
   down: '<path d="M12 4v12M7 11l5 5 5-5M5 20h14"/>', up: '<path d="M12 20V8M7 13l5-5 5 5M5 4h14"/>', skip: '<path d="M5 5l14 14M12 3a9 9 0 1 0 0 18"/>',
   sun: '<circle cx="12" cy="13" r="4"/><path d="M12 3v3M4.9 6.9l2.1 2.1M19.1 6.9 17 9M2 13h3M19 13h3M3 19h18"/>', mic: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>',
@@ -38,10 +38,28 @@ const TABS = [
 ];
 
 let S = null;        // Status
-// Fähigkeiten des Zielgeräts (Status device.capabilities: buttons, ring, vendorSounds, vendorVolume). Ohne Angabe
+// Fähigkeiten des Zielgeräts (Status device.capabilities: buttons, ring, vendorSounds, vendorVolume, soundCards). Ohne Angabe
 // (ältere Version) gilt alles als vorhanden.
 const can = c => !S || !S.device || (S.device.capabilities || []).includes(c);
 let CFG = null;      // Einstellungen
+// Soundkarten-Hilfe (Einstellungen > Ausgabe und Einrichtungsassistent): erklärte Namen, Testton, Hinweis ohne Karte.
+const CARD_TYPES = { headphones: ['Headphone jack of the Pi', 'Kopfhörerbuchse des Pi'], hdmi: ['HDMI (monitor or TV)', 'HDMI (Monitor oder Fernseher)'],
+  usb: ['USB sound card', 'USB-Soundkarte'], hat: ['Sound board on the Pi (HAT)', 'Aufsteckplatine des Pi (HAT)'] };
+const cardTitle = o => CARD_TYPES[o.type] ? T(...CARD_TYPES[o.type]) : esc(o.name);
+const cardSub = o => (CARD_TYPES[o.type] ? esc(o.name) + ' · ' : T('sound card', 'Soundkarte') + ' ') + esc(o.id.slice(5));
+const noCardHint = () => `<div class="callout callout-warn">${T('No sound card found. Plug in a USB sound card; for a HAT add its dtoverlay line to /boot/firmware/config.txt. Then restart the device.', 'Keine Soundkarte gefunden. USB-Soundkarte einstecken; bei einer HAT-Platine ihre dtoverlay-Zeile in /boot/firmware/config.txt eintragen. Dann das Gerät neu starten.')}</div>`;
+const TONE_PROBLEMS = {
+  busy: ['The card is in use by a sound server (PipeWire, PulseAudio) or another program. Stop that program. For a sound server: switch the output to "Built-in output", set ALSA_OUTPUT="pipewire" (or "pulse") in the config file and restart Leuchtfeuer.', 'Die Karte ist von einem Sound-Server (PipeWire, PulseAudio) oder einem anderen Programm belegt. Das Programm beenden. Bei einem Sound-Server: die Ausgabe auf „Eingebaute Ausgabe“ stellen, ALSA_OUTPUT="pipewire" (bzw. "pulse") in die Datei config eintragen und Leuchtfeuer neu starten.'],
+  server: ['The card belongs to the sound server. The built-in output plays through it: use "Built-in output" and choose the card in the sound server.', 'Die Karte gehört dem Sound-Server. Die eingebaute Ausgabe spielt über ihn: „Eingebaute Ausgabe“ verwenden und die Karte im Sound-Server wählen.'],
+  failed: ['This card did not play the test tone. The log of leuchtfeuerd says why (Settings > Services).', 'Diese Karte hat den Testton nicht gespielt. Den Grund nennt das Protokoll von leuchtfeuerd (Einstellungen > Dienste).'],
+};
+async function testCard(id) {
+  try {
+    const { problem } = await api('/api/outputs/test', 'POST', { id });
+    if (problem) { toast(tt(...TONE_PROBLEMS[problem]), 'error'); return; }
+    toast(tt('Test tone played', 'Testton gespielt'), 'ok');
+  } catch (e) { toast(friendly(e.message), 'error'); }
+}
 let route = 'overview';
 let setSub = 'sound'; // Unterseite der Einstellungen (#/settings/<sub>); der Rahmen vergleicht sie beim Wechsel
 let draft = {};      // ungespeicherte Änderungen je Ansicht
@@ -143,7 +161,7 @@ const GLOSS = {
   broker: ['The MQTT server, usually the Mosquitto add-on of Home Assistant: then the address of Home Assistant.', 'Der MQTT-Server, meist das Mosquitto-Add-on von Home Assistant: dann die Adresse von Home Assistant.'],
   wyoming: ['Wyoming is the protocol Home Assistant uses for voice satellites. Home Assistant finds the speaker by itself (Settings > Devices > Wyoming).', 'Wyoming ist das Protokoll, mit dem Home Assistant Sprach-Satelliten anbindet. Home Assistant findet den Lautsprecher von selbst (Einstellungen > Geräte > Wyoming).'],
   dhcp: ['The name the speaker gives the router. Most routers then reach it as name.lan or name.fritz.box.', 'Der Name, den der Lautsprecher dem Router nennt. Die meisten Router erreichen ihn dann als name.lan oder name.fritz.box.'],
-  sendspin: ['Sendspin is how Music Assistant streams to speakers. Leave empty to find it automatically; if that fails (router blocks multicast), pick it here.', 'Sendspin ist der Weg, auf dem Music Assistant an Lautsprecher streamt. Leer lassen = automatisch finden; klappt das nicht (Router sperrt Multicast), hier auswählen.'],
+  sendspin: ['Sendspin is how Music Assistant streams to speakers. Leave empty: Music Assistant finds the speaker by itself. If that fails (router blocks multicast), pick it here.', 'Sendspin ist der Weg, auf dem Music Assistant an Lautsprecher streamt. Leer lassen: Music Assistant findet den Lautsprecher von selbst. Klappt das nicht (Router sperrt Multicast), hier auswählen.'],
   tts: ['Text-to-speech entity in Home Assistant, e.g. tts.piper (local) or tts.home_assistant_cloud.', 'Sprachausgabe-Entität in Home Assistant, z. B. tts.piper (lokal) oder tts.home_assistant_cloud.'],
   token: ['A long-lived access token: in Home Assistant click your profile > Security > Long-lived access tokens > Create. For templates and lists it must belong to an administrator.', 'Ein langlebiges Zugriffstoken: in Home Assistant aufs Profil klicken > Sicherheit > Langlebige Zugriffstoken > Erstellen. Für Vorlagen und Auswahllisten muss es einem Administrator gehören.'],
   template: ['A Home Assistant template: text with {{ states(\'sensor.name\') }} for current values. Pick a sensor to insert it.', 'Eine Home-Assistant-Vorlage: Text mit {{ states(\'sensor.name\') }} für aktuelle Werte. Sensor auswählen, dann wird er eingefügt.'],
@@ -219,7 +237,7 @@ function discardAll() { dirtySavers.clear(); dirty = false; draft = {}; render()
 const unsaved = () => [...dirtySavers].some(id => SAVERS.some(s => s.id === id));
 window.addEventListener('beforeunload', e => { if (unsaved()) { e.preventDefault(); e.returnValue = ''; } });
 
-const SRC = { spotify: 'Spotify', upnp: 'UPnP/DLNA', cast: 'Cast', airplay: 'AirPlay', bluetooth: 'Bluetooth', sendspin: 'Sendspin', tidal: 'Tidal', snapcast: 'Snapcast', radio: ['Web radio', 'Webradio'], alarm: ['Alarm', 'Wecker'], announce: ['Announcement', 'Durchsage'], briefing: 'Briefing', measure: ['Room measurement', 'Raummessung'] };
+const SRC = { spotify: 'Spotify', upnp: 'UPnP/DLNA', cast: 'Cast', airplay: 'AirPlay', bluetooth: 'Bluetooth', sendspin: 'Sendspin', tidal: 'Tidal', snapcast: 'Snapcast', radio: ['Web radio', 'Webradio'], group: ['Group', 'Gruppe'], alarm: ['Alarm', 'Wecker'], announce: ['Announcement', 'Durchsage'], briefing: 'Briefing', measure: ['Room measurement', 'Raummessung'] };
 // einmal verschobener Wecker (alarm.move): gilt das Verschieben für den Termin at (ohne at: für einen künftigen)?
 const isMoved = (a, at) => !!(a && a.move && a.move.from === a.time && (at ? Date.parse(a.move.to) === Date.parse(at) : Date.parse(a.move.to) > Date.parse(S.now)));
 function bindMove(done) {
@@ -273,5 +291,14 @@ function renderRestart() {
     <div class="row" style="margin-top:.6rem"><button class="btn btn-accent btn-sm" id="rs-go">${ico('restart')}${T('Restart now', 'Jetzt neu starten')}</button><button class="btn btn-quiet btn-sm" id="rs-later">${T('Later', 'Später')}</button></div></div>`;
   $('#rs-go').onclick = () => act(async () => { for (const v of list) await api('/api/services/restart', 'POST', { name: v.name }); needRestart = []; renderRestart(); }, tt('Restarting, back within 30 s', 'Startet neu, in 30 s wieder da'));
   $('#rs-later').onclick = () => { needRestart = []; renderRestart(); };
+}
+// Update-Hinweis (notice.go): „Ausblenden“ merkt sich der Lautsprecher bis zur nächsten Version
+function renderUpdateHint() {
+  const box = $('#newver'), u = S.update || {}, v = u.newVersion || '';
+  if (box.dataset.v === v) return; // nicht bei jedem Status neu bauen (Fokus)
+  box.dataset.v = v;
+  box.innerHTML = v ? `<div class="callout has-x"><strong>${T('New version', 'Neue Version')} ${esc(v)}</strong> · <a href="${esc(u.newUrl)}" target="_blank" rel="noopener noreferrer">${T('Release notes', 'Zum Release')}</a>
+    <button type="button" class="callout-x" id="nv-x" aria-label="${tt('Hide until the next version', 'Bis zur nächsten Version ausblenden')}" title="${tt('Hide until the next version', 'Bis zur nächsten Version ausblenden')}">✕</button></div>` : '';
+  const x = $('#nv-x'); if (x) x.onclick = () => act(() => api('/api/update/dismiss', 'POST', {}));
 }
 function needsRestart(keys) { needRestart = [...new Set([...needRestart, ...keys])]; renderRestart(); }

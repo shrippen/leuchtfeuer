@@ -223,7 +223,7 @@ Alle als Dienste unter `/data/leuchtfeuer/services/*.sh` (Quelle `device/leuchtf
   Standardgerät `default` zeigt ins Loopback (stumm) -> für miniaudio-Programme
   `ALSA_CONFIG=/data/leuchtfeuer/asound-music.conf` (bindet asound-product.conf ein, default=music).
 - **Spotify Connect:** librespot 0.8.0 statisch (armv7 musl, rustls, libmdns),
-  `tools/build-librespot.sh` (`tools/docker/rust-armv7.Dockerfile`). Ausgabe über
+  `tools/build-librespot.sh` (`tools/docker/rust-musl.Dockerfile`). Ausgabe über
   subprocess-Backend an `aplay -D music` (Geräte-alsa-lib, kein zweites dmix-Layout).
   Zeroconf 57500/tcp. Das Harman-`spotify` (eSDK) läuft weiter, ist aber tot
   (esdk-ffl.spotify.com gibt es nicht mehr). **Nicht anhalten:** SIGSTOP -> fehlender Heartbeat
@@ -232,7 +232,7 @@ Alle als Dienste unter `/data/leuchtfeuer/services/*.sh` (Quelle `device/leuchtf
   2.23 (Xenial-armhf-Cross, `tools/build-gmrender.sh`, `tools/docker/xenial-armhf.Dockerfile`),
   GStreamer/GLib des Geräts. 49494/tcp, 1900/udp. Getestet: Ton per SetAVTransportURI/Play
   vom Rechner abgespielt (PLAYING -> STOPPED am Ende).
-- **Sendspin:** sendspin-go v1.8.2 Player (Go + cgo, glibc 2.23, libopus 1.6.1 statisch,
+- **Sendspin (bis 1.0.4, seitdem `src/sendspin` auf sendspin-cpp):** sendspin-go v1.8.2 Player (Go + cgo, glibc 2.23, libopus 1.6.1 statisch,
   miniaudio lädt libasound des Geräts), `tools/build-sendspin.sh`. Der Player verbindet sich
   selbst (ws://…:8927/sendspin); mDNS-Suche geht über den Router nicht -> fest
   `--server <music-assistant>:8927` (Music Assistant 2.10, `SENDSPIN_SERVER` in `/data/leuchtfeuer/config`).
@@ -296,7 +296,8 @@ Tonkette dieselbe wie bei den anderen Diensten (Quellen-Regler, Klang, Visualize
 die Latenz-Einstellung des Clients in snapweb aus (Startwert 100 ms, am Gerät nachmessen). Ohne avahi keine
 automatische Suche: `SNAPCAST_SERVER`.
 
-**AirPlay 2** (Multiroom mit Apple-Geräten) ist nicht umgesetzt. Was es bräuchte:
+**AirPlay 2** (Multiroom mit Apple-Geräten) gibt es seit Dezember 2026 als Modul für `generic` (`tools/make-airplay2-module.sh`),
+nicht für den Invoke. Was es dort bräuchte (Stand 2026-10-01):
 - shairport-sync 4.x mit `--with-airplay-2` und den Bibliotheken libplist, libsodium, libgcrypt, libuuid und FFmpeg
   (libavcodec/libavutil/libswresample; AAC-Dekodierung). Xenial hat libsodium 1.0.8, libplist 1.12 und libgcrypt 1.6:
   statisch einbinden wie bei shairport 3.3.9. FFmpeg 3.4 gibt es schon (`tools/build-ffmpeg34.sh`), shairport-sync 4.3

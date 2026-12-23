@@ -59,8 +59,8 @@ func (a *app) startRing() {
 	go a.viz.Run()
 }
 
-// startPeers kündigt den Dienst im Netz an und sucht andere Lautsprecher; liefert HTTPS für die Weboberfläche (nil: nur HTTP).
-func (a *app) startPeers(listen string) *httpsMgr {
+// startNet startet, was andere Lautsprecher brauchen (Suche, Anmeldung, Gruppe); liefert HTTPS für die Weboberfläche (nil: nur HTTP).
+func (a *app) startNet(listen string) *httpsMgr {
 	a.peers = newPeerHub(a)
 	webPort, _ := strconv.Atoi(strings.TrimPrefix(listen, ":"))
 	https, err := newHTTPS(a.cfg, dataDir)
@@ -71,10 +71,7 @@ func (a *app) startPeers(listen string) *httpsMgr {
 	if tlsOn {
 		webPort, _ = strconv.Atoi(a.cfg.Get("WEB_TLS_PORT", "443"))
 	}
-	if webPort > 0 {
-		go a.peers.Announce(webPort, tlsOn)
-	}
-	go a.peers.Browse()
+	a.startPeers(webAddr{port: webPort, tls: tlsOn, fingerprint: https.selfFingerprint()})
 	return https
 }
 

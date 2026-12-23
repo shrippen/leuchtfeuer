@@ -66,7 +66,7 @@ your Wi-Fi:
 | BusyBox / dhcpcd | 1.24.1 / 5.5.6 | EOL |
 
 Leuchtfeuer uses these parts as little as it can and brings current libraries for everything of its own
-(its own curl with mbedTLS, its own mbedTLS for AirPlay, its own OpenSSL 3.5 for Snapcast, a current CA
+(its own curl with mbedTLS, its own mbedTLS for AirPlay, a current CA
 bundle). What remains is contained by the setup: the firewall ends in `DROP` and lets in only the ports
 that are needed, adbd is off, IPv6 is off, SSH takes keys only, and the vendor's update servers are
 blocked through `/etc/hosts`.
@@ -92,8 +92,7 @@ software part (4) is automated by `build.sh` and `install.sh`.
 
 ## 0. Preparation (PC)
 
-Linux PC. Needed: `adb`, `docker`, `go` (≥ 1.22), `curl`, `git`, `unzip`, `python3`, `socat`, `telnet`, `gh`
-(GitHub CLI, only for `scripts/fetch.sh`; alternatively download the three files by hand, see below).
+Linux PC. Needed: `adb`, `docker`, `go` (≥ 1.22), `curl`, `git`, `unzip`, `python3`, `socat`, `telnet`.
 
 ```sh
 git clone <this repo> leuchtfeuer && cd leuchtfeuer
@@ -102,7 +101,7 @@ git clone <this repo> leuchtfeuer && cd leuchtfeuer
 sudo cp tools/99-invoke-marvell.rules /etc/udev/rules.d/ && sudo udevadm control --reload && sudo udevadm trigger
 ```
 
-Without `gh`: download `Harman.Kardon.INVOKE.Flashing.zip` (release *HarmanFlash*), `83_IMAGE` (release *StockRoot*)
+By hand: download `Harman.Kardon.INVOKE.Flashing.zip` (release *HarmanFlash*), `83_IMAGE` (release *StockRoot*)
 and `Harman.Kardon.INVOKE.Driver.OTA2.zip` (release *FinalOTA*) into `firmware/`, then
 `unzip firmware/Harman.Kardon.INVOKE.Flashing.zip -d firmware/extracted/flashing`. The StockRoot image must have
 the SHA-256 `f59d0a56f5d3d4cc90b146e2433ec32da36239e6c4373813d57fe92e19326cc7`.
@@ -117,6 +116,19 @@ The Invoke does not show up on USB in normal operation. To enter the Marvell boo
 4. Release reset when the console/U-Boot appears in the script output.
 
 It can take several attempts (the boot ROM sometimes resets 2-3 times before the chain runs through).
+
+## Guided: parts 1 and 2 in one go
+
+```sh
+./flash.sh
+```
+
+It reads the flash, checks the backup, copies it to a second place, asks, flashes, and compares the result with the backup.
+Without a complete backup of this very speaker it writes nothing. If you have a backup from earlier:
+`./flash.sh --backup backup/<time>`. Continue with part 3. Parts 1 and 2 are the same by hand.
+
+> `flash.sh` calls the tools below, which were used once on one device. The guided run itself has been tested only with
+> stand-ins, **not yet on a speaker**.
 
 ## 1. Back up the NAND (mandatory)
 
@@ -209,7 +221,7 @@ After the reboot the services come up within about 90 s.
 | Bluetooth | press the speaker's **Bluetooth button briefly** (the light ring reacts; pressing again closes the window), then pair "HK Invoke" on the phone within 2 minutes (no PIN). It stays paired and reconnects by itself, also while the speaker is not visible. Setting `BLUETOOTH_PAIRING="always"` keeps it permanently visible |
 | Spotify | "HK Invoke" appears in the Spotify app's device list (same Wi-Fi; Premium) |
 | UPnP/DLNA | pick "HK Invoke" as renderer in your UPnP app; https:// streams work (current CA bundle) |
-| Music Assistant | the player appears via Sendspin (set `SENDSPIN_SERVER`) and, if the Cast provider finds it, as a Chromecast; add it by IP in the Google Cast provider's known hosts if mDNS does not cross your Wi-Fi/LAN |
+| Music Assistant | the player appears via Sendspin (if it does not, set `SENDSPIN_SERVER`) and, if the Cast provider finds it, as a Chromecast; add it by IP in the Google Cast provider's known hosts if mDNS does not cross your Wi-Fi/LAN |
 | AirPlay | "HK Invoke" appears in the AirPlay menu of iPhone, iPad and Mac (AirPlay 1, audio only) |
 | Web interface | `http://<speaker-ip>/` (port 80): login page, password set by `install.sh` (or a random one shown once at the end of a first install). The speaker stores only a salted PBKDF2 hash. Change it in Settings, or later with `scripts/set-web-password.sh` |
 | Tidal | "HK Invoke" appears in the Tidal app's Tidal Connect list |
@@ -221,6 +233,8 @@ keeps its own software volume on top). Logs are in `/data/leuchtfeuer/log/` on t
 
 ### Web interface, alarms, Home Assistant
 
+- **Groups:** several Leuchtfeuer speakers play the same music at the same time (**Speakers** > **Group**). How it works:
+  [INSTALL.md](INSTALL.md#groups-the-same-music-in-several-rooms); on the Invoke nothing has to be installed for it.
 - **Alarms/timers:** set the time zone first (Alarms & timers tab). An alarm can fade in over N seconds to a target volume, play
   beeps or a web radio station, snooze and stop itself after a limit. The timer beeps use the light ring's timer animation.
   The mic button is mapped to *smart* (snooze an alarm / end a timer / mute) by default; see the Buttons tab, which also logs
@@ -238,8 +252,11 @@ keeps its own software volume on top). Logs are in `/data/leuchtfeuer/log/` on t
   *not on public holidays* (pick the German state under Alarms & timers), *skip next* (one time), *move once* (on the overview), *fade out when stopped*,
   and any stream or file address as sound (e.g. a file on your music server).
 - **Sleep timer:** Overview, 15-90 minutes: the music fades out over 30 s and every source stops.
-- **Now playing:** title and artist of Spotify, AirPlay, Bluetooth, Cast and web radio; UPnP, Sendspin, Tidal and
-  Snapcast show as playing while they use the speaker. Bluetooth can be paused and skipped from the web interface.
+- **Now playing:** title and artist of Spotify, AirPlay, Bluetooth, Cast, Sendspin and web radio; UPnP, Tidal and
+  Snapcast show as playing while they use the speaker. AirPlay and Spotify show cover art. Buttons appear only where
+  they work: Bluetooth (pause/play, previous, next), web radio (pause stops, play resumes the last station,
+  previous/next go through the saved ones) and Cast (pause/play). Spotify, AirPlay, UPnP, Sendspin, Tidal and Snapcast
+  are controlled from the playing device.
 - **Sources and volume** (Settings): when a second source starts, the newest plays and the others pause (Bluetooth and
   Cast really pause, web radio stops, the rest are muted until they start again, and come back 5 s after the newest one
   ends). *All play together* restores the old behaviour. A highest volume overall and per source, and a start volume per
@@ -283,8 +300,9 @@ the speaker via mDNS although phones on the Wi-Fi do. Workarounds: use the IP (C
   speaker goes back to the previous version by itself (Settings > Update shows it, and has a button to roll back by hand). Once the 10 minutes pass, the backup is discarded when less than 60 MB are
   free (the normal case on the Invoke, where it takes about 40 MB); the button has nothing to restore then.
 - **Update from the web interface:** Settings > Update checks the release page and installs a newer release. It needs the
-  release signing key in `/data/leuchtfeuer/config` (`UPDATE_PUBKEY`, set by `install.sh` from `docs/release-key.pub`): only
-  packages signed with that key are accepted. Without internet on the speaker, upload the package and its `.sig` there.
+  release signing key in `/data/leuchtfeuer/config` (`UPDATE_PUBKEY`, set by `install.sh` from `docs/release-key.pub` on a
+  first installation; an existing one offers the key there for you to confirm): only packages signed with that key are
+  accepted. Without internet on the speaker, upload the package and its `.sig` there.
 - **Releases (maintainer):** create a key once with `(cd src/relsign && go run . keygen ~/.config/leuchtfeuer/release.key)`,
   put the printed public key into `docs/release-key.pub`, store the private key as secret `LEUCHTFEUER_SIGNING_KEY` in the
   GitHub repository for `.github/workflows/release.yml`. A tag `v*` then builds, signs and publishes the
@@ -321,7 +339,8 @@ the speaker via mDNS although phones on the Wi-Fi do. Workarounds: use the IP (C
 | SSH refuses | `--key` must be the public key matching your private key / agent; too many agent keys can exhaust dropbear's 10 tries → `-o IdentitiesOnly=yes` |
 | Service missing | `ssh root@<ip> 'ps; tail /data/leuchtfeuer/log/<service>.log'`; the hook restarts dead services every 30 s |
 | Bluetooth not visible | `scripts/verify-install.sh`; `/data/leuchtfeuer/log/bluetooth-*.log`; `hciconfig hci0` must say `UP RUNNING PSCAN ISCAN` |
-| Music Assistant says "legacy mode" for Sendspin | Expected: sendspin-go 1.8.x speaks the unencrypted dialect; accepted while "Allow legacy clients" is on |
+| Sendspin does not connect, the log says the server is unencrypted | Music Assistant is too old: update it. Since this version Leuchtfeuer speaks only the encrypted protocol |
+| Music Assistant asks for a pairing code | Start the pairing there and type in the code shown on the Overview of the speaker |
 | No sound, "audio-ui not reachable" | `scripts/verify-install.sh` (plugins, `audio-ui`, source controls); a reboot of the speaker usually fixes it. If `/data/leuchtfeuer/lib/ladspa/leuchtfeuer-viz-tap.so` or `leuchtfeuer-eq.so` is missing, run `install.sh` again (the audio chain needs both) |
 | Spotify stays silent, the web interface says the account is not allowed | Spotify refuses some accounts, especially new ones ([librespot #1649](https://github.com/librespot-org/librespot/issues/1649)). Leuchtfeuer cannot change that; use AirPlay or Bluetooth |
 | One source is silent | Settings > Sources: is it marked *paused (other source)*? It comes back 5 s after the other source stops, or switch to *All play together*. `amixer -c 0 sget "Quelle spotify"` should be 255 |

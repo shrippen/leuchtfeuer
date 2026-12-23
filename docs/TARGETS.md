@@ -1,13 +1,13 @@
 # Targets: running Leuchtfeuer on another device
 
 Leuchtfeuer is device-independent. A **target** describes one kind of device: what it must provide (volume) and which
-**extensions** it has (buttons, light ring, vendor sounds). Everything else, from receivers and web radio to alarms,
+**extensions** it has (buttons, light ring, vendor sounds, sound card help). Everything else, from receivers and web radio to alarms,
 the briefing, Home Assistant, the voice satellite and updates, is shared and works on every target.
 
 | Target | Device | Extensions |
 |---|---|---|
 | `invoke` | Harman Kardon Invoke (Marvell BG2CD, vendor software "podium"); guide: [INVOKE.md](INVOKE.md) | buttons, ring, vendorSounds, vendorVolume |
-| `generic` | any Linux with systemd and ALSA (Raspberry Pi, mini PC, old laptop) | none |
+| `generic` | any Linux with systemd and ALSA (Raspberry Pi, mini PC, old laptop) | soundCards |
 
 The web interface, MQTT discovery and the API follow `device.capabilities` from `GET /api/status`: a device without a
 ring has no ring card, no sunrise light and no ring entity in Home Assistant; a device without buttons has no
@@ -18,12 +18,12 @@ ring has no ring card, no sunrise light and no ring entity in Home Assistant; a 
 Step by step for users: [INSTALL.md](INSTALL.md). In short:
 
 ```sh
-tools/build-generic.sh arm64                       # or amd64, armv7; needs Go and a C (cross) compiler. Ready packages: releases
+tools/build-generic.sh arm64                       # or amd64, armv7; needs Go, a C (cross) compiler, CMake and Docker. Ready packages: releases
 tools/make-release.sh --target generic --arch arm64
 # on the device:
 mkdir lf && tar -xzf leuchtfeuer-*-generic-arm64.tar.gz -C lf
 sudo sh lf/setup.sh --password 'secret' --name Küche
-# programs for playback and receivers: step 3 of INSTALL.md
+# programs for playback and receivers: step 3 of INSTALL.md; docs/get.sh does all of this
 ```
 
 `setup.sh` installs to `/opt/leuchtfeuer` (`--dir`), writes `config` (port 8080, `ALSA_CARD="0"`), and enables
@@ -51,6 +51,7 @@ func init() {
 		newVolume: func(a *app) audioCtl { return newSoftVolume(a, filepath.Join(dataDir, "volume.json")) },
 		start:     func(a *app) { a.vol.(*softVolume).apply() },
 		// extensions:
+		soundCards:  false,                     // the user brings the sound cards: explained names and test tone
 		buttons:     true,                      // the driver calls a.onButton(name, value)
 		ButtonNames: []string{"play", "plus", "minus"},
 		ring:        &ringSpec{writer: newMyRing, led: newMyLED},
@@ -120,7 +121,7 @@ declare them with `# requires:`. Device-only services (the Invoke's BlueZ build 
 Optional parts that should not be in every package (space is short on smart speakers) can be **modules**: a tarball with
 a `MODULE` file (`name=`, `arch=`, `check=` a command that says what is missing) plus `bin/`, `services/` and data, which
 `setup.sh --module FILE` unpacks into the installation and `setup.sh --remove-module NAME` removes again. Example:
-`targets/generic/modules/tidal` with `tools/make-tidal-module.sh`.
+`targets/generic/modules/tidal` with `tools/make-tidal-module.sh`, `airplay2` with `tools/make-airplay2-module.sh`.
 
 ### Checks
 

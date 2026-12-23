@@ -14,8 +14,8 @@ and Prometheus can do through it as well.
 
 - Keys are shown once when they are created. The speaker stores only their SHA-256 (`/data/leuchtfeuer/tokens.json`).
 - Access management needs a session and never works with a key. This covers API keys (`/api/tokens*`), SSH keys
-  (`/api/ssh-keys*`), other speakers (`/api/peers*`), the device section with the web password
-  (`PUT /api/settings/device`), backup and restore.
+  (`/api/ssh-keys*`), other speakers (`/api/peers*`), creating a group (`/api/group/create`), the device section with the web password
+  (`PUT /api/settings/device`), backup and restore, trusting the update key (`/api/update/trust-key`).
 - **Cross-origin protection:** a request with a session cookie that changes something (`POST`, `PUT`) must come from
   the speaker's own page. The `Origin` (or `Referer`) host must match `Host`; otherwise the answer is `403`. Requests
   with an API key carry no cookie and are not checked.
@@ -42,22 +42,23 @@ curl -H "Authorization: Bearer $KEY" -H 'Content-Type: application/json' -d '{"v
 |---|---|
 | `name`, `version` | device name, installed version |
 | `volume`, `muted`, `volumeKnown` | volume 0-100, mute; on the Invoke from the vendor `audio-ui` (`volumeKnown` is false until it has answered) |
-| `device` | the target: `{id, model, capabilities[], link, linkOK}`. `capabilities` lists the extensions this device has: `buttons`, `ring` (light ring), `vendorSounds`, `vendorVolume`; `link` names the vendor software leuchtfeuerd talks to (`""` = none). Clients should hide what is missing. |
+| `device` | the target: `{id, model, capabilities[], link, linkOK}`. `capabilities` lists the extensions this device has: `buttons`, `ring` (light ring), `vendorSounds`, `vendorVolume`, `soundCards` (sound card help: explained cards and test tone, target `generic`); `link` names the vendor software leuchtfeuerd talks to (`""` = none). Clients should hide what is missing. |
 | `wamp` | same as `device.linkOK` (deprecated, goes away with 2.0) |
-| `output` | chosen output of the sound chain: `{id: "default"\|"card:<n>"\|"bt:<MAC>", name, ok}`; `ok` is false while a Bluetooth speaker is not connected |
+| `output` | chosen output of the sound chain: `{id: "default"\|"card:<ID>"\|"bt:<MAC>", name, ok}`; `ok` is false while a Bluetooth speaker is not connected or the chosen card is missing |
+| `sendspin` | Sendspin receiver: `{port, connected, paired, server, pairing: ""\|asked\|code\|failed, code}`. `code`: six digits to type in at the server; `asked`: after too many wrong codes the next attempt needs `POST /api/sendspin/pairing`. |
 | `player` | the speaker's own player: `{kind, name, state, title}`; `kind` is `radio`, `alarm`, `timer`, `briefing` or `""`; `state` is `idle`, `buffering`, `playing` or `reconnecting` |
-| `sources` | sources that are playing or paused, playing first: `[{name, state, title, artist, album, since, muted}]`. Names: `spotify upnp cast airplay bluetooth sendspin tidal snapcast radio alarm announce briefing measure`. `muted` means paused because another source took over |
+| `sources` | sources that are playing or paused, playing first: `[{name, state, title, artist, album, since, muted, controls[], cover}]`; `controls` lists the player buttons the source can do right now (`play pause next previous`, empty = none), `cover` is the key of its cover art (absent = none). Names: `spotify upnp cast airplay bluetooth sendspin tidal snapcast radio group alarm announce briefing measure`. `muted` means paused because another source took over |
 | `spotify` | problem found in the librespot log: `""` (none), `account` (Spotify refused the key for three tracks in a row: this account is probably not allowed), `service` (503 at sign-in). Cleared once a track plays, `service` also after a sign-in that works |
 | `activeSource` | the source in front (`""` = none) |
 | `alarm` | `{active, name, state: ringing\|snoozed\|idle, snoozeUntil, reason?}`. `reason`: why the built-in tone rings instead of the chosen sound: `station_gone`, `stream_failed`, `briefing_empty` |
 | `nextAlarm`, `nextAlarmName`, `nextAlarmId` | next alarm (RFC 3339), with a one-time move applied |
-| `timers` | `[{id, name, remaining, total}]` (seconds) |
+| `timers` | `[{id, name, remaining, total, paused?}]` (seconds); `paused` only for a paused voice timer (Home Assistant) |
 | `sleepSecs` | time left on the sleep timer, 0 = off |
 | `wifi` | `{ssid, bssid, freq, rssi, linkMbps, gateway, lossPct, rttMs, good, log[]}` |
 | `sys` | `{tempC, uptimeSecs, load1, memTotalMB, memFreeMB, dataFreeMB, dataSizeMB, services[]}`; each service is `{name, title, group, process, ports, requires, running, enabled, missing, fails, restarts, waitSecs, failing}`; `missing`: a program from `requires` is not installed |
 | `bluetooth`, `btMode` | pairing window `{open, until}`; `button` or `always` |
 | `clock` | `{offsetMs, checked, server, lastSync, synced, error, noNtpTool}` |
-| `update` | `{current, latest, available, keySet, busy, pending, rolledBack, message}` |
+| `update` | `{current, latest, available, keySet, busy, pending, rolledBack, message, newVersion, newUrl, noticeLocked, offerKey, offerKeyId}`; `newVersion`/`newUrl`: update hint, empty when none, dismissed or off; `noticeLocked`: switched off by `LEUCHTFEUER_UPDATE_CHECK=0`; `offerKey`/`offerKeyId`: key of the installed package and its fingerprint, only while no `UPDATE_PUBKEY` is set |
 | `voice` | voice assistant: `{enabled, connected, state: off\|idle\|listening\|thinking\|speaking, streaming, lastHeard, lastAnswer, error, muted}` |
 | `briefing` | a briefing is playing |
 | `https` | `{mode, domain, state: obtaining\|ok\|error, error, issuer, notAfter, staging}` (Let's Encrypt: state of the certificate) |
@@ -117,14 +118,16 @@ The metrics, all prefixed `leuchtfeuer_`:
 | `POST /api/radio/url` | `{"name": "...", "url": "https://...", "uuid": ""}` | play any stream as web radio without saving it (Home Assistant, preview in the station search) |
 | `POST /api/radio/stop` | `{}` | stops the player (and a running briefing) |
 | `GET /api/radio/search?q=jazz&country=DE` | | station directory radio-browser.info: `[{stationuuid, name, url, countrycode, codec, bitrate, tags, votes}]` |
-| `POST /api/announce` | `{"url": "https://..."}` or `{"tone": "chime\|bell\|beep"}`, optional `volume` (%), `name` | over the music, which is lowered meanwhile |
+| `POST /api/announce` | `{"url": "https://..."}` or `{"tone": "chime\|bell\|beep"}`, optional `volume` (%), `name`, `targets` | over the music, which is lowered meanwhile. `targets`: empty = this speaker; `["*"]` = this one and all added speakers; else addresses as added, `"self"` for this one. An unknown address is a 400 and nothing plays. Answer `{"ok": true, "failed": [{"url", "name", "error"}]}`: speakers that did not take it. No synchronous playback |
 | `POST /api/action` | `{"action": "..."}` | see below |
 | `POST /api/sleep` | `{"minutes": 30}` (0 = off) | |
 | `POST /api/alarm/stop`, `/api/alarm/snooze` | `{}` | |
 | `POST /api/alarms/skip` | `{"id": "...", "skip": true}` | skip an alarm's next date once (or undo the skip) |
 | `POST /api/alarms/move` | `{"id": "...", "minutes": 60}` | move an alarm's next date once by that many minutes (negative: earlier; at most 12 h from its usual time; repeated calls add up; `0` undoes it). The weekly plan stays |
-| `POST /api/timers` | `{"name": "Tea", "seconds": 240}` | |
+| `POST /api/timers` | `{"name": "Tea", "seconds": 240}` | 1 s to 24 h, at most 50 timers; names are cut at 100 characters |
 | `POST /api/timers/cancel` | `{"id": "..."}` (`"*"` = all) | |
+| `POST /api/source/control` | `{"action": "play\|pause\|next\|previous", "source": "cast"}` | player button; without `source` the one in front (else the first listed). Only what the source lists in `controls`, otherwise 400 with the reason. See below |
+| `GET /api/source/cover?source=airplay&k=<cover>` | | cover art of a source (JPEG or PNG), 404 without one; `source` as above, `k` only keeps browser caches apart |
 | `POST /api/bluetooth/pairing` | `{"action": "open\|close\|toggle"}` | |
 | `POST /api/bluetooth/control` | `{"action": "play\|pause\|stop\|next\|previous"}` | the connected phone (AVRCP) |
 | `POST /api/briefing/start`, `/api/briefing/stop` | `{}` | |
@@ -155,16 +158,29 @@ The metrics, all prefixed `leuchtfeuer_`:
 **Buttons:** a button can also have the press types `double` and `triple`. Once one of them is mapped, a short press
 waits 450 ms for more presses.
 
+### Player buttons and cover art
+
+| Source | Buttons | Cover art |
+|---|---|---|
+| Bluetooth | pause or play, next, previous (only with an AVRCP player on the phone) | no |
+| Web radio | pause (stops the stream), play (the last station), next and previous (the saved stations, if there are two or more) | no |
+| Cast | pause or play; skipping is up to the sender | no (the sender names arbitrary addresses) |
+| AirPlay | none (shairport-sync has no remote control here) | yes, from the sender, at most 2 MB, kept in memory (the start script points shairport-sync's own cover cache to a path it cannot create, so it writes no files) |
+| Spotify | none (librespot has no local control) | yes: the speaker fetches it over https from `i.scdn.co` |
+| UPnP/DLNA, Sendspin, Tidal, Snapcast | none: use the controlling app | no |
+
 ## Output (sound card, Bluetooth speaker)
 
-Where the sound chain plays: the device's built-in output (`default`), another sound card (`card:<n>`, from
-`/proc/asound/cards`) or a paired Bluetooth speaker (`bt:<MAC>`, A2DP source through bluez-alsa). Device-specific, not
+Where the sound chain plays: the device's built-in output (`default`), another sound card (`card:<ID>`, the ALSA
+id from `/proc/asound`, only cards that can play) or a paired Bluetooth speaker (`bt:<MAC>`, A2DP source through bluez-alsa). Device-specific, not
 part of the copyable settings sections.
 
 | Request | Body / answer |
 |---|---|
-| `GET /api/outputs` | `{current, outputs[{id, kind: default\|card\|bluetooth, name, available, current}], bluetooth: {available, scanning, busy, error, devices[{addr, name, paired, connected, rssi}]}}`. `bluetooth.available` is false while the Bluetooth agent is off. Only paired speakers appear in `outputs`. |
-| `PUT /api/outputs` | `{"id": "default"\|"card:1"\|"bt:AA:BB:CC:DD:EE:FF"}`: switch (the answer is the new listing). Writes `output.conf`, stops the speaker's own playback and restarts the audio services (they read the ALSA configuration at start). |
+| `GET /api/outputs` | `{current, outputs[{id, kind: default\|card\|bluetooth, name, type?, available, current}], bluetooth: {available, scanning, busy, error, devices[{addr, name, paired, connected, rssi}]}}`. `bluetooth.available` is false while the Bluetooth agent is off. Only paired speakers appear in `outputs`. `type` (capability `soundCards`): `headphones`, `hdmi`, `usb`, `hat`, absent if unknown. |
+| `PUT /api/outputs` | `{"id": "default"\|"card:Headphones"\|"bt:AA:BB:CC:DD:EE:FF"}`: switch (a card number such as `card:1` is still accepted and stored as its id) (the answer is the new listing). Writes `output.conf`, stops the speaker's own playback and restarts the audio services (they read the ALSA configuration at start). |
+| `POST /api/outputs/test` | `{"id": "card:Headphones"}`: play a short tone on exactly this card (capability `soundCards`). Answer `{"problem": ""\|"busy"\|"server"\|"failed"}`; `busy` means another program such as PipeWire or PulseAudio holds the card, `server` the same while `ALSA_OUTPUT` is set (the card belongs to the sound server). |
+| `POST /api/sendspin/pairing` | `{"action": "allow"\|"cancel"}`: answers a pairing request of a Sendspin server (status field `sendspin`); an error if there is none. |
 | `POST /api/outputs/bluetooth` | `{"action": "scan"\|"stop"\|"connect"\|"disconnect"\|"forget", "addr": "AA:BB:…"}`. `scan` looks for 30 s; `connect` pairs first if needed. Poll `GET /api/outputs` for the result (`error`, `busy`). |
 
 ## Settings
@@ -192,7 +208,7 @@ speakers.
 | `holidays` | `{region: ""\|"DE"\|"DE-BY"…}` |
 | `timezone` | `{timezone: "Europe/Berlin"}` (any IANA zone; the time zone database is built in) |
 | `setup` | `{done: true}`: the setup assistant is finished or skipped |
-| `update` | `{url}` (release page, https) |
+| `update` | `{url, noCheck}` (release page, https; `noCheck: true` switches the update hint off) |
 | `device` | `{name, dhcpHostname, sendspinServer, bluetoothPairing, webPassword?}`. Session only. |
 | `https` | `{mode ""\|"on"\|"acme", port 443, domain, email, dns "cloudflare"\|"hetzner"\|"desec"\|"netcup"\|"gandi"\|"porkbun"\|"namecheap"\|"acmedns", alias (CNAME target for the challenge, optional), staging, token?, netcupCustomer, netcupPassword?, user (Namecheap, ACME-DNS), server and subdomain (ACME-DNS), secret? (Porkbun)}`. `GET /api/settings` returns it as `https` (secrets only as `tokenSet`, `netcupPasswordSet`, `secretSet`) together with `dnsProviders` (a list of `{id, name, fields: [{id, secret}]}`: the providers and the extra fields each one requires). Saving restarts the web interface. Session only. |
 
@@ -247,6 +263,12 @@ Further helpers for the settings:
 | `POST /api/peers/copy {url, sections [...]}` | copy settings sections to the other speaker (`copySections` in `/api/settings`) |
 | `POST /api/peers/update {url}` | starts the update there (needs a release key on that speaker) |
 | `POST /api/peers/action {url, action}` | run an action there |
+| `GET /api/group` | group of this speaker: `{id, name, role ""\|"lead"\|"member", leader, members [{id, name, self, online}], canLead, canJoin, rank, missing}`; `members` only on the leading speaker |
+| `POST /api/group/create {members [url], leader?}` | this speaker and the added ones with these addresses play together; `leader` is an `id`, by default the speaker with the highest `rank` leads. Session only |
+| `POST /api/group/leave` | leaves the group; on the leading speaker it dissolves it |
+| `POST /api/group/lead {members [{id, name}]}` | used between speakers: takes the lead, answers what the others need to join, with the key of the group |
+| `POST /api/group/join {name, host, port, url, fingerprint, key}` | used between speakers: joins with that answer |
+| `GET /api/group/state` | what the group plays: `{state, title, artist, album}`; no login, header `X-Leuchtfeuer-Group: <key of the group>` |
 
 ## Backup, update
 
@@ -257,6 +279,9 @@ Further helpers for the settings:
 - `POST /api/update/install`: install it.
 - `POST /api/update/upload`: multipart `file` + `sig`.
 - `POST /api/update/rollback`: back to the previous version.
+- `POST /api/update/dismiss`: hide the update hint until the next version.
+- `POST /api/update/trust-key`: set `UPDATE_PUBKEY` to the key of the installed package, only if none is set. Session
+  only.
 
 Packages are per target: `leuchtfeuer-<version>-invoke.tar.gz`, `leuchtfeuer-<version>-generic-<amd64|arm64|armv7>.tar.gz`;
 the update check picks the one for its own target.
@@ -269,10 +294,10 @@ castrecv; Go client `src/lfbus`). HTTP on the Unix socket `$LEUCHTFEUER_RUN/leuc
 
 | Request | Body / answer |
 |---|---|
-| `GET /events` | Server-Sent Events. First `volume` with the current state, then: `volume {volume, muted, known}`, `claim {source}` (a source starts; others pause), `bt-pairing {action: open\|close\|toggle}`, `bt-control {action: play\|pause\|stop\|next\|previous}`, `button {name, value}` (devices with buttons). A comment line every 25 s. |
+| `GET /events` | Server-Sent Events. First `volume` with the current state, then: `volume {volume, muted, known}`, `claim {source}` (a source starts; others pause), `bt-pairing {action: open\|close\|toggle}`, `bt-control {action: play\|pause\|stop\|next\|previous}`, `cast-control {action: play\|pause}`, `button {name, value}` (devices with buttons). A comment line every 25 s. |
 | `GET /state` | `{volume, muted, known}` |
 | `POST /volume` | `{volume}` or `{delta}` or `{muted}` |
-| `POST /source` | `{name, state, title, artist, album}`: state of a source (now playing, source rule) |
+| `POST /source` | `{name, state, title, artist, album, controls}` (`controls`: Bluetooth and Cast only): state of a source (now playing, source rule) |
 | `POST /ring` | `{animation, repeat}`: `bt_open`, `bt_closed`, `alarm`, `timer`, `success`; no effect without a ring |
 | `POST /bt` | btagent reports `{devices[{addr, name, paired, connected, rssi}], scanning, busy, error}` (speakers it sees) and gets `{ok, want}` back: the speaker that should be connected (output `bt:…`), `""` = none |
 

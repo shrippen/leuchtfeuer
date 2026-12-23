@@ -80,9 +80,10 @@ func main() {
 	go a.logs.Run()
 	a.brief = newBriefing(a)
 	go a.brief.Run()
-	https := a.startPeers(*listen)
+	a.notice = startNotice(a) // Update-Hinweis
+	https := a.startNet(*listen)
 	a.voice = newVoice(a)
-	a.voice.zc = a.peers.WyomingZeroconf
+	a.voice.zc = a.peers.AnnounceWyoming
 	a.voice.Apply()
 	go a.voice.Run()
 	a.serveWeb(*listen, *sessPath, hash, https)

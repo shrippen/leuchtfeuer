@@ -49,6 +49,9 @@ type Timer struct {
 	Name  string    `json:"name"`
 	End   time.Time `json:"end"`
 	Total int       `json:"total"` // Sekunden
+	// Sprach-Timer: Id in Home Assistant; angehalten: Restzeit in Sekunden (dann gilt End nicht)
+	Wyoming string `json:"wyoming,omitempty"`
+	Paused  int    `json:"paused,omitempty"`
 }
 
 type MQTTSettings struct {

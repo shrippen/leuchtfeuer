@@ -24,22 +24,24 @@ Nach der Installation erscheint das Gerät unter seinem Namen in:
 | Was | Wie | Hinweise |
 |---|---|---|
 | **UPnP / DLNA-Renderer** | [gmrender-resurrect](https://github.com/hzeller/gmrender-resurrect) | z. B. mit Symfonium, BubbleUPnP, foobar2000 |
-| **Sendspin** (Music Assistant) | [sendspin-go](https://github.com/Sendspin/sendspin-go) | „Legacy“-Dialekt (unverschlüsselt) |
-| **AirPlay** (AirPlay 1) | [shairport-sync](https://github.com/mikebrady/shairport-sync) | iPhone, iPad, Mac; AirPlay 2 wird nicht unterstützt (Multiroom: Snapcast oder Sendspin) |
+| **Sendspin** (Music Assistant) | eigener Player auf [sendspin-cpp](https://github.com/Sendspin/sendspin-cpp) | verschlüsselt; Kopplung mit einem Code aus der Weboberfläche; braucht ein aktuelles Music Assistant |
+| **AirPlay** (AirPlay 1) | [shairport-sync](https://github.com/mikebrady/shairport-sync) | iPhone, iPad, Mac; AirPlay 2 nur auf Raspberry Pi oder PC, als [Modul](INSTALL.de.md#airplay-2-optionales-modul) (Multiroom sonst: Snapcast oder Sendspin) |
 | **Spotify Connect** | [librespot](https://github.com/librespot-org/librespot) | braucht ein Spotify-Premium-Konto. Manche Konten, vor allem neue, lehnt Spotify ab ([librespot #1649](https://github.com/librespot-org/librespot/issues/1649)); daran kann Leuchtfeuer nichts ändern |
 | **Google Cast** (Audio) | eigene Empfänger-Nachbildung (`src/castrecv`) | nur für Sender ohne Geräteprüfung durch Google: Music Assistant, Home Assistant, VLC, pychromecast. **Nicht** YouTube / Spotify-Cast / Chrome-Tab |
 | **Snapcast** (optional) | [snapclient](https://github.com/badaix/snapcast) | Multiroom synchron mit anderen Snapcast-Lautsprechern; anfangs aus, braucht deinen snapserver |
+| **Gruppen** | [Snapcast](https://github.com/badaix/snapcast), eingebaut | mehrere Leuchtfeuer spielen synchron dieselbe Musik, eingerichtet in der Weboberfläche |
 | **Bluetooth-A2DP-Empfänger** | BlueZ + bluez-alsa + eigener Agent (`src/btagent`) | Kopplungsfenster aus der Weboberfläche, aus Home Assistant oder per Taste; merkt sich Kopplungen, Handy-Lautstärke bleibt synchron |
 | **Tidal Connect** (optional, nur ARM) | proprietäres iFi-Programm | **nicht für dein Gerät lizenziert**, kann gesperrt werden – nur auf Wunsch, nie in einem Paket: Invoke siehe [INVOKE.de.md](INVOKE.de.md#risiken), sonst als Modul, siehe [INSTALL.de.md](INSTALL.de.md) |
 
-Der Ton kann auch an eine andere Soundkarte (HDMI, USB) oder einen **Bluetooth-Lautsprecher** gehen (Einstellungen > Ausgabe).
+Der Ton kann auch an eine andere Soundkarte (HDMI, USB) oder einen **Bluetooth-Lautsprecher** gehen (Einstellungen > Ausgabe). Auf dem Raspberry Pi spielt der Einrichtungsassistent auf jeder Soundkarte einen Testton.
 
 ## Weboberfläche
 
 Port 80 auf dem Invoke, sonst 8080; optional HTTPS, Design [Kante](https://github.com/shrippen/Kante), Englisch/Deutsch, live
 aktualisiert. Beim ersten Start fragt ein **Einrichtungsassistent** nach Name, Zeitzone, Ort, Sendern und Home Assistant.
 
-- **Läuft gerade** (Titel und Interpret von Spotify, AirPlay, Bluetooth, Cast, Webradio) und Lautstärke
+- **Läuft gerade** (Titel und Interpret von Spotify, AirPlay, Bluetooth, Cast, Webradio; Titelbild bei AirPlay und Spotify),
+  Pause, Weiter und Springen, wo die Quelle es kann (Bluetooth, Webradio; Cast: Pause und Weiter), und Lautstärke
 - **Webradio** mit **Sendersuche** (radio-browser.info) und Lieblingssendern auf Tasten
 - **Wecker** (Anstieg, Schlummern, Radio, Signalton oder jede Stream-Adresse, nicht an Feiertagen, einmal aussetzen oder verschieben,
   Ausblenden), **Timer** und ein **Schlummertimer**
@@ -49,10 +51,10 @@ aktualisiert. Beim ersten Start fragt ein **Einrichtungsassistent** nach Name, Z
 - **Klang** (Bass, Höhen, Loudness, Nachtmodus, wirkt sofort) und eine **Raumkorrektur**, mit dem Handy gemessen
 - eine **Quellen-Regel** (die neueste Quelle spielt, die anderen blenden aus und pausieren), **Lautstärkegrenzen** und ein
   **Pegelausgleich** je Quelle
-- **Durchsagen** über die Musik (Sprachausgabe, Türklingel)
+- **Durchsagen** über die Musik (Sprachausgabe, Türklingel), auf diesem oder allen eingetragenen Lautsprechern
 - **Home Assistant**: MQTT-Erkennung (Lautstärke, Stumm, Webradio, Bluetooth-Kopplung, Timer, Wecker-Tasten, Durchsagen,
   Läuft gerade, Sensoren), eine [eigene Integration](HOMEASSISTANT.md) mit echtem Mediaplayer und ein **Sprach-Satellit**
-  für Assist (Wyoming, optional, mit Mikrofon)
+  für Assist (Wyoming, optional, mit Mikrofon); per Sprache gestellte Timer klingeln am Lautsprecher
 - der **WLAN-Wächter** (misst die echte Verbindungsqualität und wechselt zu einem besseren Access Point desselben Netzes)
 - **Dienste an/aus**, **Sichern und Wiederherstellen**, ein **Diagnosepaket**, **signierte Updates mit automatischem Rückfall**
 - eine Übersicht **anderer Leuchtfeuer** (Einstellungen kopieren, Updates anstoßen)
@@ -79,12 +81,11 @@ Einzelheiten: [ARCHITECTURE.md](ARCHITECTURE.md) (englisch).
 
 ## Schnellstart
 
-**Jedes Linux** (Raspberry Pi, Mini-PC), siehe [INSTALL.de.md](INSTALL.de.md):
+**Jedes Linux** (Raspberry Pi, Mini-PC), siehe [INSTALL.de.md](INSTALL.de.md), auch für einen Raspberry Pi ohne Bildschirm und Tastatur:
 
 ```sh
-# auf dem Gerät, mit dem passenden Paket von https://github.com/shrippen/leuchtfeuer/releases:
-mkdir lf && tar -xzf leuchtfeuer-*-generic-arm64.tar.gz -C lf && sudo sh lf/setup.sh --name Küche
-# danach die Programme für die Wiedergabe und die gewünschten Empfänger: Schritt 3 der Anleitung
+curl -fsSL https://shrippen.github.io/leuchtfeuer/get.sh | sudo sh
+# andere Distributionen: siehe Anleitung
 ```
 
 Danach `http://<gerät>:8080/` öffnen.
@@ -96,18 +97,22 @@ Schritt). Alles steht in **[INVOKE.de.md](INVOKE.de.md)**.
 
 - Tests ohne Gerät: `tests/run.sh` (Go mit Race-Detector, Shell, Klang-Plugin, Weboberfläche, Home-Assistant-Integration;
   läuft auch in der CI). Auf einem Gerät: `scripts/smoke.sh`.
-- Demo-Modus für Screenshots (ohne Gerät, Demodaten „Studio Weber“): `demo/start.sh`.
+- Demo-Modus für Screenshots (ohne Gerät, Demodaten „Studio Weber“): `demo/start.sh`; `LEUCHTFEUER_TARGET=generic` zeigt statt des Invoke einen Raspberry Pi.
 - Releases: ein Paket je Zielgerät, signiert (`tools/make-release.sh`, `.github/workflows/release.yml`, auf GitHub).
 
 ## Rechtliches
 
-- Die Empfänger (librespot, gmrender-resurrect, sendspin-go, shairport-sync, snapclient, BlueZ, bluez-alsa, …) behalten
+- Die Empfänger (librespot, gmrender-resurrect, sendspin-cpp, shairport-sync, snapclient, BlueZ, bluez-alsa, …) behalten
   ihre eigenen Lizenzen; auf dem Invoke holt `build.sh` die genauen Quellen per Tag oder Commit, sonst kommen sie aus
   deiner Distribution.
 - Der Cast-Empfänger ist eine **eigenständige Nachbildung** des Cast-Protokolls, keine Google-Software.
-- Sendspin verbindet sich derzeit im Legacy-Dialekt (unverschlüsselt); Music Assistant zeigt dazu einen Hinweis.
 - Release-Pakete enthalten keine Hersteller-Firmware und kein Tidal; Updates aus der Weboberfläche werden nur mit gültiger
-  Ed25519-Signatur (`UPDATE_PUBKEY`) angenommen, ein fehlerhaftes Update wird zurückgenommen.
+  Ed25519-Signatur (`UPDATE_PUBKEY`) angenommen, ein fehlerhaftes Update wird zurückgenommen. Neue Installationen
+  bekommen den Schlüssel aus `docs/release-key.pub`; bestehende bieten ihn unter Einstellungen > Sichern & Update zur
+  Bestätigung an.
+- Update-Hinweis: Der Lautsprecher ruft höchstens einmal am Tag `https://shrippen.github.io/versions.json` ab (einfaches
+  GET ohne Parameter) und weist auf ein neueres Release hin; installiert wird nichts. Abschalten: Einstellungen >
+  Sichern & Update, oder `LEUCHTFEUER_UPDATE_CHECK="0"` in der Datei `config` (oder in der Umgebung des Dienstes).
 - Invoke: Flashen kann den Lautsprecher unbrauchbar machen, und Tidal Connect ist für ihn nicht lizenziert – siehe
   [INVOKE.de.md](INVOKE.de.md#risiken).
 
@@ -120,6 +125,6 @@ Programme und eine Hersteller-Firmware behalten ihre eigenen Lizenzen und Beding
 
 [coggy9/HKHacking](https://github.com/coggy9/HKHacking) (StockRoot-Abbild und Flash-Verfahren für den Invoke),
 [librespot](https://github.com/librespot-org/librespot), [gmrender-resurrect](https://github.com/hzeller/gmrender-resurrect),
-[Sendspin](https://github.com/Sendspin/sendspin-go), [shairport-sync](https://github.com/mikebrady/shairport-sync),
+[Sendspin](https://github.com/Sendspin/sendspin-cpp), [shairport-sync](https://github.com/mikebrady/shairport-sync),
 [Snapcast](https://github.com/badaix/snapcast), [BlueZ](https://www.bluez.org/), [bluez-alsa](https://github.com/arkq/bluez-alsa),
 [dropbear](https://matt.ucc.asn.au/dropbear/dropbear.html), [TonyTromp/tidal-connect-docker](https://github.com/TonyTromp/tidal-connect-docker).

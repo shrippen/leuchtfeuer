@@ -175,11 +175,17 @@ func restartAllServices() {
 
 var secretKeys = regexp.MustCompile(`(?m)^((?:WEB_PASSWORD_HASH|WEB_PASSWORD|UPDATE_PUBKEY|[A-Z_]*(?:PASS|SECRET|TOKEN|KEY)[A-Z_]*)=).*$`)
 
+// redacted: der Status für ein Paket zum Weitergeben, ohne den Kopplungscode.
+func (s statusResp) redacted() statusResp {
+	s.Sendspin.Code = ""
+	return s
+}
+
 // writeDiag schreibt das Diagnosepaket.
 func (w *webServer) writeDiag(out io.Writer) error {
 	gz := gzip.NewWriter(out)
 	tw := tar.NewWriter(gz)
-	st, _ := json.MarshalIndent(w.status(), "", "  ")
+	st, _ := json.MarshalIndent(w.status().redacted(), "", "  ")
 	tarFile(tw, "status.json", st, 0o644)
 	set := w.app.st.Redacted()
 	sb, _ := json.MarshalIndent(set, "", "  ")

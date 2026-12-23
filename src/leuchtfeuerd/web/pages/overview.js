@@ -2,6 +2,7 @@
 // Seite „overview“ der Weboberfläche: Aufbau, Bedienung und laufende Aktualisierung; trägt sich unten in PAGES ein.
 
 let lastSig = '';  // letzter gezeichneter Stand: nur bei Änderung neu zeichnen
+let annTo = 'self'; // Durchsage: „Hier“ ('self') oder „Überall“ ('*'), bleibt beim Neuzeichnen erhalten
 
 // Beschriftung der Durchsage-Töne; die Liste selbst liefert der Dienst (GET /api/settings: announceTones).
 const ANN_TONES = { chime: ['Chime', 'Gong'], bell: ['Door bell', 'Türklingel'], beep: ['Beep', 'Piep'] };
@@ -38,15 +39,6 @@ function viewOverview() {
   <h3 class="mono muted small" style="margin:1.6rem 0 .6rem">${T('SERVICES', 'DIENSTE')}</h3>
   <div class="grid kpis" id="c-svc"></div>`;
 }
-function nowHTML() {
-  const list = S.sources || [];
-  if (!list.length) return `<h3>${T('Now playing', 'Läuft gerade')}</h3><p>${T('Nothing is playing.', 'Es spielt nichts.')}</p>`;
-  return `<h3>${T('Now playing', 'Läuft gerade')}</h3><div class="list">${list.map(x => `<div class="item"><div>
-      <div class="t">${x.title ? esc(x.title) : srcName(x.name)}</div>
-      <div class="s">${srcName(x.name)}${x.artist ? ' · ' + esc(x.artist) : ''}${x.album ? ' · ' + esc(x.album) : ''} · ${stateLabel(x.state)}</div></div>
-      <div class="row">${x.muted ? `<span class="pill" data-state="pending">${T('paused (other source)', 'pausiert (andere Quelle)')}</span>` : ''}
-      ${x.name === 'bluetooth' ? `<button class="btn btn-outline btn-sm" data-btc="${x.state === 'playing' ? 'pause' : 'play'}" aria-label="${tt('Play/pause', 'Abspielen/Pause')}">${ico(x.state === 'playing' ? 'pause' : 'play')}</button><button class="btn btn-outline btn-sm" data-btc="next" aria-label="${tt('Next', 'Weiter')}">${ico('next')}</button>` : ''}</div></div>`).join('')}</div>`;
-}
 function warnHTML() {
   const w = [], c = S.clock || {}, u = S.update || {};
   if (c.checked && !c.error && !c.synced) w.push(T(`The speaker clock is off by ${Math.round(c.offsetMs / 1000)} s; alarms may ring at the wrong time.`, `Die Uhr des Lautsprechers geht ${Math.round(c.offsetMs / 1000)} s falsch; Wecker klingeln dann zur falschen Zeit.`));
@@ -75,6 +67,25 @@ const ALARMWHY = {
   briefing_empty: ['Beeps, because the briefing had nothing to play.', 'Signalton, weil das Briefing nichts abzuspielen hatte.'],
 };
 const alarmWhy = r => ALARMWHY[r] ? `<br><span class="small">${T(...ALARMWHY[r])}</span>` : '';
+function annHTML() {
+  const others = (CFG.settings.peers || []).length > 0; // Wahl nur mit eingetragenen Lautsprechern
+  return `<h3>${T('Announcement', 'Durchsage')}</h3>
+    <p>${T('Plays over the music, which is lowered meanwhile. Home Assistant can send text-to-speech or any audio address.', 'Spielt über die Musik, die solange leiser wird. Home Assistant kann Sprachausgabe oder jede Audio-Adresse schicken.')}</p>
+    ${others ? `<div class="field" data-nodirty><span class="field-label">${T('Where', 'Wo')}</span><div class="row">${seg('ann-to', [['self', 'Here', 'Hier'], ['*', 'Everywhere', 'Überall']], annTo)}</div></div>` : ''}
+    <div class="chips">${CFG.announceTones.map(annChip).join('')}</div>`;
+}
+// Kopplung mit Music Assistant (sendspin.go): Code hier ablesen, dort eintippen
+function pairHTML() {
+  const p = S.sendspin || {}, who = esc(p.server || 'Music Assistant');
+  if (!p.pairing) return '';
+  const no = l => `<button class="btn btn-outline btn-sm" data-ssp="cancel">${l}</button>`;
+  const body = {
+    asked: `<p>${T(`<b>${who}</b> wants to pair with this speaker.`, `<b>${who}</b> möchte sich mit diesem Lautsprecher koppeln.`)}</p><div class="row"><button class="btn btn-accent btn-sm" data-ssp="allow">${T('Allow', 'Erlauben')}</button>${no(T('Decline', 'Ablehnen'))}</div>`,
+    code: `<p>${T(`Pairing code for <b>${who}</b>, type it in there:`, `Kopplungscode für <b>${who}</b>, dort eintippen:`)} <b class="mono">${esc(p.code.slice(0, 3))}-${esc(p.code.slice(3))}</b></p><div class="row">${no(T('Cancel', 'Abbrechen'))}</div>`,
+    failed: `<p>${T(`Pairing with <b>${who}</b> failed. Start it there again.`, `Die Kopplung mit <b>${who}</b> ist gescheitert. Dort noch einmal beginnen.`)}</p><div class="row">${no(T('Close', 'Schließen'))}</div>`,
+  }[p.pairing] || '';
+  return body && `<div class="callout" role="status" style="margin-bottom:1rem">${body}</div>`;
+}
 function fillOverview() {
   const s = S;
   const pl = s.player, al = s.alarm;
@@ -98,12 +109,10 @@ function fillOverview() {
       ${S.voice && S.voice.state !== 'off' ? `<button class="btn btn-outline btn-sm" id="vo-go" ${S.voice.connected && !S.voice.muted ? '' : 'disabled'}>${ico('mic')}${T('Listen', 'Zuhören')}</button>` : ''}</div>`;
   $('#c-voice').classList.toggle('hidden', !(S.voice && S.voice.state !== 'off'));
   $('#c-voice').innerHTML = voiceHTML();
-  $('#c-warn').innerHTML = warnHTML();
+  $('#c-warn').innerHTML = pairHTML() + warnHTML();
   $('#c-now').innerHTML = nowHTML();
-  $('#c-ann').innerHTML = `<h3>${T('Announcement', 'Durchsage')}</h3>
-    <p>${T('Plays over the music, which is lowered meanwhile. Home Assistant can send text-to-speech or any audio address.', 'Spielt über die Musik, die solange leiser wird. Home Assistant kann Sprachausgabe oder jede Audio-Adresse schicken.')}</p>
-    <div class="chips">${CFG.announceTones.map(annChip).join('')}</div>`;
-  const timers = s.timers.map(t => `<div class="item"><div><div class="t">${esc(t.name)}</div><div class="s">${fmtDur(t.remaining)} / ${fmtDur(t.total)}</div>
+  $('#c-ann').innerHTML = annHTML();
+  const timers = s.timers.map(t => `<div class="item"><div><div class="t">${esc(t.name)}</div><div class="s">${fmtDur(t.remaining)} / ${fmtDur(t.total)}${t.paused ? ' · ' + T('paused', 'angehalten') : ''}</div>
       <div class="bar"><i style="width:${t.total ? (100 - 100 * t.remaining / t.total) : 0}%"></i></div></div>
       <button class="btn btn-outline btn-sm" data-tcancel="${t.id}">${ico('trash')}</button></div>`).join('');
   $('#c-time').innerHTML = `
@@ -152,15 +161,24 @@ function bindOverview() {
   $$('[data-tcancel]').forEach(b => b.onclick = () => act(() => api('/api/timers/cancel', 'POST', { id: b.dataset.tcancel })));
   bindMove();
   bindNow();
+  $$('[data-ssp]').forEach(b => b.onclick = () => act(() => api('/api/sendspin/pairing', 'POST', { action: b.dataset.ssp })));
   $$('[data-sleep]').forEach(b => b.onclick = () => act(() => api('/api/sleep', 'POST', { minutes: +b.dataset.sleep }), +b.dataset.sleep ? tt('Sleep timer set', 'Schlummertimer gesetzt') : tt('Sleep timer off', 'Schlummertimer aus')));
-  $$('[data-ann]').forEach(b => b.onclick = () => act(() => api('/api/announce', 'POST', { tone: b.dataset.ann })));
+  bindAnnounce();
   f('#br-go', () => act(() => api('/api/briefing/start', 'POST', {}), tt('Briefing starts', 'Briefing beginnt')));
   f('#vo-go', () => act(() => api('/api/voice/listen', 'POST', {})));
 }
-function bindNow() {
-  $$('[data-btc]').forEach(b => b.onclick = () => act(() => api('/api/bluetooth/control', 'POST', { action: b.dataset.btc })));
+function bindAnnounce() {
+  bindSeg($('#c-ann'));
+  const to = $('#ann-to'); if (to) to.addEventListener('change', () => { annTo = segVal('ann-to'); });
+  $$('[data-ann]').forEach(b => b.onclick = () => act(() => announce(b.dataset.ann)));
 }
-
+// Überall: nennt die Lautsprecher, die die Durchsage nicht angenommen haben
+async function announce(tone) {
+  const everywhere = annTo === '*' && !!$('#ann-to');
+  const r = await api('/api/announce', 'POST', everywhere ? { tone, targets: ['*'] } : { tone });
+  const missed = (r.failed || []).map(x => x.name).join(', ');
+  if (missed) toast(tt('Not reached: ', 'Nicht erreicht: ') + missed, 'error');
+}
 // Übersicht und Anzeigen, die sich laufend ändern, ohne Eingabefelder zu stören
 function tickOverview() {
   const focus = document.activeElement;
@@ -172,7 +190,9 @@ function tickOverview() {
   const sig = JSON.stringify({ ...S, now: 0, buttons: 0, sys: { ...S.sys, uptimeSecs: Math.floor(S.sys.uptimeSecs / 60) } }) + (S.timers.map(t => t.remaining).join());
   if (sig === lastSig) return;
   lastSig = sig;
+  const held = heldControl(); // Player-Taste mit Tastaturfokus: nach dem Neuzeichnen dorthin zurück
   $('#view').innerHTML = viewOverview(); fillOverview();
+  holdControl(held);
 }
 
 PAGES.overview = { view: viewOverview, bind: fillOverview, tick: tickOverview, enter: () => { lastSig = ''; } };

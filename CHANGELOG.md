@@ -4,13 +4,29 @@
 
 ### English
 
-Alarms keep their station, ring on the night the clocks change, and can be moved once from the overview.
+Alarms keep their station, ring on the night the clocks change, and can be moved once from the overview. Announcements can go to all your speakers at once.
 
 #### New
 - Alarms: move the next alarm just this once, for example an hour later tomorrow. The buttons are on the overview; the weekly plan stays as it is.
 - Spotify: the overview and `/api/status` now say why the speaker stays silent when Spotify refuses the account or its service is disrupted. Spotify refuses some accounts, especially new ones; Leuchtfeuer cannot change that.
+- Update hint: the web interface tells you when a newer release exists, with a link. The speaker asks shrippen.github.io at most once a day; switch it off in Settings > Backup & update or with `LEUCHTFEUER_UPDATE_CHECK=0`.
+- Release signing key: installations without one now offer the key that came with their package in Settings > Backup & update; after you confirm it, updates from the web interface work.
+- Announcements everywhere: the web interface offers "Here / Everywhere" once other speakers are added, the Home Assistant action `leuchtfeuer.announce` has `everywhere`, the API and MQTT take `targets`. No synchronous playback; speakers that are off are named, the others still play.
+- Raspberry Pi and other Linux computers: the setup assistant and Settings show the sound cards by what they are (headphone jack, HDMI, USB, HAT) and play a short test tone on each before you choose one. A card in use by PipeWire or PulseAudio and a missing card are explained.
+- Groups: several Leuchtfeuer speakers play the same music at the same time. Choose them under Speakers > Group; volume, alarms and announcements stay per room. A Raspberry Pi needs `snapclient` and `snapserver` for it (see the installation guide).
+- Player buttons: pause, resume, previous and next for Bluetooth and web radio, pause and resume for Cast, shown only where they work. Web interface, Home Assistant media player, MQTT and `POST /api/source/control`. Spotify, AirPlay, UPnP, Sendspin, Tidal and Snapcast have none: control them from the playing device.
+- Cover art for AirPlay and Spotify, in the web interface and in Home Assistant. For Spotify the speaker fetches the image over https from `i.scdn.co`.
+- The web interface can be added to the home screen.
+- Voice timers: a timer set by voice through Home Assistant ("set a timer for 10 minutes") is now a Leuchtfeuer timer. It shows in the timer list and rings on the speaker, also when Home Assistant is gone by then. Pausing, adding time and cancelling by voice carry over. Deleting it in Leuchtfeuer silences it, but Home Assistant is not told. At most 50 timers of up to 24 hours.
+- Harman Kardon Invoke: `flash.sh` guides through backup and flashing. It writes only with a complete, checked backup of this very speaker and compares the result with it. Not yet run on a real speaker.
+- One command installs Leuchtfeuer on a Raspberry Pi (2 or newer) or another computer with Debian 12 or newer: it picks and checks the package, asks for name and sound card, and installs everything needed. The same command updates.
+- Spotify is now part of the package for any Linux; Debian has none, and nobody has to build it any more.
+- AirPlay 2 on a Raspberry Pi or PC, as a module you build and add yourself: iPhone and Mac then group Leuchtfeuer with HomePods and Apple TVs. See the installation guide.
+- An image for the Raspberry Pi that needs neither screen nor keyboard: it opens a Wi-Fi of its own, and the phone sets up Wi-Fi, name and password. You build it yourself, see the installation guide.
 
 #### Improved
+- Sendspin (Music Assistant): the connection is now encrypted. The speaker has a new receiver of its own; Music Assistant finds it by itself, shows no "legacy" notice any more, and the title appears under "Now playing". If Music Assistant asks for a pairing code, the Overview shows it.
+- Sendspin is now part of the package for any Linux (Raspberry Pi); nothing to download separately.
 - Messages from the speaker appear in the language chosen in the web interface. Many were German only.
 - Web interface: on devices other than the Invoke, the names of the Invoke's software no longer appear.
 - Home Assistant: the light ring command over MQTT checks its values like the web interface does.
@@ -18,19 +34,41 @@ Alarms keep their station, ring on the night the clocks change, and can be moved
 - Metrics: new `leuchtfeuer_link_connected`. `leuchtfeuer_wamp_connected` and the field `wamp` in `/api/status` still work but are deprecated and go away with 2.0.
 
 #### Fixed
+- New installations had no release signing key, so the web interface refused every update. A first installation now sets it.
+- Output to another sound card: the choice was stored as the card number, which can change at a restart. It is now stored by the card's name; an existing choice is converted at start.
+- `install.sh --config`: with a settings file that did not end in a line break, the web password was lost in an update; an own signing key in single quotes was overwritten.
 - Alarms and the briefing's "Afterwards" keep their station when you reorder or delete stations. Before, the alarm could play another station. If its station is gone or does not start, the alarm rings with the beeps and the web interface says why. Existing settings are converted. After going back to 1.0.4, or when you copy alarms to a speaker that still runs 1.0.4, alarms with a station play the first station in the list there until you choose again.
 - Alarms between 2:00 and 3:00 did not ring on the night summer time begins. They now ring at 3:00. In the doubled hour in October they ring once.
 - An alarm whose time passed while the speaker restarted or its clock was set was lost. It now rings up to 30 minutes late.
 
+#### Note
+- Servers that speak only the old, unencrypted Sendspin no longer connect. Update Music Assistant first.
+
 ### Deutsch
 
-Wecker behalten ihren Sender, klingeln auch in der Nacht der Zeitumstellung und lassen sich auf der Übersicht einmalig verschieben.
+Wecker behalten ihren Sender, klingeln auch in der Nacht der Zeitumstellung und lassen sich auf der Übersicht einmalig verschieben. Durchsagen gehen auf Wunsch an alle Lautsprecher zugleich.
 
 #### Neu
 - Wecker: den nächsten Wecker nur dieses eine Mal verschieben, etwa morgen eine Stunde später. Die Knöpfe stehen auf der Übersicht; der Wochenplan bleibt, wie er ist.
 - Spotify: Übersicht und `/api/status` nennen jetzt den Grund, wenn der Lautsprecher stumm bleibt, weil Spotify das Konto ablehnt oder der Dienst gestört ist. Manche Konten, vor allem neue, werden abgelehnt; daran kann Leuchtfeuer nichts ändern.
+- Update-Hinweis: Die Weboberfläche weist mit Link auf ein neueres Release hin. Der Lautsprecher fragt höchstens einmal am Tag bei shrippen.github.io nach; abschalten unter Einstellungen > Sichern & Update oder mit `LEUCHTFEUER_UPDATE_CHECK=0`.
+- Signaturschlüssel: Installationen ohne Schlüssel bieten jetzt unter Einstellungen > Sichern & Update den aus ihrem Paket an; nach der Bestätigung gehen Updates aus der Weboberfläche.
+- Durchsagen überall: Die Weboberfläche bietet „Hier / Überall“, sobald andere Lautsprecher eingetragen sind, die Home-Assistant-Aktion `leuchtfeuer.announce` hat `everywhere`, API und MQTT nehmen `targets`. Ohne Gleichlauf; ausgeschaltete Lautsprecher werden genannt, die anderen spielen trotzdem.
+- Raspberry Pi und andere Linux-Rechner: Einrichtungsassistent und Einstellungen zeigen die Soundkarten verständlich (Kopfhörerbuchse, HDMI, USB, HAT) und spielen vor der Wahl auf jeder einen kurzen Testton. Eine von PipeWire oder PulseAudio belegte und eine fehlende Karte werden erklärt.
+- Gruppen: Mehrere Leuchtfeuer spielen gleichzeitig dieselbe Musik. Auswahl unter Lautsprecher > Gruppe; Lautstärke, Wecker und Durchsagen bleiben je Raum. Ein Raspberry Pi braucht dafür `snapclient` und `snapserver` (siehe Installationsanleitung).
+- Player-Tasten: Pause, Weiter, Zurück und Nächster bei Bluetooth und Webradio, Pause und Weiter bei Cast, nur wo sie wirken. In Weboberfläche, Home-Assistant-Mediaplayer, MQTT und `POST /api/source/control`. Spotify, AirPlay, UPnP, Sendspin, Tidal und Snapcast haben keine: Sie werden am abspielenden Gerät bedient.
+- Titelbilder bei AirPlay und Spotify, in der Weboberfläche und in Home Assistant. Bei Spotify holt der Lautsprecher das Bild per https von `i.scdn.co`.
+- Die Weboberfläche lässt sich auf den Startbildschirm legen.
+- Sprach-Timer: Ein per Sprache über Home Assistant gestellter Timer („Timer auf 10 Minuten“) ist jetzt ein Leuchtfeuer-Timer. Er steht in der Timer-Liste und klingelt am Lautsprecher, auch wenn Home Assistant dann weg ist. Anhalten, Verlängern und Abbrechen per Sprache werden übernommen. In Leuchtfeuer gelöscht bleibt er still, Home Assistant erfährt davon aber nichts. Höchstens 50 Timer bis 24 Stunden.
+- Harman Kardon Invoke: `flash.sh` führt durch Sicherung und Flashen. Geschrieben wird nur mit vollständiger, geprüfter Sicherung genau dieses Lautsprechers, danach wird das Ergebnis mit ihr verglichen. Noch nicht an einem echten Lautsprecher gelaufen.
+- Ein Befehl installiert Leuchtfeuer auf einem Raspberry Pi (ab 2) oder einem anderen Rechner mit Debian ab Version 12: Er wählt und prüft das Paket, fragt nach Name und Soundkarte und installiert alles Nötige. Derselbe Befehl aktualisiert.
+- Spotify gehört jetzt zum Paket für jedes Linux; Debian hat keines, und niemand muss es mehr selbst bauen.
+- AirPlay 2 auf Raspberry Pi oder PC, als Modul zum Selbstbauen und Nachrüsten: iPhone und Mac gruppieren Leuchtfeuer dann mit HomePods und Apple TVs. Siehe Installationsanleitung.
+- Ein Abbild für den Raspberry Pi, das weder Bildschirm noch Tastatur braucht: Es öffnet ein eigenes WLAN, am Handy richtest du WLAN, Name und Passwort ein. Zum Selbstbauen, siehe Installationsanleitung.
 
 #### Verbessert
+- Sendspin (Music Assistant): Die Verbindung ist jetzt verschlüsselt. Der Lautsprecher hat dafür einen neuen, eigenen Empfänger; Music Assistant findet ihn von selbst, der „Legacy“-Hinweis entfällt, und der Titel erscheint unter „Läuft gerade“. Fragt Music Assistant nach einem Kopplungscode, zeigt ihn die Übersicht.
+- Sendspin gehört jetzt zum Paket für jedes Linux (Raspberry Pi); nichts mehr einzeln zu laden.
 - Meldungen des Lautsprechers erscheinen in der Sprache, die in der Weboberfläche gewählt ist. Viele gab es nur auf Deutsch.
 - Weboberfläche: Auf anderen Geräten als dem Invoke tauchen die Namen der Invoke-Software nicht mehr auf.
 - Home Assistant: Der Leuchtring-Befehl über MQTT prüft seine Werte wie die Weboberfläche.
@@ -38,9 +76,15 @@ Wecker behalten ihren Sender, klingeln auch in der Nacht der Zeitumstellung und 
 - Messwerte: neu `leuchtfeuer_link_connected`. `leuchtfeuer_wamp_connected` und das Feld `wamp` in `/api/status` gehen weiter, sind aber veraltet und entfallen mit 2.0.
 
 #### Behoben
+- Neue Installationen hatten keinen Signaturschlüssel, deshalb lehnte die Weboberfläche jedes Update ab. Die Erstinstallation trägt ihn jetzt ein.
+- Ausgabe auf eine andere Soundkarte: Gespeichert wurde die Kartennummer, die beim Neustart wechseln kann. Jetzt wird der Name der Karte gespeichert; eine bestehende Wahl wird beim Start umgestellt.
+- `install.sh --config`: Mit einer Einstellungsdatei ohne Zeilenumbruch am Ende ging beim Update das Web-Passwort verloren; ein eigener Signaturschlüssel in einfachen Anführungszeichen wurde überschrieben.
 - Wecker und „Danach“ im Briefing behalten ihren Sender, wenn man Sender umsortiert oder löscht. Bisher konnte der Wecker einen anderen Sender spielen. Fehlt der Sender oder startet er nicht, klingelt der Wecker mit dem Weckton, und die Weboberfläche sagt, warum. Vorhandene Einstellungen werden umgestellt. Nach einer Rückkehr auf 1.0.4, oder wenn man Wecker auf einen Lautsprecher mit 1.0.4 kopiert, spielen Wecker mit Sender dort den ersten der Liste, bis man neu wählt.
 - Wecker zwischen 2:00 und 3:00 Uhr klingelten in der Nacht der Umstellung auf Sommerzeit nicht. Sie klingeln jetzt um 3:00. In der doppelten Stunde im Oktober klingeln sie einmal.
 - Ein Wecker, dessen Zeit während eines Neustarts oder beim Stellen der Uhr verging, fiel aus. Er klingelt jetzt bis zu 30 Minuten verspätet.
+
+#### Hinweis
+- Server, die nur das alte, unverschlüsselte Sendspin sprechen, verbinden sich nicht mehr. Aktualisiere zuerst Music Assistant.
 
 ## [1.0.4] — 2026-12-06
 

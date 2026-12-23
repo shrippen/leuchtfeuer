@@ -60,6 +60,16 @@ func peerErr(name, msg string) error {
 	return &biErr{de: name + ": " + p[0], en: name + ": " + p[1]}
 }
 
+// joinErrs fasst mehrere Fehler je Sprache zusammen: "a; b / a; b".
+func joinErrs(errs []error) error {
+	var de, en []string
+	for _, err := range errs {
+		d, e := splitErr(err)
+		de, en = append(de, d), append(en, e)
+	}
+	return &biErr{de: strings.Join(de, "; "), en: strings.Join(en, "; "), causes: errs}
+}
+
 // splitErr liefert den deutschen und den englischen Text eines Fehlers.
 func splitErr(err error) (de, en string) {
 	var inner *biErr
