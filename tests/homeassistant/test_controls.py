@@ -15,7 +15,7 @@ import pytest
 
 from homeassistant.const import ATTR_ENTITY_ID, ATTR_FRIENDLY_NAME, STATE_UNAVAILABLE
 from homeassistant.core import HomeAssistant
-from homeassistant.exceptions import HomeAssistantError
+from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import entity_registry as er
 
 from lf_testdata import DEVICE_ID, HOST, SETTINGS, STATUS
@@ -266,6 +266,14 @@ async def test_move_alarm(hass: HomeAssistant, start, aioclient_mock) -> None:
     ]
     with pytest.raises(Exception, match="value must be"):
         await _call(hass, "leuchtfeuer", "move_alarm", WORK, minutes=721)
+
+
+async def test_move_other_switch(hass: HomeAssistant, start, aioclient_mock) -> None:
+    await start()
+    with pytest.raises(ServiceValidationError) as err:
+        await _call(hass, "leuchtfeuer", "move_alarm", QUIET, minutes=10)
+    assert err.value.translation_key == "not_an_alarm"
+    assert not _writes(aioclient_mock)
 
 
 @pytest.mark.parametrize("name", ["Alarm", "Wecker"])

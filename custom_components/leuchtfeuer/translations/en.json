@@ -297,6 +297,9 @@
   "exceptions": {
     "station_gone": {
       "message": "This station is no longer in the speaker's list."
+    },
+    "not_an_alarm": {
+      "message": "This switch is not an alarm."
     }
   }
 }

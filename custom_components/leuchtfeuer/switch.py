@@ -8,10 +8,11 @@ import voluptuous as vol
 
 from homeassistant.components.switch import DOMAIN as SWITCH_DOMAIN, SwitchEntity
 from homeassistant.core import HomeAssistant, callback
+from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import entity_platform, entity_registry as er
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
-from .const import ATTR_MINUTES, MOVE_MAX_MINUTES, SERVICE_MOVE_ALARM
+from .const import ATTR_MINUTES, DOMAIN, MOVE_MAX_MINUTES, SERVICE_MOVE_ALARM
 from .coordinator import LeuchtfeuerConfigEntry, LeuchtfeuerCoordinator
 from .entity import LeuchtfeuerEntity
 
@@ -88,7 +89,15 @@ def _follow_alarms(
     entry.async_on_unload(coordinator.async_add_listener(sync))
 
 
-class LeuchtfeuerMicSwitch(LeuchtfeuerEntity, SwitchEntity):
+class LeuchtfeuerSwitch(LeuchtfeuerEntity, SwitchEntity):
+    """Gemeinsames: Home Assistant bietet leuchtfeuer.move_alarm an jedem Schalter an."""
+
+    async def async_leuchtfeuer_move_alarm(self, minutes: int) -> None:
+        """leuchtfeuer.move_alarm an einem Schalter, der kein Wecker ist."""
+        raise ServiceValidationError(translation_domain=DOMAIN, translation_key="not_an_alarm")
+
+
+class LeuchtfeuerMicSwitch(LeuchtfeuerSwitch):
     """An = Mikrofon offen (voice.muted false); umschalten über die Aktion voice_mute."""
 
     _attr_translation_key = "voice_microphone"
@@ -114,7 +123,7 @@ class LeuchtfeuerMicSwitch(LeuchtfeuerEntity, SwitchEntity):
         await self._set(False)
 
 
-class LeuchtfeuerQuietSwitch(LeuchtfeuerEntity, SwitchEntity):
+class LeuchtfeuerQuietSwitch(LeuchtfeuerSwitch):
     """Ruhezeit ein oder aus (settings.quiet.enabled)."""
 
     _attr_translation_key = "quiet_hours"
@@ -146,7 +155,7 @@ class LeuchtfeuerQuietSwitch(LeuchtfeuerEntity, SwitchEntity):
         await self._call(self.coordinator.client.set_quiet(False))
 
 
-class LeuchtfeuerAlarmSwitch(LeuchtfeuerEntity, SwitchEntity):
+class LeuchtfeuerAlarmSwitch(LeuchtfeuerSwitch):
     """Ein Wecker aus settings.alarms; die Kennung bleibt beim Umbenennen gleich."""
 
     _attr_translation_key = "alarm"

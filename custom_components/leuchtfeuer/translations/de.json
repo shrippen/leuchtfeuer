@@ -297,6 +297,9 @@
   "exceptions": {
     "station_gone": {
       "message": "Diesen Sender gibt es nicht mehr in der Liste des Lautsprechers."
+    },
+    "not_an_alarm": {
+      "message": "Dieser Schalter ist kein Wecker."
     }
   }
 }
