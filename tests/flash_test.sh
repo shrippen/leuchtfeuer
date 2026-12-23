@@ -28,15 +28,20 @@ P
 stub(){ printf '#!/bin/bash\n%s\n' "$2" > "$1"; chmod +x "$1"; }
 stub "$R/tools/usb-ramboot.sh" 'sleep 60'
 stub "$R/scripts/nand-backup.sh" "[ -z \"\${BAD_READ:-}\" ] || exit 1; python3 $T/mkbackup.py backup/neu geraet1; [ -z \"\${CUT:-}\" ] || rm backup/neu/11_app.bin"
-stub "$R/tools/usb-flash.sh" "[ \"\${1:-}\" = check ] && exit 0; echo U-Boot > $T/console; echo $T/console > $T/work/.log; ln -sfn $T/work \"\$TMPDIR/invoke-flash.current\"; sleep 60"
+stub "$R/tools/usb-flash.sh" "case \${1:-} in check) exit 0 ;; plan) cp \$3 $T/health; [ -z \"\${REFUSED:-}\" ] || exit 1; printf '%s\\n' \${PLAN:-rootfs app}; exit ;; esac
+echo \"\$*\" > $T/session; rm -f $T/work/.written; echo U-Boot > $T/console; echo $T/console > $T/work/.log; ln -sfn $T/work \"\$TMPDIR/invoke-flash.current\"; sleep 60"
 stub "$R/tools/uboot-send.sh" "[ -z \"\${HANGS:-}\" ] || case \$1 in l2nand*) exec /bin/sleep 60 ;; esac
 echo \"\$1\" >> $T/sent
-case \$1 in 'help l2nand') [ -n \"\${OLD_BOOT:-}\" ] || printf 'burn it to NAND, without\\r\\n erase all NAND content\\n' >> $T/console ;; l2nand*) [ -n \"\${NO_SUCCESS:-}\" ] || echo 'Congratulations! u2nand succeed!' >> $T/console ;; esac"
+case \$1 in 'help l2nand') [ -n \"\${OLD_BOOT:-}\" ] || printf 'burn it to NAND, without\\r\\n erase all NAND content\\n' >> $T/console ;; l2nand*) : > $T/work/.written; [ -z \"\${LATE:-}\" ] || exec /bin/sleep 60
+  if [ -n \"\${FAILS_ONCE:-}\" ] && [ ! -e $T/failed ]; then touch $T/failed; printf 'write error\\r\\nMV88DE3100|> ' >> $T/console; exit; fi
+  [ -n \"\${NO_SUCCESS:-}\" ] || echo 'Congratulations! u2nand succeed!' >> $T/console ;; esac"
 stub "$R/scripts/verify-after-flash.sh" "echo \"\$1\" > $T/compared; [ -z \"\${DIFFERS:-}\" ]"
 # adb: factory_setting steht in $T/id, der Rest wie in der Sicherung; mit CHANGED weicht er ab
 cat > "$T/bin/adb" <<A
 #!/bin/bash
+(exec > /dev/null 2>&1; exec /bin/sleep 3) &   # wie der Dienst, den adb zurücklässt
 case \$* in *INVOKE_BACKUP*) echo ok; exit ;; esac
+case \$* in *'NAND device'*) printf 'NAND device\nbadblock at c000000\nrc=0\n'; exit ;; esac
 n=\$(sed 's/.*mtd\([0-9]*\) .*/\1/' <<< "\$*")
 [ "\$n" != 4 ] || exec sha256sum $T/id
 [ -z "\${CHANGED:-}" ] || exec sha256sum $T/id
@@ -48,20 +53,25 @@ stub "$T/bin/unzip" 'mkdir -p extracted/flashing/marvell_flash_tool'
 stub "$T/bin/socat" 'exit 0'; stub "$T/bin/sleep" '[ "$1" = 60 ] && exec /bin/sleep 60; exec /bin/sleep 0.05'
 printf geraet1 > "$T/id"; truncate -s 2048 "$T/id"
 
+# nach einem Fehler beim Schreiben lässt flash.sh das USB-Werkzeug laufen; nur das aus diesem Test beenden, nie ein echtes
+running(){ local p; for p in $(pgrep -f 'tools/usb-(flash|ramboot).sh'); do [ "$(readlink "/proc/$p/cwd")" != "$R" ] || echo "$p"; done; }
+left(){ local p; for p in $(running); do kill -- "-$p" 2>/dev/null; done; sleep 0.2; }
 # run <Eingaben, durch | getrennt> [Angaben]: Ausgabe in $T/out, Rückgabe in $rc
 run(){
   local in=$1; shift
-  rm -rf "$R/backup" "$T/sent" "$T/compared" "$T/stick"/*; touch "$T/sent"
+  rm -rf "$R/backup" "$T/failed" "$T/session" "$T/health" "$T/sent" "$T/compared" "$T/stick"/*; touch "$T/sent"
   [ -z "${OLD:-}" ] || python3 "$T/mkbackup.py" "$R/backup/alt" "$OLD"
   printf '%s' "$in" | tr '|' '\n' > "$T/in"
   rc=0
-  TMPDIR=$T/tmp LEUCHTFEUER_LANG=en LEUCHTFEUER_BOOT_WAIT=5 LEUCHTFEUER_SEND_WAIT=2 LEUCHTFEUER_ASK_WAIT=2 LEUCHTFEUER_FLASH_WAIT=2 PATH=$T/bin:$PATH \
+  TMPDIR=$T/tmp LEUCHTFEUER_LANG=en LEUCHTFEUER_BOOT_WAIT=5 LEUCHTFEUER_SEND_WAIT=2 LEUCHTFEUER_ASK_WAIT=2 LEUCHTFEUER_FLASH_WAIT=2 LEUCHTFEUER_IDLE_WAIT=1 PATH=$T/bin:$PATH \
     timeout 50 script -qec "bash $R/flash.sh $*" /dev/null < "$T/in" > "$T/out" 2>&1 || rc=$?
 }
 written(){ grep -q '^l2nand' "$T/sent"; }
 
 run "y|$T/stick|y|flash|"
 check "vollständiger Ablauf" '[ $rc = 0 ] && [ "$(cat "$T/sent" | tr "\n" ",")" = "help l2nand,l2nand -m 83,ramdisk," ] && [ "$(cat "$T/compared")" = "$R/backup/neu" ]'
+check "nur die abweichenden Einträge kommen ins Abbild" '[ "$(cat "$T/session")" = "$R/backup/neu $R/recon/nand-health.txt" ] && grep -q "badblock at c000000" "$T/health"'
+check "sagt, was geschrieben wird" 'grep -q "Written: rootfs app" "$T/out" && ! grep -q "boot blocks" "$T/out"'
 check "zweite Kopie geprüft abgelegt" '(cd "$T/stick/invoke-neu" && sha256sum --quiet -c SHA256SUMS)'
 run "y|$T/stick|y|yes|"
 check "ohne das Wort: nichts geschrieben" '[ $rc != 0 ] && ! written'
@@ -89,9 +99,27 @@ OLD_BOOT=1; export OLD_BOOT; run "y|$T/stick|y|flash|"; unset OLD_BOOT
 check "Bootloader ohne -m: nichts geschrieben" '[ $rc != 0 ] && ! written'
 NO_SUCCESS=1; export NO_SUCCESS; run "y|$T/stick|y|flash|"; unset NO_SUCCESS
 check "kein Erfolg gemeldet: Warnung, nicht abziehen" '[ $rc != 0 ] && grep -q "Do NOT unplug" "$T/out" && [ ! -f "$T/compared" ]'
+left
 DIFFERS=1; export DIFFERS; run "y|$T/stick|y|flash|"; unset DIFFERS
-check "Vergleich scheitert: Warnung, nicht abziehen" '[ $rc != 0 ] && grep -q "Do NOT unplug" "$T/out"'
+check "Vergleich scheitert ohne Startblöcke: neuer Anlauf, kein Ende im Unklaren" '[ $rc != 0 ] && grep -q "boot blocks were not touched" "$T/out"'
+DIFFERS=1 PLAN="block0 app"; export DIFFERS PLAN; run "y|$T/stick|y|y|flash|"; unset DIFFERS PLAN
+check "Vergleich scheitert mit Startblöcken: nicht abziehen" '[ $rc != 0 ] && grep -q "Do NOT unplug" "$T/out"'
+left
+PLAN="block0 app"; export PLAN; run "y|$T/stick|y|n|flash|"
+check "andere Startblöcke: eigene Frage, bei Nein nichts geschrieben" '[ $rc != 0 ] && ! written && grep -q "boot blocks" "$T/out"'
+unset PLAN
+REFUSED=1; export REFUSED; run "y|$T/stick|y|flash|"; unset REFUSED
+check "Abbild passt nicht zum Gerät: nichts geschrieben" '[ $rc != 0 ] && [ ! -s "$T/sent" ]'
+LATE=1; export LATE; run "y|$T/stick|y|flash|"; unset LATE
+check "Zeit läuft nach dem Schreibbefehl ab: nicht abziehen" '[ $rc != 0 ] && grep -q "Do NOT unplug" "$T/out" && ! grep -q "nothing was written" "$T/out" && [ -n "$(running)" ]'
+left
+FAILS_ONCE=1; export FAILS_ONCE; run "y|$T/stick|y|flash|y|"; unset FAILS_ONCE
+check "Schreiben gescheitert: gleich noch einmal, in derselben Sitzung" '[ $rc = 0 ] && [ "$(grep -c "^l2nand" "$T/sent")" = 2 ]'
+exec 8> "$T/tmp/invoke-flash.lock"; flock 8
+run "y|$T/stick|y|flash|"
+check "zweites flash.sh zugleich abgelehnt" '[ $rc != 0 ] && [ ! -s "$T/sent" ] && grep -q "already running" "$T/out"'
+exec 8>&-
 rc=0; (cd "$R" && PATH=$T/bin:$PATH bash flash.sh < /dev/null > "$T/out" 2>&1) || rc=$?
 check "ohne Terminal: Abbruch" '[ $rc != 0 ] && grep -q terminal "$T/out"'
-pkill -f "$R/tools/usb-" || true   # nach einem Fehler beim Schreiben lässt flash.sh das USB-Werkzeug laufen
+left
 exit $fail
