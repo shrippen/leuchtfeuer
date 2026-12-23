@@ -132,6 +132,7 @@ func (s *scheduler) ringTimer(name string) {
 	s.mu.Lock()
 	s.timerRing, s.timerUntil = name, s.app.clock().Add(timerRingFor)
 	s.mu.Unlock()
+	s.endSleepFade()
 	s.playTimerTone(name)
 }
 

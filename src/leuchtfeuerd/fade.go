@@ -113,15 +113,16 @@ type sleepFading struct {
 	done   chan struct{} // zu, sobald die Lautstärke nicht mehr sinkt
 }
 
-// fadeToSleep blendet aus; endSleepFade stellt danach die Lautstärke von vorher wieder her. Klingelt ein Wecker, wird
-// er nicht leiser; hat ein Radio seinen Ton ersetzt, blendet das Radio aus.
+// fadeToSleep blendet aus; endSleepFade stellt danach die Lautstärke von vorher wieder her. Klingelt ein Wecker
+// oder Timer, wird er nicht leiser; hat ein Radio seinen Ton ersetzt, blendet das Radio aus.
 func (s *scheduler) fadeToSleep() {
 	v, _, _ := s.app.vol.Get()
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	f := &sleepFading{vol: v, cancel: cancel, done: make(chan struct{})}
 	s.mu.Lock()
-	if r := s.run; r != nil && r.Ringing && r.sound != soundReplaced {
+	alarm := s.run != nil && s.run.Ringing && s.run.sound != soundReplaced
+	if alarm || !s.timerUntil.IsZero() {
 		s.mu.Unlock()
 		return
 	}
@@ -131,8 +132,8 @@ func (s *scheduler) fadeToSleep() {
 	close(f.done)
 }
 
-// endSleepFade beendet das Ausblenden (alles ist still, oder ein Wecker klingelt), stellt die Lautstärke von vorher
-// wieder her und nennt sie (0 = es lief keines).
+// endSleepFade beendet das Ausblenden (alles ist still, oder ein Wecker oder Timer klingelt), stellt die Lautstärke von
+// vorher wieder her und nennt sie (0 = es lief keines).
 func (s *scheduler) endSleepFade() int {
 	s.mu.Lock()
 	f := s.sleepRun

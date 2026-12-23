@@ -40,6 +40,8 @@ type Alarm struct {
 	SkipHolidays bool `json:"skipHolidays"`
 	// Einmal aussetzen: an diesem Tag (JJJJ-MM-TT, Zeitzone des Weckers) nicht klingeln
 	SkipDate string `json:"skipDate"`
+	// Einmaliger Wecker: nur an diesem Tag, danach schaltet er sich ab (alarm_once.go); leer = nach Wochentagen
+	OnDate string `json:"onDate,omitempty"`
 	// Einmal verschieben (alarm_move.go)
 	Move *AlarmMove `json:"move,omitempty"`
 }

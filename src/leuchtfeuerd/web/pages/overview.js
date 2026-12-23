@@ -2,6 +2,7 @@
 // Seite „overview“ der Weboberfläche: Aufbau, Bedienung und laufende Aktualisierung; trägt sich unten in PAGES ein.
 
 let lastSig = '';  // letzter gezeichneter Stand: nur bei Änderung neu zeichnen
+let sleepMin = ''; // Schlummertimer: eingetippte Minuten, bleiben beim Neuzeichnen erhalten
 let annTo = 'self'; // Durchsage: „Hier“ ('self') oder „Überall“ ('*'), bleibt beim Neuzeichnen erhalten
 
 // Beschriftung der Durchsage-Töne; die Liste selbst liefert der Dienst (GET /api/settings: announceTones).
@@ -121,7 +122,9 @@ function fillOverview() {
     <div class="list">${timers || `<p>${T('No timer running.', 'Kein Timer läuft.')}</p>`}</div>
     <div class="chips">${[1, 5, 10, 15, 30, 60].map(m => `<button class="chip is-filter" data-quick="${m}">${m} min</button>`).join('')}</div>
     <p class="mono">${T('Sleep timer', 'Schlummertimer')}: <b class="muted">${s.sleepSecs ? fmtDur(s.sleepSecs) : T('off', 'aus')}</b></p>
-    <div class="chips">${[15, 30, 45, 60, 90].map(m => `<button class="chip is-filter" data-sleep="${m}">${m} min</button>`).join('')}${s.sleepSecs ? `<button class="chip is-filter" data-sleep="0">${T('Off', 'Aus')}</button>` : ''}</div>`;
+    <div class="chips">${[15, 30, 45, 60, 90].map(m => `<button class="chip is-filter" data-sleep="${m}">${m} min</button>`).join('')}${s.sleepSecs ? `<button class="chip is-filter" data-sleep="0">${T('Off', 'Aus')}</button>` : ''}</div>
+    <form class="row" id="sl-form" data-nodirty><div class="field"><label for="sl-min">${T('Other time (minutes)', 'Andere Zeit (Minuten)')}</label><input class="input" id="sl-min" type="number" min="1" max="600" required value="${esc(sleepMin)}"></div>
+      <button class="btn btn-outline btn-sm" style="align-self:end">${ico('play')}${T('Start', 'Start')}</button></form>`;
   const bt = s.bluetooth;
   // Bluetooth-Karte nur, wenn der Agent eingeschaltet und installiert ist (ältere Versionen ohne Dienstliste: immer)
   const agent = (s.sys.services || []).find(v => v.process === 'btagent');
@@ -162,7 +165,16 @@ function bindOverview() {
   bindMove();
   bindNow();
   $$('[data-ssp]').forEach(b => b.onclick = () => act(() => api('/api/sendspin/pairing', 'POST', { action: b.dataset.ssp })));
-  $$('[data-sleep]').forEach(b => b.onclick = () => act(() => api('/api/sleep', 'POST', { minutes: +b.dataset.sleep }), +b.dataset.sleep ? tt('Sleep timer set', 'Schlummertimer gesetzt') : tt('Sleep timer off', 'Schlummertimer aus')));
+  const sleep = m => act(() => api('/api/sleep', 'POST', { minutes: m }), m ? tt('Sleep timer set', 'Schlummertimer gesetzt') : tt('Sleep timer off', 'Schlummertimer aus'));
+  $$('[data-sleep]').forEach(b => b.onclick = () => sleep(+b.dataset.sleep));
+  $('#sl-min').oninput = e => { sleepMin = e.target.value; };
+  $('#sl-form').onsubmit = e => {
+    e.preventDefault();
+    const minutes = +$('#sl-min').value;
+    sleepMin = '';
+    $('#sl-min').blur();
+    sleep(minutes);
+  };
   bindAnnounce();
   f('#br-go', () => act(() => api('/api/briefing/start', 'POST', {}), tt('Briefing starts', 'Briefing beginnt')));
   f('#vo-go', () => act(() => api('/api/voice/listen', 'POST', {})));
@@ -187,6 +199,7 @@ function tickOverview() {
     if (+focus.value !== S.volume) { focus.value = S.volume; $('#' + focus.id + '-out').textContent = S.volume; }
     return;
   }
+  if (focus && focus.id === 'sl-min') return; // beim Tippen nichts neu zeichnen
   const sig = JSON.stringify({ ...S, now: 0, buttons: 0, sys: { ...S.sys, uptimeSecs: Math.floor(S.sys.uptimeSecs / 60) } }) + (S.timers.map(t => t.remaining).join());
   if (sig === lastSig) return;
   lastSig = sig;

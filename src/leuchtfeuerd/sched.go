@@ -109,6 +109,7 @@ func (s *scheduler) tick() {
 	}
 	s.checkTimerTone()
 	s.forgetPast(set.Alarms, now)
+	s.endOnce(set.Alarms, now)
 	s.ringDue(set, now)
 	// Schlummertimer
 	s.mu.Lock()
@@ -356,13 +357,16 @@ func (s *scheduler) State() alarmState {
 
 // ringsOn: klingelt der Wecker am Tag von t (Wochentag, einmal aussetzen, Feiertage)?
 func (s *scheduler) ringsOn(a Alarm, t time.Time) bool {
-	if !dayMatch(a.Days, t.Weekday()) {
+	if a.OnDate == "" && !dayMatch(a.Days, t.Weekday()) {
+		return false
+	}
+	if a.OnDate != "" && a.OnDate != t.Format(dayFormat) {
 		return false
 	}
 	if a.SkipDate != "" && a.SkipDate == t.Format("2006-01-02") {
 		return false
 	}
-	if a.SkipHolidays && holidayName(s.app.st.Snapshot().Holidays, t) != "" {
+	if a.OnDate == "" && a.SkipHolidays && holidayName(s.app.st.Snapshot().Holidays, t) != "" {
 		return false
 	}
 	return true
@@ -592,6 +596,13 @@ func checkAlarms(list *[]Alarm) error {
 			if _, err := time.Parse("2006-01-02", v[i].SkipDate); err != nil {
 				v[i].SkipDate = ""
 			}
+		}
+		if v[i].OnDate != "" {
+			day, err := time.Parse(dayFormat, v[i].OnDate)
+			if err != nil {
+				return errText("Wecker %d: Datum JJJJ-MM-TT nötig", "alarm %d: date YYYY-MM-DD needed", i+1)
+			}
+			v[i].Days = []int{int(day.Weekday())} // Fassungen bis 1.1 kennen onDate nicht und klingelten sonst täglich
 		}
 		if v[i].Move != nil && !v[i].Move.valid() {
 			v[i].Move = nil
