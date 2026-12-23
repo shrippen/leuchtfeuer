@@ -3,8 +3,10 @@ package main
 import (
 	"context"
 	"log"
+	"maps"
 	"net"
 	"net/url"
+	"slices"
 	"strings"
 	"time"
 )
@@ -18,7 +20,10 @@ import (
 //
 // Name und Fähigkeiten (describe) nennt der Lautsprecher jedem, sonst fände Home Assistant ihn beim Einrichten nicht.
 
-const peerLookupTimeout = 2 * time.Second
+const (
+	peerLookupTimeout = 2 * time.Second
+	maxWaiting        = 5 // so viele abgewiesene Adressen merkt er sich
+)
 
 // openEvents darf jeder schicken.
 var openEvents = map[string]bool{"describe": true, "ping": true}
@@ -65,27 +70,46 @@ func hostHas(host string, ip net.IP) bool {
 	return false
 }
 
-// admit prüft die Gegenstelle und merkt sich eine abgewiesene für die Rückfrage in der Oberfläche.
-func (v *voiceSat) admit(w *wyConn) bool {
-	ip := peerIP(w.c)
-	if ip != nil && peerAllowed(ip, v.a.st.Snapshot()) {
+// may: Darf w dieses Ereignis schicken? Eine zugelassene Verbindung bleibt es, bis recheck sie schließt.
+func (v *voiceSat) may(w *wyConn, event string) bool {
+	if openEvents[event] || w.ok {
 		return true
 	}
 	v.mu.Lock()
-	news := v.waiting != ip.String()
-	v.waiting = ip.String()
+	v.admitted[w] = true // vor der Prüfung: eine Änderung währenddessen sieht recheck
 	v.mu.Unlock()
-	if news { // Home Assistant versucht es alle paar Sekunden wieder
-		log.Printf("Sprachassistent: %s abgewiesen, nicht als Home Assistant eingetragen", ip)
-		v.a.emit("voice", nil)
+
+	ip := peerIP(w.c)
+	if w.ok = ip != nil && peerAllowed(ip, v.a.st.Snapshot()); w.ok {
+		return true
 	}
+	v.mu.Lock()
+	delete(v.admitted, w)
+	v.mu.Unlock()
+	v.ask(ip.String())
 	return false
 }
 
-// Allow trägt die Adresse ein, die zuletzt abgewiesen wurde; Home Assistant verbindet sich von selbst wieder.
+// ask merkt sich eine abgewiesene Adresse für die Rückfrage in der Oberfläche.
+func (v *voiceSat) ask(ip string) {
+	v.mu.Lock()
+	known := slices.Contains(v.waiting, ip)
+	if !known {
+		v.waiting = append(v.waiting, ip)
+		v.waiting = v.waiting[max(0, len(v.waiting)-maxWaiting):]
+	}
+	v.mu.Unlock()
+	if known { // Home Assistant versucht es alle paar Sekunden wieder
+		return
+	}
+	log.Printf("Sprachassistent: %s abgewiesen, nicht als Home Assistant eingetragen", ip)
+	v.a.emit("voice", nil)
+}
+
+// Allow trägt eine abgewiesene Adresse ein; Home Assistant verbindet sich von selbst wieder.
 func (v *voiceSat) Allow(addr string) error {
 	v.mu.Lock()
-	known := addr != "" && addr == v.waiting
+	known := slices.Contains(v.waiting, addr)
 	v.mu.Unlock()
 	if !known {
 		return errText("Diese Adresse wartet nicht auf eine Freigabe", "this address is not waiting for approval")
@@ -98,23 +122,26 @@ func (v *voiceSat) Allow(addr string) error {
 	return nil
 }
 
-// recheck gilt nach einer Änderung der Adressen: trennt, wer nicht mehr darf, und vergisst eine erledigte Rückfrage.
+// recheck gilt nach einer Änderung der Adressen: trennt, wer nicht mehr darf, und beendet erledigte Rückfragen.
 func (v *voiceSat) recheck() {
 	set := v.a.st.Snapshot()
 	v.mu.Lock()
-	act, waiting := v.active, v.waiting
+	open, waiting := slices.Collect(maps.Keys(v.admitted)), slices.Clone(v.waiting)
 	v.mu.Unlock()
-	if act != nil && act.c != nil && !peerAllowed(peerIP(act.c), set) {
-		act.c.Close()
+	for _, w := range open {
+		if !peerAllowed(peerIP(w.c), set) {
+			w.c.Close()
+		}
 	}
-	if waiting == "" || !peerAllowed(net.ParseIP(waiting), set) {
+
+	answered := slices.ContainsFunc(waiting, func(ip string) bool { return peerAllowed(net.ParseIP(ip), set) })
+	if !answered {
 		return
 	}
 	v.mu.Lock()
-	if v.waiting == waiting {
-		v.waiting = ""
-	}
+	v.waiting = nil // die übrigen waren nicht Home Assistant; wer es wieder versucht, wird wieder gefragt
 	v.mu.Unlock()
+	v.a.emit("voice", nil)
 }
 
 // checkPeer verlangt eine Adresse oder einen Namen ohne "http://" und Port.

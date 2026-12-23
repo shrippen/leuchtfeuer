@@ -2,8 +2,10 @@ package main
 
 import (
 	"bufio"
+	"fmt"
 	"net"
 	"os/exec"
+	"slices"
 	"testing"
 	"time"
 )
@@ -59,7 +61,7 @@ func TestVoiceRefusesStrangers(t *testing.T) {
 	if n := len(ta.timers()); n != 0 {
 		t.Fatalf("Fremder stellt %d Timer", n)
 	}
-	if st := v.Status(); st.Connected || st.Streaming || st.Waiting != "127.0.0.1" {
+	if st := v.Status(); st.Connected || st.Streaming || !slices.Equal(st.Waiting, []string{"127.0.0.1"}) {
 		t.Fatalf("Zustand: %+v", st)
 	}
 
@@ -72,7 +74,7 @@ func TestVoiceRefusesStrangers(t *testing.T) {
 	if got := ask(t, addr, "run-satellite"); got != "run-pipeline" {
 		t.Fatalf("nach der Freigabe: %q", got)
 	}
-	if st := v.Status(); !st.Connected || st.Waiting != "" {
+	if st := v.Status(); !st.Connected || len(st.Waiting) != 0 {
 		t.Fatalf("nach der Freigabe: %+v", st)
 	}
 
@@ -105,5 +107,59 @@ func TestPeerAllowed(t *testing.T) {
 		if got := peerAllowed(net.ParseIP(c.ip), set); got != c.want {
 			t.Errorf("%s: %v", c.name, got)
 		}
+	}
+}
+
+// Eine Änderung der Adresse gilt auch für Verbindungen, die schon offen sind, egal in welchem Bereich sie steht.
+func TestVoiceRevokesOpenConnections(t *testing.T) {
+	ta := newTestApp(t, "2026-10-05 07:00:00")
+	v, addr := satellite(t, ta)
+	ta.st.Update(func(s *Settings) { s.HA.URL = "http://127.0.0.1:8123" })
+
+	// darf, ist aber nicht der verbundene Satellit
+	c, err := net.Dial("tcp", addr)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer c.Close()
+	r := bufio.NewReader(c)
+	writeWyoming(c, "pause-satellite", nil, nil)
+	writeWyoming(c, "ping", nil, nil)
+	if ev, err := readWyoming(r); err != nil || ev.Type != "pong" {
+		t.Fatalf("%v %v", ev, err)
+	}
+	if got := ask(t, addr, "run-satellite"); got != "run-pipeline" {
+		t.Fatalf("Home Assistant: %q", got)
+	}
+
+	ta.st.Update(func(s *Settings) { s.HA.URL = "http://10.0.0.9:8123" })
+	ta.emit("settings", nil)
+	for i := 0; v.Status().Connected; i++ {
+		if i > 100 {
+			t.Fatal("alter Rechner bleibt verbunden")
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	writeWyoming(c, "run-satellite", nil, nil)
+	c.SetReadDeadline(time.Now().Add(time.Second))
+	if ev, err := readWyoming(r); err == nil {
+		t.Fatalf("zweite Verbindung bekommt %q", ev.Type)
+	}
+}
+
+// Ein zweites fremdes Gerät verdrängt die Rückfrage nicht.
+func TestVoiceWaitingKeepsAll(t *testing.T) {
+	v := newVoice(newTestApp(t, "2026-10-05 07:00:00").app)
+	for _, ip := range []string{"10.0.0.1", "10.0.0.2", "10.0.0.1", "10.0.0.2"} {
+		v.ask(ip)
+	}
+	if got := v.Status().Waiting; !slices.Equal(got, []string{"10.0.0.1", "10.0.0.2"}) {
+		t.Fatalf("wartet: %v", got)
+	}
+	for i := range 20 {
+		v.ask(fmt.Sprintf("10.0.1.%d", i))
+	}
+	if got := v.Status().Waiting; len(got) != maxWaiting || got[maxWaiting-1] != "10.0.1.19" {
+		t.Fatalf("wartet: %v", got)
 	}
 }

@@ -73,10 +73,11 @@ Zeroconf als `_wyoming._tcp` (Port 10700). In Home Assistant die gefundene Integ
 (oder von Hand: Adresse des Lautsprechers, Port 10700) und dem Satelliten unter *Einstellungen > Sprachassistenten* eine
 Assist-Pipeline zuweisen.
 
-Das Wyoming-Protokoll kennt keine Anmeldung, darum nimmt der Lautsprecher nur eine Adresse an: die von Home Assistant,
+Das Wyoming-Protokoll kennt keine Anmeldung, darum nimmt der Lautsprecher nur die Adresse von Home Assistant an,
 eingetragen unter *Sprachassistent* oder unter *Home Assistant für den Lautsprecher*. Verbindet sich eine andere, weist er
 sie ab und fragt in der Weboberfläche (Übersicht und Home Assistant), ob das dein Home Assistant ist. Gib nur frei, wenn
-die Adresse stimmt: Wer freigegeben ist, hört das Mikrofon. Bekommt Home Assistant eine neue Adresse, fragt der
+die Adresse stimmt: Wer freigegeben ist, hört das Mikrofon. Stehen in beiden Feldern
+verschiedene Rechner, dürfen beide. Bekommt Home Assistant eine neue Adresse, fragt der
 Lautsprecher wieder; eine feste Adresse im Router erspart das.
 
 Die Sensoren „Sprachassistent“ und „Zuletzt gehört“ sowie der Mikrofon-Schalter dieser

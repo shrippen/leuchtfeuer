@@ -252,6 +252,11 @@ const srcName = n => { const v = SRC[n]; return Array.isArray(v) ? T(v[0], v[1])
 const srcNameT = n => { const v = SRC[n]; return Array.isArray(v) ? tt(v[0], v[1]) : (v || n); };
 
 const VSTATE = { off: ['off', 'aus'], idle: ['waiting for the wake word', 'wartet auf das Aktivierungswort'], listening: ['listening …', 'hört zu …'], thinking: ['thinking …', 'denkt nach …'], speaking: ['answering', 'antwortet'] };
+// nur bei Änderung neu zeichnen, sonst verlöre „Erlauben“ den Fokus
+function putVoiceHTML(box, head) {
+  const h = voiceHTML(head);
+  if (box && box.dataset.h !== h) { box.dataset.h = h; box.innerHTML = h; }
+}
 function voiceHTML(head = true) {
   const v = S.voice || { state: 'off' };
   const st = v.state === 'idle' && (CFG.settings.voice || {}).mode === 'button' ? T('ready (button)', 'bereit (Taste)') : T(...(VSTATE[v.state] || [v.state, v.state]));
@@ -259,7 +264,7 @@ function voiceHTML(head = true) {
     <p class="mono">${v.state === 'off' ? T('off', 'aus') : v.connected ? st : T('Home Assistant not connected', 'Home Assistant nicht verbunden')}${v.muted ? ' · ' + T('microphone off', 'Mikrofon aus') : ''}</p>
     ${v.lastHeard ? `<p><b class="muted">${T('Heard', 'Gehört')}:</b> ${esc(v.lastHeard)}<br><b class="muted">${T('Answer', 'Antwort')}:</b> ${esc(v.lastAnswer || '–')}</p>` : ''}
     ${v.error ? `<p class="small">${esc(errMsg(v.error))}</p>` : ''}
-    ${v.waiting ? voiceAskHTML(v.waiting) : ''}`;
+    ${(v.waiting || []).map(voiceAskHTML).join('')}`;
 }
 
 // Abgewiesene Verbindung: Nur wer die Adresse seines Home Assistant erkennt, gibt das Mikrofon frei.
@@ -267,7 +272,7 @@ const voiceAskHTML = ip => `<div class="callout callout-warn" style="margin:.75r
   <div class="row"><button type="button" class="btn btn-outline btn-sm" data-voice-allow="${esc(ip)}">${ico('mic')}${T('Allow', 'Erlauben')}</button></div></div>`;
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-voice-allow]');
-  if (b) act(async () => { await api('/api/voice/allow', 'POST', { address: b.dataset.voiceAllow }); await loadCfg(); }, tt('Allowed. Home Assistant connects again by itself.', 'Erlaubt. Home Assistant verbindet sich von selbst wieder.'));
+  if (b) act(async () => { await api('/api/voice/allow', 'POST', { address: b.dataset.voiceAllow }); await loadCfg(); const f = $('#vo-peer'); if (f) f.value = CFG.settings.voice.peer; }, tt('Allowed. Home Assistant connects again by itself.', 'Erlaubt. Home Assistant verbindet sich von selbst wieder.'));
 });
 
 const COUNTRIES = ['DE', 'AT', 'CH', 'LU', 'BE', 'NL', 'DK', 'SE', 'NO', 'FI', 'PL', 'CZ', 'FR', 'IT', 'ES', 'PT', 'GB', 'IE', 'US', 'CA', 'AU'];
