@@ -26,7 +26,8 @@ class Node {
   getAttribute(k) { return k in this.map ? this.map[k] : null; }
   setAttribute(k, v) { this.map[k] = v; }
   removeAttribute(k) { delete this.map[k]; }
-  append(n) { n.remove(); n.parent = this; this.childNodes.push(n); }
+  append(n) { this.insertBefore(n, null); }
+  insertBefore(n, at) { n.remove(); n.parent = this; this.childNodes.splice(at ? this.childNodes.indexOf(at) : this.childNodes.length, 0, n); }
   remove() { if (this.parent) this.parent.childNodes.splice(this.parent.childNodes.indexOf(this), 1); this.parent = null; }
   replaceWith(n) { n.remove(); n.parent = this.parent; this.parent.childNodes.splice(this.parent.childNodes.indexOf(this), 1, n); this.parent = null; }
 }
@@ -56,4 +57,23 @@ ok(row.childNodes[1] === vol && vol.value === '50', 'Regler zeigt den neuen Wert
 
 ctx.patchKids(row, new Node('DIV', {}, [new Node('BUTTON', { id: 'stop' }), new Node('INPUT', { id: 'vol', value: '50' })]));
 ok(row.childNodes[0] !== mute && row.childNodes[0].id === 'stop' && row.childNodes[1] === vol, 'andere id: ersetzt, der Nachbar bleibt');
+
+// Ein Knopf darf nie zu einem anderen werden, sonst löst Enter etwas Falsches aus
+const button2 = data => new Node('BUTTON', data);
+const row2 = (...data) => new Node('DIV', {}, [new Node('DIV', { class: 'row' }, data.map(button2))]);
+const cases = [
+  ['Kopplung: „Erlauben“ wird nicht „Abbrechen“', [{ 'data-ssp': 'allow' }, { 'data-ssp': 'cancel' }], [{ 'data-ssp': 'cancel' }], 1, 0],
+  ['Knopf davor kommt dazu', [{ 'data-sleep': '30' }], [{ 'data-amove': '60', 'data-id': 'a' }, { 'data-sleep': '30' }], 0, 1],
+  ['Player: davor und danach kommt einer dazu', [{ 'data-src': 'bt', 'data-slot': 'toggle', 'data-ctl': 'pause' }], [{ 'data-src': 'bt', 'data-slot': 'previous', 'data-ctl': 'previous' }, { 'data-src': 'bt', 'data-slot': 'toggle', 'data-ctl': 'play' }, { 'data-src': 'bt', 'data-slot': 'next', 'data-ctl': 'next' }], 0, 1],
+];
+for (const [name, from, to, was, is] of cases) {
+  const v = row2(...from), before = [...v.childNodes[0].childNodes];
+  ctx.patchKids(v, row2(...to));
+  const after = v.childNodes[0].childNodes;
+  ok(after.length === to.length && to.every((d, i) => Object.entries(d).every(([k, x]) => after[i].map[k] === x)), name + ': Reihenfolge stimmt');
+  ok(after[is] === before[was] && before.every((b, i) => i === was || !after.includes(b)), name + ': nur derselbe Knopf bleibt');
+}
+const box = new Node('DIV', {}, [new Node('P', {}, [text('Radio')]), new Node('DIV', { class: 'row' }, [button2({ id: 'br-go' })])]), briefing = box.childNodes[1].childNodes[0];
+ctx.patchKids(box, new Node('DIV', {}, [new Node('DIV', { class: 'callout' }), new Node('DIV', { class: 'row' }, [button2({ id: 'a-stop' })]), new Node('P', {}, [text('Radio')]), new Node('DIV', { class: 'row' }, [button2({ id: 'br-go' })])]));
+ok(box.childNodes.length === 4 && box.childNodes[3].childNodes[0] === briefing, 'ein Wecker beginnt zu klingeln: der Knopf darunter bleibt');
 process.exit(fails ? 1 : 0);
