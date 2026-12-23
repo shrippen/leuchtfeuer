@@ -37,8 +37,13 @@ ok(once({ enabled: true, move: tomorrow }, '2026-12-31'), '{"skipDate":""}', 'he
 ok(page.skipBtn({ id: 'a', enabled: true, onDate: '2027-01-01', skipDate: '2027-01-01' }).includes('data-askip'), true, 'ausgesetzter einmaliger Wecker zeigt es');
 ok(page.skipBtn({ id: 'a', enabled: false, skipDate: '' }), '', 'ausgeschaltet: nichts auszusetzen');
 // Nach einem Wechsel der Zeitzone trägt „move“ noch den alten Versatz; die Weckzeit vom Dienst gilt schon in der neuen
-Object.assign(ctx, { isMoved: () => true, fmtTime: iso => iso.slice(11, 16), S: { now, alarmTimes: { a: '2026-12-31T03:30:00-05:00' } } });
-ok(/\d\d:\d\d/.exec(page.movedBtn({ id: 'a', enabled: true, move: late }))[0], '03:30', 'verschoben: der Knopf nennt die Zeit am Lautsprecher');
+const core = fs.readFileSync(path.join(__dirname, '../src/leuchtfeuerd/web/core.js'), 'utf8');
+vm.runInContext(/^const isMoved = .*$/m.exec(core)[0], ctx);
+Object.assign(ctx, { ringTime: a => ctx.S.alarmTimes[a.id], fmtTime: iso => iso.slice(8, 16), S: { now, alarmTimes: { a: '2026-12-31T03:30:00-05:00' } } });
+const button = a => /\d+T\d\d:\d\d/.exec(page.movedBtn({ id: 'a', time: '09:00', enabled: true, move: late, ...a }))[0];
+ok(button({}), '31T03:30', 'verschoben: der Knopf nennt die Zeit am Lautsprecher');
+ctx.S.alarmTimes.a = '2027-01-01T09:00:00+01:00';
+ok(button({ skipDate: '2026-12-31' }), '31T09:30', 'verschoben und ausgesetzt: der Knopf nennt weiter den verschobenen Termin');
 ctx.S = { now };
 // Aussetzen und Verschieben gelten sofort; der Entwurf bleibt, auch das, was noch nicht gespeichert ist
 ctx.draft = { alarms: [{ id: 'b', name: 'neu', skipDate: '' }, { id: '', name: 'Wecker' }] };
