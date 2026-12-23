@@ -7,9 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
-	"os"
 	"os/exec"
-	"path/filepath"
 	"regexp"
 	"sort"
 	"strconv"
@@ -42,22 +40,10 @@ func audioInputs(procDir string) []audioInput {
 		return out
 	}
 	cards := map[string][2]string{} // Nummer -> {ID, Name}
-	if b, err := os.ReadFile(filepath.Join(procDir, "cards")); err == nil {
-		for _, l := range strings.Split(string(b), "\n") {
-			if m := cardLine.FindStringSubmatch(l); m != nil {
-				cards[m[1]] = [2]string{m[2], strings.TrimSpace(m[3])}
-			}
-		}
+	for _, m := range procMatches(procDir, "cards", cardLine) {
+		cards[m[1]] = [2]string{m[2], strings.TrimSpace(m[3])}
 	}
-	b, err := os.ReadFile(filepath.Join(procDir, "pcm"))
-	if err != nil {
-		return out
-	}
-	for _, l := range strings.Split(string(b), "\n") {
-		m := pcmLine.FindStringSubmatch(l)
-		if m == nil {
-			continue
-		}
+	for _, m := range procMatches(procDir, "pcm", pcmLine) {
 		card, _ := strconv.Atoi(m[1])
 		dev, _ := strconv.Atoi(m[2])
 		c := cards[strconv.Itoa(card)]
@@ -138,47 +124,34 @@ func discover(kind string) ([]foundService, error) {
 	if demoMode {
 		return out, nil
 	}
-	r, err := zeroconf.NewResolver(zeroconf.SelectIfaces(mdnsIfaces()), zeroconf.SelectIPTraffic(zeroconf.IPv4))
-	if err != nil {
-		return nil, err
-	}
-	entries := make(chan *zeroconf.ServiceEntry, 16)
-	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
-	defer cancel()
 	seen := map[string]bool{}
-	done := make(chan struct{})
-	go func() {
-		for e := range entries {
-			if len(e.AddrIPv4) == 0 {
-				continue
-			}
-			f := foundService{Name: e.Instance, Host: e.AddrIPv4[0].String(), Port: e.Port}
-			for _, t := range e.Text {
-				k, v, ok := strings.Cut(t, "=")
-				switch {
-				case !ok || v == "":
-				case k == "name": // lesbarer Name (Music Assistant: "Music Assistant (…)"); der Instanzname ist oft eine Kennung
-					f.Name = v
-				case k == "internal_url", k == "base_url" && f.URL == "":
-					f.URL = v
-				}
-			}
-			if kind == "ha" && f.URL == "" {
-				f.URL = fmt.Sprintf("http://%s:%d", f.Host, f.Port)
-			}
-			key := fmt.Sprintf("%s:%d", f.Host, f.Port)
-			if !seen[key] {
-				seen[key] = true
-				out = append(out, f)
+	take := func(e *zeroconf.ServiceEntry) {
+		if len(e.AddrIPv4) == 0 {
+			return
+		}
+		f := foundService{Name: e.Instance, Host: e.AddrIPv4[0].String(), Port: e.Port}
+		for _, t := range e.Text {
+			k, v, ok := strings.Cut(t, "=")
+			switch {
+			case !ok || v == "":
+			case k == "name": // lesbarer Name (Music Assistant: "Music Assistant (…)"); der Instanzname ist oft eine Kennung
+				f.Name = v
+			case k == "internal_url", k == "base_url" && f.URL == "":
+				f.URL = v
 			}
 		}
-		close(done)
-	}()
-	if err := r.Browse(ctx, typ, "local.", entries); err != nil {
+		if kind == "ha" && f.URL == "" {
+			f.URL = fmt.Sprintf("http://%s:%d", f.Host, f.Port)
+		}
+		key := fmt.Sprintf("%s:%d", f.Host, f.Port)
+		if !seen[key] {
+			seen[key] = true
+			out = append(out, f)
+		}
+	}
+	if err := browseMDNS(typ, 3*time.Second, take); err != nil {
 		return nil, err
 	}
-	<-ctx.Done()
-	<-done
 	sort.Slice(out, func(i, j int) bool { return out[i].Name < out[j].Name })
 	return out, nil
 }

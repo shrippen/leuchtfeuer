@@ -108,11 +108,7 @@ func tick() {
 			}
 		}
 	}
-	var objs map[dbus.ObjectPath]map[string]map[string]dbus.Variant
-	if err := bus.Object(bluez, "/").Call("org.freedesktop.DBus.ObjectManager.GetManagedObjects", 0).Store(&objs); err != nil {
-		return
-	}
-	for p, ifs := range objs {
+	for p, ifs := range managedObjects() {
 		d, ok := ifs["org.bluez.Device1"]
 		if !ok {
 			continue

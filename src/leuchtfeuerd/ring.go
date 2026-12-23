@@ -11,6 +11,26 @@ import "time"
 
 const timerRingFor = time.Minute
 
+// alarmSound: womit der Wecker klingelt.
+type alarmSound int
+
+const (
+	soundNone     alarmSound = iota // nichts Eigenes: Das Briefing spielt, oder er schlummert
+	soundStream                     // Sender oder Adresse
+	soundTone                       // Signalton, auch als Ersatz
+	soundReplaced                   // etwas anderes hat seinen Ton endgültig ersetzt
+)
+
+// audibleNow: was der Player gerade spielt, aus Sicht eines klingelnden Weckers.
+type audibleNow int
+
+const (
+	audibleAlarm audibleNow = iota
+	audiblePause            // Timer oder Briefing: unterbricht ihn nur
+	audibleOther            // Radio oder anderes: ersetzt ihn
+	audibleNone
+)
+
 // startTone startet den Ton. Wurde währenddessen gestoppt, endet er gleich wieder: Sonst liefe er ohne Wecker oder
 // Timer, und nichts könnte ihn beenden.
 func (s *scheduler) startTone(kind, name string, seq []note, needed func() bool) {
@@ -32,27 +52,61 @@ func (s *scheduler) ringing() bool {
 
 func (s *scheduler) playTone(r *alarmRun) {
 	s.mu.Lock()
-	r.tone, r.replaced = true, false
+	r.sound = soundTone
 	s.mu.Unlock()
 	s.startTone("alarm", r.Name, toneAlarm, s.ringing)
 }
 
+func (s *scheduler) playStream(r *alarmRun, url string) {
+	s.mu.Lock()
+	r.sound, r.streamAt = soundStream, s.app.clock()
+	s.mu.Unlock()
+	s.app.pl.PlayURL("alarm", r.Name, url)
+}
+
+// audible ordnet ein, was der Player spielt (kind). Die Regel, wer den Wecker ablösen darf, steht nur hier.
+func (s *scheduler) audible(kind string) audibleNow {
+	switch kind {
+	case "alarm":
+		return audibleAlarm
+	case "timer", "briefing":
+		return audiblePause
+	case "":
+		if s.briefing() {
+			return audiblePause
+		}
+		return audibleNone
+	}
+	return audibleOther
+}
+
 func (s *scheduler) checkAlarmTone(r *alarmRun) {
 	s.mu.Lock()
-	need := r.Ringing && r.tone && s.run == r
+	need := r.Ringing && r.sound == soundTone && s.run == r
 	s.mu.Unlock()
 	if !need {
 		return
 	}
-	switch kind, _, _, _ := s.app.pl.Info(); kind {
-	case "":
-		if !s.briefing() {
-			s.playTone(r)
-		}
-	case "alarm", "timer", "briefing":
-	default:
+	kind, _, _, _ := s.app.pl.Info()
+	switch s.audible(kind) {
+	case audibleNone:
+		s.playTone(r)
+	case audibleOther:
 		s.dropAlarmSound(r)
 	}
+}
+
+// silence beendet alles, was vom Wecker zu hören und zu sehen ist. Vorher den Zustand ändern: Sonst hielte die
+// Prüfung das Ende für einen Abbruch und klingelte weiter.
+func (s *scheduler) silence() {
+	if s.app.brief != nil {
+		s.app.brief.Stop()
+	}
+	if k, _, _, _ := s.app.pl.Info(); k == "alarm" {
+		s.app.pl.Stop()
+	}
+	s.app.led.Off()
+	s.app.src.Update("alarm", "idle", nil)
 }
 
 // briefing: Es läuft ein Briefing, auch in den Pausen zwischen seinen Abschnitten.
@@ -63,14 +117,14 @@ func (s *scheduler) BriefingCut() {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.run != nil && s.run.Ringing {
-		s.run.tone = true
+		s.run.sound = soundTone
 	}
 }
 
 // dropAlarmSound: Etwas anderes hat den Ton des Weckers ersetzt; er beginnt nicht neu.
 func (s *scheduler) dropAlarmSound(r *alarmRun) {
 	s.mu.Lock()
-	r.tone, r.stream, r.replaced = false, false, true
+	r.sound = soundReplaced
 	s.mu.Unlock()
 }
 
@@ -134,7 +188,7 @@ func (s *scheduler) StopPlayback() {
 	ringing := r != nil && r.Ringing
 	s.mu.Unlock()
 	kind, _, _, _ := s.app.pl.Info()
-	if ringing && (kind == "" || kind == "alarm" || kind == "briefing") {
+	if ringing && kind != "timer" && s.audible(kind) != audibleOther {
 		s.StopAlarm()
 		return
 	}
