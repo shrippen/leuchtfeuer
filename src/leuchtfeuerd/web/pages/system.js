@@ -119,7 +119,7 @@ function startLog() {
 function stopLog() { if (logES) { logES.close(); logES = null; } }
 async function loadSystem() {
   try { [tokensList, sshKeys, logNames] = await Promise.all([api('/api/tokens'), api('/api/ssh-keys'), api('/api/logs/names')]); } catch (e) { toast(e.message, 'error'); }
-  if (route === 'system' && !inFormFocus()) { const box = $('#lg-box'), keep = box && box.scrollTop; render(); if (box && $('#lg-box')) $('#lg-box').scrollTop = keep; }
+  if (route === 'system' && !inFormFocus()) { const box = $('#lg-box'), keep = box && box.scrollTop; render(CHANGED.OUTSIDE); if (box && $('#lg-box')) $('#lg-box').scrollTop = keep; }
 }
 function bindSystem() {
   bindSw($('#view')); bindSeg($('#view'));

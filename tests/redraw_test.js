@@ -8,7 +8,8 @@ const vm = require('vm');
 let fails = 0;
 const ok = (cond, msg) => { console.log((cond ? 'ok     ' : 'FEHLER ') + msg); if (!cond) fails++; };
 
-const ctx = { document: {} };
+const doc = { activeElement: null };
+const ctx = { document: doc, CSS: { escape: s => s } };
 vm.createContext(ctx);
 vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'src', 'leuchtfeuerd', 'web', 'redraw.js'), 'utf8'), ctx);
 
@@ -22,6 +23,22 @@ class Node {
   get id() { return this.map.id || ''; }
   get dataset() { return Object.fromEntries(Object.entries(this.map).filter(([k]) => k.startsWith('data-')).map(([k, v]) => [k.slice(5), v])); }
   get attributes() { return Object.entries(this.map).map(([name, value]) => ({ name, value })); }
+  get tagName() { return this.nodeName; }
+  get disabled() { return 'disabled' in this.map; }
+  get parentElement() { return this.parent || null; }
+  // Auswahl wie im Browser, so weit redraw.js sie braucht: "#id", ".klasse", TAG[data-x="y"], mit Komma getrennt
+  is(css) {
+    return css.split(',').some(s => {
+      const [, tag, id, cls, attrs] = /^\s*(\w*)(?:#([\w-]+))?(?:\.([\w-]+))?((?:\[[^\]]+\])*)\s*$/.exec(s);
+      return this.nodeType === 1 && (!tag || tag.toUpperCase() === this.nodeName) && (!id || id === this.id) && (!cls || (this.map.class || '').split(' ').includes(cls)) &&
+        [...attrs.matchAll(/\[([\w-]+)(?:="([^"]*)")?\]/g)].every(([, k, v]) => k in this.map && (v === undefined || this.map[k] === v));
+    });
+  }
+  querySelectorAll(css) { return this.childNodes.filter(n => n.nodeType === 1).flatMap(n => [...(n.is(css) ? [n] : []), ...n.querySelectorAll(css)]); }
+  querySelector(css) { return this.querySelectorAll(css)[0] || null; }
+  closest(css) { return this.is(css) ? this : this.parent ? this.parent.closest(css) : null; }
+  contains(n) { for (; n; n = n.parent) { if (n === this) return true; } return false; }
+  focus() { doc.activeElement = this; }
   hasAttribute(k) { return k in this.map; }
   getAttribute(k) { return k in this.map ? this.map[k] : null; }
   setAttribute(k, v) { this.map[k] = v; }
@@ -64,7 +81,7 @@ const row2 = (...data) => new Node('DIV', {}, [new Node('DIV', { class: 'row' },
 const cases = [
   ['Kopplung: „Erlauben“ wird nicht „Abbrechen“', [{ 'data-ssp': 'allow' }, { 'data-ssp': 'cancel' }], [{ 'data-ssp': 'cancel' }], 1, 0],
   ['Knopf davor kommt dazu', [{ 'data-sleep': '30' }], [{ 'data-amove': '60', 'data-id': 'a' }, { 'data-sleep': '30' }], 0, 1],
-  ['Lieblingssender: der Sender davor ist gelöscht', [{ 'data-fav': '0', 'data-id': 'a' }, { 'data-fav': '1', 'data-id': 'b' }, { 'data-fav': '2', 'data-id': 'c' }], [{ 'data-fav': '0', 'data-id': 'b' }, { 'data-fav': '1', 'data-id': 'c' }], 1, -1],
+  ['Lieblingssender: der Sender davor ist gelöscht', [{ 'data-fav': 'a' }, { 'data-fav': 'b' }], [{ 'data-fav': 'b' }], 1, 0],
   ['Player: davor und danach kommt einer dazu', [{ 'data-src': 'bt', 'data-slot': 'toggle', 'data-ctl': 'pause' }], [{ 'data-src': 'bt', 'data-slot': 'previous', 'data-ctl': 'previous' }, { 'data-src': 'bt', 'data-slot': 'toggle', 'data-ctl': 'play' }, { 'data-src': 'bt', 'data-slot': 'next', 'data-ctl': 'next' }], 0, 1],
 ];
 for (const [name, from, to, was, is] of cases) {
@@ -72,10 +89,35 @@ for (const [name, from, to, was, is] of cases) {
   ctx.patchKids(v, row2(...to));
   const after = v.childNodes[0].childNodes;
   ok(after.length === to.length && to.every((d, i) => Object.entries(d).every(([k, x]) => after[i].map[k] === x)), name + ': Reihenfolge stimmt');
-  if (is < 0) { ok(before.every(b => !after.includes(b)), name + ': kein Knopf wird zu einem anderen'); continue; }
   ok(after[is] === before[was] && before.every((b, i) => i === was || !after.includes(b)), name + ': nur derselbe Knopf bleibt');
 }
 const box = new Node('DIV', {}, [new Node('P', {}, [text('Radio')]), new Node('DIV', { class: 'row' }, [button2({ id: 'br-go' })])]), briefing = box.childNodes[1].childNodes[0];
 ctx.patchKids(box, new Node('DIV', {}, [new Node('DIV', { class: 'callout' }), new Node('DIV', { class: 'row' }, [button2({ id: 'a-stop' })]), new Node('P', {}, [text('Radio')]), new Node('DIV', { class: 'row' }, [button2({ id: 'br-go' })])]));
 ok(box.childNodes.length === 4 && box.childNodes[3].childNodes[0] === briefing, 'ein Wecker beginnt zu klingeln: der Knopf darunter bleibt');
+
+// Seite neu aufgebaut: Der Fokus kehrt nur zu dem Knopf zurück, der dasselbe tut, sonst zum Eintrag oder zur Liste
+const entry = (i, name, key, off = '') => new Node('DIV', { class: 'item', ...(key ? { 'data-key': key } : {}) }, ['up', 'down', 'del'].map(what => new Node('BUTTON', { ['data-' + what]: String(i), name: what + ' ' + name, ...(what === off ? { disabled: '' } : {}) })));
+const page = (...items) => new Node('MAIN', { id: 'view' }, [new Node('DIV', { id: 'list' }, items)]);
+const focusAfter = (from, to, button, changed) => {
+  from.querySelectorAll('button').find(b => b.map.name === button).focus();
+  const held = ctx.heldFocus(from, changed);
+  doc.activeElement = null;
+  ctx.holdFocus(to, held);
+  const e = doc.activeElement;
+  return !e ? 'nichts' : e.map.name || (e.map.class ? 'Eintrag' : e.id);
+};
+const { HERE, OUTSIDE } = vm.runInContext('CHANGED', ctx);
+const focusCases = [
+  ['Eintrag davor von außen gelöscht, mit Kennung', page(entry(0, 'A', 'a'), entry(1, 'B', 'b')), page(entry(0, 'B', 'b')), 'del B', OUTSIDE, 'del B'],
+  ['Eintrag davor von außen gelöscht, nur Nummern', page(entry(0, 'A'), entry(1, 'B'), entry(2, 'C')), page(entry(0, 'B'), entry(1, 'C')), 'del B', OUTSIDE, 'list'],
+  ['eigener Eintrag von außen gelöscht', page(entry(0, 'A', 'a'), entry(1, 'B', 'b')), page(entry(0, 'A', 'a')), 'del B', OUTSIDE, 'list'],
+  ['selbst verschoben: Fokus folgt', page(entry(0, 'A', 'a'), entry(1, 'B', 'b'), entry(2, 'C', 'c')), page(entry(0, 'A', 'a'), entry(1, 'C', 'c'), entry(2, 'B', 'b')), 'up C', HERE, 'up C'],
+  ['ganz unten angekommen: nie „Löschen“', page(entry(0, 'A', 'a'), entry(1, 'B', 'b')), page(entry(0, 'B', 'b'), entry(1, 'A', 'a', 'down')), 'down A', HERE, 'Eintrag'],
+  ['Knopf von außen gesperrt: nie „Löschen“', page(entry(0, 'A', 'a')), page(entry(0, 'A', 'a', 'down')), 'down A', OUTSIDE, 'Eintrag'],
+  ['nur Nummern, selbst geändert: derselbe Platz', page(entry(0, 'A'), entry(1, 'B')), page(entry(0, 'A'), entry(1, 'B')), 'del B', HERE, 'del B'],
+];
+for (const [name, from, to, button, changed, want] of focusCases) {
+  const got = focusAfter(from, to, button, changed);
+  ok(got === want, `${name}: ${got}`);
+}
 process.exit(fails ? 1 : 0);
