@@ -246,7 +246,7 @@ Nach dem Neustart kommen die Dienste binnen etwa 90 s hoch.
 | AirPlay | „HK Invoke“ erscheint im AirPlay-Menü von iPhone, iPad und Mac (AirPlay 1, nur Audio) |
 | Weboberfläche | `http://<ip-des-lautsprechers>/` (Port 80): Anmeldeseite, Passwort von `install.sh` gesetzt (oder bei der Erstinstallation ein zufälliges, das am Ende einmal angezeigt wird). Der Lautsprecher speichert nur einen gesalzenen PBKDF2-Hash. Änderbar in den Einstellungen oder später mit `scripts/set-web-password.sh` |
 | Tidal | „HK Invoke“ erscheint in der Tidal-Connect-Liste der Tidal-App |
-| Snapcast | anfangs aus. Einstellungen > Dienste > Snapcast an, und `SNAPCAST_SERVER="host"` in `/data/leuchtfeuer/config`; der Lautsprecher meldet sich dann als Client bei deinem snapserver an (Multiroom, synchron mit den anderen Räumen). Der Server sollte 48000:16:2 senden (FLAC oder PCM); in snapweb für diesen Client etwa 100 ms Latenz einstellen |
+| Snapcast | anfangs aus. Einstellungen > Dienste > Snapcast an, und den Server unter Netzwerk > Namen & Erkennung eintragen (oder `SNAPCAST_SERVER="host"` in `/data/leuchtfeuer/config`); der Lautsprecher meldet sich dann als Client bei deinem snapserver an (Multiroom, synchron mit den anderen Räumen). Der Server sollte 48000:16:2 senden (FLAC oder PCM); in snapweb für diesen Client etwa 100 ms Latenz einstellen |
 
 Das Drehrad regelt alle Quellen; der Lautstärkeregler in Spotify, AirPlay, Cast und Bluetooth bewegt dieselbe Lautstärke
 (UPnP behält zusätzlich seine eigene Software-Lautstärke). Logs liegen unter `/data/leuchtfeuer/log/` auf dem Lautsprecher
@@ -283,7 +283,7 @@ Das Drehrad regelt alle Quellen; der Lautstärkeregler in Spotify, AirPlay, Cast
   5 s nach dem Ende der neuesten zurück). *Alle spielen zusammen* stellt das alte Verhalten her. Höchste Lautstärke gesamt und
   je Quelle, Startlautstärke je Quelle (z. B. Bluetooth beginnt immer mit 25 %).
 - **Klang** (Einstellungen): Bass und Höhen (±12 dB), *Loudness* (mehr Bass und Höhen, je leiser er spielt) und
-  *Nachtmodus* (gleicht laute und leise Stellen an). Gilt für alle Quellen, wirkt sofort.
+  *Leise und laut angleichen* (Kompressor). Gilt für alle Quellen, wirkt sofort.
 - **Ruhezeit** (Einstellungen > Klang): Zwischen zwei Uhrzeiten bleibt die Lautstärke unter einer Grenze, Durchsagen sind
   leiser und der Leuchtring dunkler. Wecker behalten ihre Lautstärke, der Lichtwecker seine Helligkeit. Die Animationen der
   Originalsoftware (Drehrad, Tasten) werden nicht dunkler.

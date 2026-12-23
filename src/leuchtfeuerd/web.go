@@ -10,6 +10,8 @@ import (
 	"io/fs"
 	"log"
 	"net/http"
+	"regexp"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -156,16 +158,37 @@ func (w *webServer) status() statusResp {
 type deviceSettings struct {
 	Name             string `json:"name"`
 	SendspinServer   string `json:"sendspinServer"`
+	SnapcastServer   string `json:"snapcastServer"`
 	DHCPHostname     string `json:"dhcpHostname"`
 	BluetoothPairing string `json:"bluetoothPairing"`
 	AirPlay          string `json:"airplay"` // on | off (nur lesend; geschaltet wird über die Dienstgruppe airplay)
 	WebPassword      string `json:"webPassword,omitempty"`
 }
 
+// Name oder IPv4, Port wahlweise: snapclient.sh trennt am letzten Doppelpunkt, IPv6 geht damit nicht.
+var snapServerRe = regexp.MustCompile(`^[A-Za-z0-9_](?:[A-Za-z0-9_-]*[A-Za-z0-9_])?(?:\.[A-Za-z0-9_](?:[A-Za-z0-9_-]*[A-Za-z0-9_])?)*\.?(?::([0-9]{1,5}))?$`)
+
+func checkSnapcastServer(v string) error {
+	m := snapServerRe.FindStringSubmatch(v)
+	if v == "" || m != nil && validPort(m[1]) {
+		return nil
+	}
+	return errText("Snapcast-Server: Name oder IP-Adresse, Port wahlweise (z. B. nas:1704)", "Snapcast server: name or IP address, port optional (e.g. nas:1704)")
+}
+
+// validPort: leer (Standardport) oder 1 bis 65535.
+func validPort(p string) bool {
+	if p == "" {
+		return true
+	}
+	n, err := strconv.Atoi(p)
+	return err == nil && n >= 1 && n <= 65535
+}
+
 func (w *webServer) device() deviceSettings {
 	c := w.app.cfg
 	return deviceSettings{
-		Name: c.Get("DEVICE_NAME", hw.DefaultName), SendspinServer: c.Get("SENDSPIN_SERVER", ""),
+		Name: c.Get("DEVICE_NAME", hw.DefaultName), SendspinServer: c.Get("SENDSPIN_SERVER", ""), SnapcastServer: c.Get("SNAPCAST_SERVER", ""),
 		DHCPHostname: hostName(c), BluetoothPairing: c.Get("BLUETOOTH_PAIRING", "button"),
 		AirPlay: c.Get("AIRPLAY", "on"),
 	}

@@ -74,6 +74,13 @@ setInterval(() => { if (route === 'settings' && S && !document.hidden) loadOutpu
 const SUBS = [['sound', 'Sound', 'Klang'], ['output', 'Speaker & output', 'Lautsprecher & Ausgabe'], ['ring', 'Light ring', 'Leuchtring'],
   ['sounds', 'Sounds', 'Klänge'], ['services', 'Services', 'Dienste'], ['maint', 'Backup & update', 'Sichern & Update']];
 const subList = () => SUBS.filter(([k]) => k !== 'ring' || can('ring'));
+// Der Router führt den Lautsprecher unter dem DHCP-Hostnamen: nur ein anderer Name braucht den Hinweis („Küche“ = „kueche“)
+const hostForm = s => String(s || '').toLowerCase().replace(/[äöüß]/g, c => ({ ä: 'ae', ö: 'oe', ü: 'ue', ß: 'ss' }[c])).replace(/[^a-z0-9]/g, '');
+function routerNameHTML(d) {
+  if (!d.dhcpHostname || hostForm(d.name) === hostForm(d.dhcpHostname)) return '';
+  const host = esc(d.dhcpHostname);
+  return `<p class="small">${T(`The router still lists it as <b>${host}</b>.`, `Im Router heißt er weiter <b>${host}</b>.`)} <a href="#/network">${T('Change', 'Ändern')}</a></p>`;
+}
 function viewSettings() {
   if (!subList().some(([k]) => k === setSub)) setSub = 'sound';
   const d = CFG.device, v = CFG.settings.viz, e = CFG.settings.eq || {}, so = CFG.settings.sources || { policy: 'last', limits: {} };
@@ -84,8 +91,9 @@ function viewSettings() {
     <p>${T('Applies to every source and takes effect at once.', 'Gilt für alle Quellen und wirkt sofort.')}</p>
     <div class="range field"><label for="e-bass">${T('Bass (dB)', 'Bass (dB)')}${hp('db')}</label><div class="range-row"><input id="e-bass" type="range" min="-12" max="12" step="1" value="${e.bass || 0}"><output class="range-out" id="e-bass-o">${e.bass || 0}</output></div></div>
     <div class="range field"><label for="e-treb">${T('Treble (dB)', 'Höhen (dB)')}</label><div class="range-row"><input id="e-treb" type="range" min="-12" max="12" step="1" value="${e.treble || 0}"><output class="range-out" id="e-treb-o">${e.treble || 0}</output></div></div>
-    <div class="row">${sw('e-loud', e.loudness, 'Loudness', 'Loudness')}${hp('loudness')}</div><div class="row">${sw('e-night', e.night, 'Night mode', 'Nachtmodus')}${hp('night')}</div>
+    <div class="row">${sw('e-loud', e.loudness, 'Loudness', 'Loudness')}${hp('loudness')}</div><div class="row">${sw('e-night', e.night, 'Even out loud and quiet', 'Leise und laut angleichen')}${hp('night')}</div>
     <div class="row"><button class="btn btn-outline btn-sm" id="e-prev">${ico('play')}${T('Listen (quiet, 6 s)', 'Hörprobe (leise, 6 s)')}</button></div></div>
+  ${quietHTML()}
   ${roomHTML()}
   <div class="card" data-tier="cyan"><h3>${T('Sources and volume', 'Quellen und Lautstärke')}${hp('trim')}</h3>
     <div class="field"><span class="field-label">${T('When a second source starts', 'Wenn eine zweite Quelle beginnt')}</span>${seg('q-pol', [['last', 'The newest plays, the others pause', 'Die neueste spielt, die anderen pausieren'], ['mix', 'All play together', 'Alle spielen zusammen']], so.policy)}</div>
@@ -97,10 +105,10 @@ function viewSettings() {
       <label class="sr-only" for="q-lmax-${n}">${srcNameT(n)}: ${tt('highest volume %', 'höchste Lautstärke %')}</label><input class="input q-lmax" id="q-lmax-${n}" data-n="${n}" type="number" min="0" max="100" value="${(lim[n] || {}).max || 0}" style="width:3.9rem">
       <label class="sr-only" for="q-lst-${n}">${srcNameT(n)}: ${tt('start volume %', 'Lautstärke beim Start %')}</label><input class="input q-lst" id="q-lst-${n}" data-n="${n}" type="number" min="0" max="100" value="${(lim[n] || {}).start || 0}" style="width:3.9rem">
       <label class="sr-only" for="q-trim-${n}">${srcNameT(n)}: ${tt('quieter by dB', 'leiser um dB')}</label><input class="input q-trim" id="q-trim-${n}" data-n="${n}" type="number" min="0" max="20" value="${(lim[n] || {}).trimDB || 0}" style="width:3.9rem"></div></div>`).join('')}</div>
-    <div class="row"><button class="btn btn-accent btn-sm" id="q-save">${ico('save')}${T('Save', 'Speichern')}</button></div></div>
-  ${quietHTML()}`,
+    <div class="row"><button class="btn btn-accent btn-sm" id="q-save">${ico('save')}${T('Save', 'Speichern')}</button></div></div>`,
     output: () => `<div class="card" data-tier="yellow"><h3>${T('Speaker', 'Lautsprecher')}</h3>
     ${fld('s-name', 'Name (Spotify, UPnP, Cast, AirPlay, Bluetooth)', 'Name (Spotify, UPnP, Cast, AirPlay, Bluetooth)', d.name)}
+    ${routerNameHTML(d)}
     <div class="field"><span class="field-label">${T('Bluetooth pairing', 'Bluetooth-Kopplung')}</span>${seg('s-bt', [['button', can('buttons') ? 'Only after button press' : 'Only after opening (here or Home Assistant)', can('buttons') ? 'Nur nach Knopfdruck' : 'Nur nach Öffnen (hier oder Home Assistant)'], ['always', 'Always open', 'Immer offen']], d.bluetoothPairing)}</div>
     <div class="row"><button class="btn btn-accent btn-sm" id="s-save">${ico('save')}${T('Save', 'Speichern')}</button></div></div>
   ${outputHTML()}`,
@@ -148,7 +156,7 @@ function viewSettings() {
 function quietHTML() {
   const q = CFG.settings.quiet, time = (id, en, de, v) => fld(id, en, de, v, 'type="time" required').replace('class="input"', 'class="input date-field"');
   const pct = (id, en, de, v) => fld(id, en, de, v, 'type="number" min="0" max="100"');
-  return `<div class="card" data-tier="cyan"><h3>${T('Quiet hours', 'Ruhezeit')}</h3>
+  return `<div class="card" data-tier="cyan" id="c-quiet"><h3 id="qt-title" tabindex="-1">${T('Quiet hours', 'Ruhezeit')}</h3>
     <p>${T('Every day at these times the speaker stays quieter. Alarms ring as loud as set; an alarm with volume 0 takes the speaker\'s volume, so the quiet one. Afterwards the volume stays where it is.', 'Jeden Tag zu dieser Zeit bleibt der Lautsprecher leiser. Wecker klingeln so laut wie eingestellt; ein Wecker mit Lautstärke 0 nimmt die des Lautsprechers, also die leise. Danach bleibt die Lautstärke, wie sie ist.')}</p>
     ${sw('qt-on', q.enabled, 'Quiet hours on', 'Ruhezeit an')}
     <div class="alarm">${time('qt-from', 'From', 'Von', q.from)}${time('qt-to', 'To', 'Bis', q.to)}
@@ -157,7 +165,16 @@ function quietHTML() {
       ${can('ring') ? pct('qt-ring', 'Light ring: % of its brightness (0 = off)', 'Leuchtring: % seiner Helligkeit (0 = aus)', q.ring) : ''}</div>
     <div class="row"><button class="btn btn-accent btn-sm" id="qt-save">${ico('save')}${T('Save', 'Speichern')}</button></div></div>`;
 }
+// Verweis von der Übersicht (data-toquiet): nach dem Seitenwechsel, der nach oben rollt, zur Karte
+let toQuiet = false;
+document.addEventListener('click', e => { if (e.target.closest('[data-toquiet]')) toQuiet = true; });
+function showQuiet() {
+  if (!toQuiet) return;
+  toQuiet = false;
+  setTimeout(() => { const h = $('#qt-title'); if (h) { h.focus({ preventScroll: true }); h.scrollIntoView({ block: 'center' }); } }); // Mitte: oben verdeckte die Kopfzeile die Überschrift
+}
 function bindQuiet() {
+  showQuiet();
   saver('qt-save', async () => {
     const ring = $('#qt-ring') ? +$('#qt-ring').value || 0 : CFG.settings.quiet.ring;
     await api('/api/settings/quiet', 'PUT', { enabled: swVal('qt-on'), from: $('#qt-from').value, to: $('#qt-to').value, max: +$('#qt-max').value || 0, announce: +$('#qt-ann').value || 0, ring });
@@ -312,13 +329,20 @@ function bindSounds() {
   if ($('#sn-scan')) $('#sn-scan').onclick = () => act(() => loadSounds(true));
 }
 
+// Snapcast eingeschaltet, aber ohne Server wartet snapclient.sh nur: sagen, was fehlt
+function snapHintHTML(group) {
+  const on = (CFG.groups || []).some(g => g.group === 'snapcast' && g.enabled);
+  if (group !== 'snapcast' || !on || CFG.device.snapcastServer) return '';
+  return `<div class="s">${T('No Snapcast server entered:', 'Kein Snapcast-Server eingetragen:')} <a href="#/network">${T('Network > Names & discovery', 'Netzwerk > Namen & Erkennung')}</a></div>`;
+}
 function svcListHTML() {
   const st = Object.fromEntries((S.sys.services || []).map(v => [v.name, v]));
   return [...CFG.services.map(d => d.name), 'hook'].map(n => {
     const v = st[n] || {};
     const label = n === 'hook' ? T('Supervisor (hook)', 'Überwacher (Hook)') : esc(v.title || n);
     const state = n === 'hook' ? '' : !v.enabled ? T('off', 'aus') : v.missing ? T(`not installed (needs ${v.requires})`, `nicht installiert (braucht ${v.requires})`) : v.failing ? T(`keeps failing (${v.fails}×), retry in ${v.waitSecs} s`, `fällt aus (${v.fails}×), neuer Versuch in ${v.waitSecs} s`) : v.running ? T('running', 'läuft') + (v.restarts ? ` · ${v.restarts}× ${tt('restarted', 'neu gestartet')}` : '') : T('not running', 'läuft nicht');
-    return `<div class="item"><div><div class="t">${label}</div><div class="s">${n}${state ? ' · ' : ''}${state}</div></div><div class="row"><button class="btn btn-outline btn-sm" data-log="${n}">${T('Log', 'Protokoll')}</button>${n === 'hook' || !v.running ? '' : `<button class="btn btn-outline btn-sm" data-rs="${n}" aria-label="${tt('Restart', 'Neu starten')}">${ico('restart')}</button>`}</div></div>`;
+    const hint = snapHintHTML((CFG.services.find(d => d.name === n) || {}).group);
+    return `<div class="item"><div><div class="t">${label}</div><div class="s">${n}${state ? ' · ' : ''}${state}</div>${hint}</div><div class="row"><button class="btn btn-outline btn-sm" data-log="${n}">${T('Log', 'Protokoll')}</button>${n === 'hook' || !v.running ? '' : `<button class="btn btn-outline btn-sm" data-rs="${n}" aria-label="${tt('Restart', 'Neu starten')}">${ico('restart')}</button>`}</div></div>`;
   }).join('');
 }
 function bindSvcList() {
@@ -378,7 +402,7 @@ function bindSettings() {
   }
   if (setSub === 'sounds') bindSounds();
   if (setSub === 'services') {
-    CFG.groups.forEach(g => { const el = $('#g-' + g.group); el.onchange = () => act(async () => { await api('/api/services/group', 'POST', { group: g.group, enabled: swVal('g-' + g.group) }); await loadCfg(); }, swVal('g-' + g.group) ? tt('Switched on, starts within 30 s', 'Eingeschaltet, startet binnen 30 s') : tt('Switched off', 'Ausgeschaltet')); });
+    CFG.groups.forEach(g => { const el = $('#g-' + g.group); el.onchange = () => act(async () => { await api('/api/services/group', 'POST', { group: g.group, enabled: swVal('g-' + g.group) }); await loadCfg(); const sl = $('#svc-list'); if (sl) delete sl.dataset.sig; }, swVal('g-' + g.group) ? tt('Switched on, starts within 30 s', 'Eingeschaltet, startet binnen 30 s') : tt('Switched off', 'Ausgeschaltet')); });
     bindSvcList();
   }
   if (setSub === 'maint') {

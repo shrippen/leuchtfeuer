@@ -4,13 +4,33 @@
 let peersData = null, peersAt = 0, group = null;
 const groupPick = new Set(); // Adressen der gewählten Lautsprecher; bleibt, wenn die Seite neu zeichnet
 const SECTIONS = { radio: ['Stations', 'Sender'], alarms: ['Alarms', 'Wecker'], buttons: ['Buttons', 'Tasten'], viz: ['Light ring', 'Leuchtring'], sources: ['Sources', 'Quellen'], quiet: ['Quiet hours', 'Ruhezeit'], eq: ['Sound', 'Klang'], holidays: ['Holidays', 'Feiertage'], timezone: ['Time zone', 'Zeitzone'], briefing: ['Briefing', 'Briefing'], homeAssistant: ['Home Assistant (API)', 'Home Assistant (API)'], mqtt: ['MQTT', 'MQTT'], syslog: ['Syslog', 'Syslog'], wifi: ['Wi-Fi guard', 'WLAN-Wächter'] };
+// verständlicher Grund, die technische Meldung nur im title
+function peerErrorHTML(p) {
+  if (!p.error) return '';
+  const msg = errMsg(p.error);
+  return ` · <span title="${esc(msg)}">${esc(hintOf(msg) || msg)}</span>`;
+}
 function peersHTML() {
   if (!peersData) return `<p>${T('Loading …', 'Lädt …')}</p>`;
-  return peersData.peers.map((p, i) => `<div class="item" data-key="${esc(p.url)}"><div><div class="t">${esc(p.name)} <span class="pill" data-state="${p.online ? 'applied' : 'pending'}">${p.online ? T('online', 'erreichbar') : T('offline', 'nicht erreichbar')}</span></div>
-      <div class="s">${esc(p.url)}${p.online ? ` · ${esc(p.version)} · ${p.muted ? tt('muted', 'stumm') : p.volume + ' %'} · ${p.tempC} °C${p.playing ? ' · ' + esc(p.playing) : ''}` : p.error ? ' · ' + esc(errMsg(p.error)) : ''}</div></div>
+  // Text und darunter die Knöpfe: neben drei Knöpfen wird die Zeile am Handy zur schmalen Spalte
+  return peersData.peers.map((p, i) => `<div class="item" data-key="${esc(p.url)}"><div class="stack"><div><div class="t">${esc(p.name)} <span class="pill" data-state="${p.online ? 'applied' : 'pending'}">${p.online ? T('online', 'erreichbar') : T('offline', 'nicht erreichbar')}</span></div>
+      <div class="s">${esc(p.url)}${p.online ? ` · ${esc(p.version)} · ${p.muted ? tt('muted', 'stumm') : p.volume + ' %'} · ${p.tempC} °C${p.playing ? ' · ' + esc(p.playing) : ''}` : peerErrorHTML(p)}</div></div>
     <div class="row"><button class="btn btn-outline btn-sm" data-pstop="${i}" ${p.online ? '' : 'disabled'} aria-label="${tt('Stop everything', 'Alles stoppen')}">${ico('stop')}</button>
       <button class="btn btn-outline btn-sm" data-pupd="${i}" ${p.online ? '' : 'disabled'}>${ico('down')}${T('Update', 'Update')}</button>
-      <button class="btn btn-outline btn-sm" data-pdel="${i}" aria-label="${tt('Remove', 'Entfernen')}">${ico('trash')}</button></div></div>`).join('') || `<p>${T('No other speaker added yet.', 'Noch kein anderer Lautsprecher eingetragen.')}</p>`;
+      <button class="btn btn-outline btn-sm" data-pdel="${i}" aria-label="${tt('Remove', 'Entfernen')}">${ico('trash')}</button></div></div></div>`).join('') || `<p>${T('No other speaker added yet.', 'Noch kein anderer Lautsprecher eingetragen.')}</p>`;
+}
+// Gescheitertes Anlegen bleibt an der Karte stehen, bis neu versucht oder die Auswahl geändert wird
+let groupError = '', groupErrorSaid = false;
+function groupErrorHTML() {
+  if (!groupError) return '';
+  // role="alert" nur beim ersten Zeichnen: die Seite zeichnet alle 15 s neu, der Vorleser soll nicht jedes Mal rufen
+  const role = groupErrorSaid ? '' : ' role="alert"';
+  groupErrorSaid = true;
+  return `<div class="callout callout-warn" id="gr-err"${role}>${esc(groupError)}</div>`;
+}
+function setGroupError(msg) {
+  groupError = msg; groupErrorSaid = false;
+  const box = $('#gr-err'); if (box && !msg) box.remove();
 }
 // Gruppe: dieser Lautsprecher spielt mit den gewählten gleichzeitig dasselbe
 function groupHTML() {
@@ -32,27 +52,33 @@ function groupHTML() {
 }
 function bindGroup() {
   const again = () => loadPeers(true);
-  if ($('#gr-leave')) $('#gr-leave').onclick = () => act(async () => { await api('/api/group/leave', 'POST', {}); await again(); }, tt('Group left', 'Gruppe beendet'));
+  if ($('#gr-leave')) $('#gr-leave').onclick = () => act(async () => { setGroupError(''); await api('/api/group/leave', 'POST', {}); await again(); }, tt('Group left', 'Gruppe beendet'));
   $$('.gr-peer').forEach(b => b.onclick = () => {
     const url = peersData.peers[+b.dataset.i].url;
     if (!groupPick.delete(url)) groupPick.add(url);
+    setGroupError('');
     b.setAttribute('aria-pressed', groupPick.has(url));
   });
   if (!$('#gr-create')) return;
   $('#gr-create').onclick = () => {
     const members = peersData.peers.filter(p => p.online && groupPick.has(p.url)).map(p => p.url);
     if (!members.length) { toast(tt('Choose at least one speaker', 'Mindestens einen Lautsprecher wählen'), 'error'); return; }
-    act(async () => { try { await api('/api/group/create', 'POST', { members }); } finally { await again(); } }, tt('Playing together', 'Spielen jetzt gemeinsam'));
+    setGroupError('');
+    act(async () => {
+      try { await api('/api/group/create', 'POST', { members }); }
+      catch (e) { setGroupError(friendly(e.message)); throw e; }
+      finally { await again(); }
+    }, tt('Playing together', 'Spielen jetzt gemeinsam'));
   };
 }
 function viewDevices() {
   const found = peersData ? peersData.found.filter(f => !f.known) : [];
   return `<div class="grid">
   <div class="card" data-tier="yellow"><h3>${T('Speakers', 'Lautsprecher')}</h3>
-    <p>${T('Other Leuchtfeuer speakers in the network: state at a glance, copy settings, start updates. Each one is added with one of its API keys (there: System > Access, scope "full").', 'Andere Leuchtfeuer im Netz: Zustand auf einen Blick, Einstellungen kopieren, Updates anstoßen. Eingetragen wird jedes mit einem seiner API-Schlüssel (dort: System > Zugang, Umfang „voll“).')}</p>
+    <p>${T('Other Leuchtfeuer speakers in the network: state at a glance, copy settings, start updates. Each one is added with one of its API keys (there: System > API keys, scope "full").', 'Andere Leuchtfeuer im Netz: Zustand auf einen Blick, Einstellungen kopieren, Updates anstoßen. Eingetragen wird jedes mit einem seiner API-Schlüssel (dort: System > API-Schlüssel, Umfang „voll“).')}</p>
     <div class="list" id="pe-list">${peersHTML()}</div>
     <div class="row"><button class="btn btn-outline btn-sm" id="pe-upd-all" ${peersData && peersData.peers.some(p => p.online) ? '' : 'disabled'}>${ico('down')}${T('Update all', 'Alle aktualisieren')}</button></div></div>
-  <div class="card" data-tier="yellow"><h3>${T('Group', 'Gruppe')}</h3>${groupHTML()}</div>
+  <div class="card" data-tier="yellow"><h3>${T('Group', 'Gruppe')}</h3>${groupErrorHTML()}${groupHTML()}</div>
   <div class="card" data-tier="cyan"><h3>${T('Copy settings', 'Einstellungen kopieren')}</h3>
     <p>${T('Copies the chosen sections of this speaker to the others (device name, password and voice assistant stay).', 'Kopiert die gewählten Bereiche dieses Lautsprechers auf die anderen (Gerätename, Passwort und Sprachassistent bleiben).')}</p>
     <div class="chips">${(CFG.copySections || []).map(k => `<button type="button" class="chip is-filter pe-sec" data-s="${k}" aria-pressed="${['radio', 'alarms', 'eq'].includes(k)}">${T(...(SECTIONS[k] || [k, k]))}</button>`).join('')}</div>

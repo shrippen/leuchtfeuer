@@ -103,8 +103,8 @@ function outputLineHTML() {
 // warum es gerade nicht lauter wird
 function quietLineHTML() {
   const q = CFG.settings.quiet;
-  if (!S.quiet) return '';
-  return `<p class="mono small"><a href="#/settings/sound">${T('Quiet hours', 'Ruhezeit')}</a> ${T('until', 'bis')} ${esc(q.to)}${q.max ? ' · ' + T(`at most ${q.max} %`, `höchstens ${q.max} %`) : ''}</p>`;
+  if (!S.quiet) return `<p class="small"><a href="#/settings/sound" data-toquiet>${T('Quieter at night: quiet hours', 'Nachts leiser: Ruhezeit')}</a></p>`;
+  return `<p class="mono small"><a href="#/settings/sound" data-toquiet>${T('Quiet hours', 'Ruhezeit')}</a> ${T('until', 'bis')} ${esc(q.to)}${q.max ? ' · ' + T(`at most ${q.max} %`, `höchstens ${q.max} %`) : ''}</p>`;
 }
 function playHTML(s) {
   return `

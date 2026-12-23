@@ -31,7 +31,7 @@ function viewNetwork() {
     ${fld('d-host', 'DHCP host name (router lists it as name.lan)', 'DHCP-Hostname (der Router führt ihn als name.lan)', d.dhcpHostname, '', 'dhcp')}
     ${fld('d-ss', 'Music Assistant for Sendspin (host:8927, empty = find automatically)', 'Music Assistant für Sendspin (host:8927, leer = automatisch finden)', d.sendspinServer, 'placeholder="192.168.1.20:8927"', 'sendspin')}
     <div class="row"><button type="button" class="btn btn-outline btn-sm" id="d-ss-find" data-nodirty>${ico('search')}${T('Find Music Assistant', 'Music Assistant suchen')}</button></div><div id="d-ss-found"></div>
-
+    ${fld('d-snap', 'Snapcast server (name or IP address, port optional)', 'Snapcast-Server (Name oder IP-Adresse, Port wahlweise)', d.snapcastServer, 'placeholder="192.168.1.20"')}
     <div class="row"><button class="btn btn-accent btn-sm" id="d-save">${ico('save')}${T('Save', 'Speichern')}</button></div></div></div>`;
 }
 function bindNetwork() {
@@ -54,8 +54,10 @@ function bindNetwork() {
   };
   saver('d-save', async () => {
     const ss = $('#d-ss').value.trim(), old = CFG.device.sendspinServer || '';
-    await api('/api/settings/device', 'PUT', { ...CFG.device, dhcpHostname: $('#d-host').value, sendspinServer: ss }); await loadCfg();
+    const snap = $('#d-snap').value.trim(), oldSnap = CFG.device.snapcastServer || '';
+    await api('/api/settings/device', 'PUT', { ...CFG.device, dhcpHostname: $('#d-host').value, sendspinServer: ss, snapcastServer: snap }); await loadCfg();
     if (ss !== old) needsRestart(['SENDSPIN_SERVER']);
+    if (snap !== oldSnap) needsRestart(['SNAPCAST_SERVER']);
   }, tt('Saved', 'Gespeichert'));
 }
 

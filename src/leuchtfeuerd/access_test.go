@@ -255,3 +255,21 @@ func TestMetricsFormat(t *testing.T) {
 	}
 	_ = io.Discard
 }
+
+// Zwei Schlüssel gleichen Namens lassen sich in Liste und Rückfrage nicht unterscheiden (Q1-11).
+func TestAPITokenNameUnique(t *testing.T) {
+	ts := loadTokens(filepath.Join(t.TempDir(), "tokens.json"))
+	if _, _, err := ts.CreateUnique("Home Assistant", "full"); err != nil {
+		t.Fatal(err)
+	}
+	_, _, err := ts.CreateUnique("  home assistant ", "read")
+	want := "Einen Schlüssel „home assistant“ gibt es schon: anderen Namen wählen oder den alten löschen"
+	if de := ""; err == nil {
+		t.Fatal("doppelter Name angenommen")
+	} else if de, _ = splitErr(err); de != want {
+		t.Fatalf("Meldung %q", de)
+	}
+	if n := len(ts.List()); n != 1 {
+		t.Fatalf("%d Schlüssel", n)
+	}
+}

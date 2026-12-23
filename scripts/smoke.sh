@@ -50,7 +50,7 @@ if [ -n "$TOKEN" ]; then
   code=$(curl -s -o /dev/null -w '%{http_code}' -m 10 -X POST -H 'Origin: http://evil.example' -H 'Content-Type: application/json' -d '{"password":"x"}' "$WEB/api/login")
   [ "$code" = 403 ] && pass "foreign origin rejected" "fremde Herkunft abgewiesen" || bad "foreign origin not rejected ($code)" "fremde Herkunft nicht abgewiesen ($code)"
 else
-  soft "no --token: API checks skipped (create a key under System > Access)" "kein --token: API-Prüfungen übersprungen (Schlüssel unter System > Zugang anlegen)"
+  soft "no --token: API checks skipped (create a key under System > API keys)" "kein --token: API-Prüfungen übersprungen (Schlüssel unter System > API-Schlüssel anlegen)"
 fi
 
 section "Services" "Dienste"

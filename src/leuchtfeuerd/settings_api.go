@@ -3,6 +3,7 @@ package main
 import (
 	"log"
 	"net/http"
+	"strings"
 	"time"
 )
 
@@ -103,7 +104,7 @@ func putQuiet(w *webServer, r *http.Request) error {
 
 func (w *webServer) putDevice(r *http.Request) error {
 	a := w.app
-	var v deviceSettings
+	v := deviceSettings{SnapcastServer: a.cfg.Get("SNAPCAST_SERVER", "")} // fehlt das Feld, bleibt der Server
 	if err := decode(r, &v); err != nil {
 		return err
 	}
@@ -112,6 +113,14 @@ func (w *webServer) putDevice(r *http.Request) error {
 		kv["DEVICE_NAME"] = v.Name
 	}
 	kv["SENDSPIN_SERVER"] = v.SendspinServer
+	v.SnapcastServer = strings.TrimSpace(v.SnapcastServer)
+	// nur Geändertes prüfen: ein von Hand eingetragener Wert darf die übrigen Felder nicht sperren
+	if v.SnapcastServer != a.cfg.Get("SNAPCAST_SERVER", "") {
+		if err := checkSnapcastServer(v.SnapcastServer); err != nil {
+			return err
+		}
+	}
+	kv["SNAPCAST_SERVER"] = v.SnapcastServer
 	if v.DHCPHostname != "" {
 		kv["DHCP_HOSTNAME"] = v.DHCPHostname
 	}
