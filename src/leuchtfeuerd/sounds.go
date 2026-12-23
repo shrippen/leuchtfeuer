@@ -33,7 +33,30 @@ import (
 //
 // Hochladen: WAV direkt; MP3, OGG, FLAC u. a. dekodiert GStreamer des Geräts. Höchstens 30 s (Hersteller) bzw. 60 s.
 
-var toneIDs = []string{"alarm", "timer", "chime", "bell", "beep"}
+type builtinTone struct {
+	name     string
+	notes    []note
+	announce bool // auch für Durchsagen wählbar
+}
+
+// builtinTones: die eingebauten Töne, in der Reihenfolge der Anzeige.
+var builtinTones = []builtinTone{
+	{"alarm", toneAlarm, false},
+	{"timer", toneTimer, false},
+	{"chime", toneChime, true},
+	{"bell", toneBell, true},
+	{"beep", toneBeep, true},
+}
+
+// findTone liefert für einen unbekannten Namen einen Ton ohne Noten.
+func findTone(name string) builtinTone {
+	for _, t := range builtinTones {
+		if t.name == name {
+			return t
+		}
+	}
+	return builtinTone{}
+}
 
 func soundDir() string { return filepath.Join(dataDir, "sounds") }
 
@@ -42,9 +65,9 @@ func toneID(seq []note) string {
 	if len(seq) == 0 {
 		return ""
 	}
-	for id, s := range map[string][]note{"alarm": toneAlarm, "timer": toneTimer, "chime": toneChime, "bell": toneBell, "beep": toneBeep} {
-		if &s[0] == &seq[0] {
-			return id
+	for _, t := range builtinTones {
+		if &t.notes[0] == &seq[0] {
+			return t.name
 		}
 	}
 	return ""
@@ -492,7 +515,8 @@ type toneInfo struct {
 
 func listTones() []toneInfo {
 	out := []toneInfo{}
-	for _, id := range toneIDs {
+	for _, b := range builtinTones {
+		id := b.name
 		t := toneInfo{ID: id}
 		if b, err := os.ReadFile(filepath.Join(soundDir(), "tone-"+id+".wav")); err == nil {
 			if d, err := parseWAV(b); err == nil {
@@ -505,12 +529,7 @@ func listTones() []toneInfo {
 }
 
 func validTone(id string) bool {
-	for _, t := range toneIDs {
-		if t == id {
-			return true
-		}
-	}
-	return false
+	return findTone(id).notes != nil
 }
 
 func replaceTone(id string, in []byte) error {
@@ -557,9 +576,8 @@ func (s *soundStore) soundSource(target string, original bool) (string, []byte, 
 				return id + ".wav", b, nil
 			}
 		}
-		seq := map[string][]note{"alarm": toneAlarm, "timer": toneTimer, "chime": toneChime, "bell": toneBell, "beep": toneBeep}[id]
 		var raw []byte
-		for _, n := range seq {
+		for _, n := range findTone(id).notes {
 			raw = append(raw, synth(n)...)
 		}
 		return id + ".wav", append(pcmData{pcmFormat: pcmFormat{Rate: 48000, Channels: 2, Bits: 16}}.wavHeader(len(raw)), raw...), nil
