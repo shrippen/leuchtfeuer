@@ -57,7 +57,7 @@ adb(){ command adb "$@" 9>&-; }
 # start_session <script> [args]: the USB tool in the background, in its own group: Ctrl+C does not reach it
 start_session(){
   mkdir -p recon
-  local awake=(systemd-inhibit --what=sleep:idle --who=flash.sh --why=flash)
+  local awake=(systemd-inhibit --what=sleep:idle:handle-lid-switch --who=flash.sh --why=flash)
   "${awake[@]}" true > /dev/null 2>&1 < /dev/null || awake=()
   setsid "${awake[@]}" "$@" > recon/flash-guide.log 2>&1 < /dev/null &
   SESSION=$!
@@ -256,7 +256,8 @@ flash_step(){
 
   # the boot loader itself has to say that -m keeps the other blocks (factory_setting)
   until_ok "$ASK_WAIT" keeps_blocks ||
-    die "the boot loader does not know 'l2nand -m'; nothing was written" "der Bootloader kennt 'l2nand -m' nicht; es wurde nichts geschrieben"
+    die "the boot loader did not confirm that 'l2nand -m' keeps the rest of the flash; nothing was written. Its console: $(cat "$USB_WORK/.log")" \
+        "der Bootloader hat nicht bestätigt, dass 'l2nand -m' den übrigen Flash schont; es wurde nichts geschrieben. Seine Konsole: $(cat "$USB_WORK/.log")"
   ok "connected to the boot loader" "mit dem Bootloader verbunden"
 
   ask_boot
@@ -289,22 +290,25 @@ diesen Sekunden der Strom aus, ist er vielleicht nicht mehr zu retten: Dass der 
 write_image(){
   while :; do
     FROM=$(stat -c %s "$(cat "$USB_WORK/.log")"); SHOWN=0
-    if ! send "$SEND_WAIT" "l2nand -m 83"; then not_sent; fi
+    send "$SEND_WAIT" "l2nand -m 83" || not_sent $?
     info "Writing; this takes some minutes. Console: $(cat "$USB_WORK/.log")" \
          "Schreibe; das dauert einige Minuten. Konsole: $(cat "$USB_WORK/.log")"
     until_ok "$FLASH_WAIT" over || true
     if written; then return; fi
     over || leave_on "The boot loader did not report success." "Der Bootloader hat keinen Erfolg gemeldet."
-    warn "The boot loader has stopped without success, but it still answers." "Der Bootloader hat ohne Erfolg aufgehört, antwortet aber noch."
+    warn "The boot loader has stopped without success." "Der Bootloader hat ohne Erfolg aufgehört."
     ask_yn "Write again now? That is the best repair." "Jetzt noch einmal schreiben? Das ist die beste Reparatur." y ||
       leave_on "The flash is incomplete." "Der Flash ist unvollständig."
   done
 }
 
 # the command did not get through. Only when it surely never started (tools/uboot-send.sh) the speaker may be unplugged.
+GARBLED=5   # tools/uboot-send.sh: arrived differently, not run
 not_sent(){
   [ ! -e "$USB_WORK/.written" ] || leave_on "The connection is gone; the speaker may be writing." "Die Verbindung ist weg; der Lautsprecher schreibt vielleicht gerade."
   end_session
+  [ "$1" != $GARBLED ] || die "the boot loader did not take the command as it was sent; nothing was written. Unplug the speaker and start again with --backup $BACKUP" \
+    "der Bootloader hat den Befehl nicht so angenommen, wie er gesendet wurde; es wurde nichts geschrieben. Lautsprecher abziehen und neu starten mit --backup $BACKUP"
   die "the connection is gone; nothing was written. Unplug the speaker and start again with --backup $BACKUP" \
       "die Verbindung ist weg; es wurde nichts geschrieben. Lautsprecher abziehen und neu starten mit --backup $BACKUP"
 }
@@ -322,19 +326,19 @@ compare_step(){
   say "Step 5: compare with the backup" "Schritt 5: mit der Sicherung vergleichen"
   send 300 ramdisk || leave_on "The speaker did not start the check." "Der Lautsprecher hat die Prüfung nicht gestartet."
   until_ok 300 in_ramdisk || leave_on "The speaker did not start the check." "Der Lautsprecher hat die Prüfung nicht gestartet."
-  scripts/verify-after-flash.sh "$BACKUP" 9>&- || differs
+  local rc=0
+  scripts/verify-after-flash.sh "$BACKUP" 9>&- || rc=$?
+  [ $rc = 0 ] || differs $rc
   end_session; trap - INT HUP TERM
   ok "certificates untouched, image complete" "Zertifikate unberührt, Abbild vollständig"
 }
 
+RETRY_OK=2   # scripts/verify-after-flash.sh: boot blocks and certificates are right, so the flashing mode will work again
 differs(){
-  local p
-  for p in $BOOT_PARTS; do
-    if has "$WRITES" "$p"; then leave_on "The flash differs from what it should hold." "Im Flash steht nicht, was dort stehen soll."; fi
-  done
+  [ "$1" = $RETRY_OK ] || leave_on "The flash differs from what it should hold." "Im Flash steht nicht, was dort stehen soll."
   end_session
-  die "the flash differs from what it should hold. The boot blocks were not touched: unplug the speaker, then ./flash.sh --backup $BACKUP" \
-      "im Flash steht nicht, was dort stehen soll. Die Startblöcke wurden nicht angefasst: Lautsprecher abziehen, dann ./flash.sh --backup $BACKUP"
+  die "the flash differs from what it should hold. The boot blocks and certificates are right: unplug the speaker, then ./flash.sh --backup $BACKUP" \
+      "im Flash steht nicht, was dort stehen soll. Startblöcke und Zertifikate stimmen: Lautsprecher abziehen, dann ./flash.sh --backup $BACKUP"
 }
 
 [ "$INTERACTIVE" = 1 ] || die "flash.sh needs a terminal: it asks before every step" "flash.sh braucht ein Terminal: Es fragt vor jedem Schritt"

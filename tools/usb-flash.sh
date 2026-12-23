@@ -23,6 +23,7 @@ SHA_STOCKROOT=f59d0a56f5d3d4cc90b146e2433ec32da36239e6c4373813d57fe92e19326cc7
 [ "$(sha256sum "$img" | cut -d' ' -f1)" = "$SHA_STOCKROOT" ] || { echo "83_IMAGE ist nicht StockRoot 11.1842 – Abbruch" >&2; exit 1; }
 grep -q Barracuda_rooted_libre-11.1842.0 <(python3 "$here/tools/check83.py" "$img") || { echo "Kopf/CRC-Prüfung fehlgeschlagen" >&2; exit 1; }
 # Alles, was auf dem Gerät läuft oder es bedient, muss das bekannte sein: Der Bootloader entscheidet, was -m löscht.
+# 06_IMAGE und 07_IMAGE (USB-Pfad, Größe) fehlen in der Liste: usb_boot schreibt sie bei jedem Lauf selbst.
 (cd "$src" && sha256sum --quiet -c "$here/tools/flash-tool.sha256") || { echo "Das Flash-Werkzeug ist nicht das bekannte – Abbruch" >&2; exit 1; }
 [ "${1:-}" != check ] || exit 0
 if [ "${1:-}" = plan ]; then exec python3 "$here/tools/flash-image.py" "$img" "$2" "$3"; fi
@@ -37,7 +38,8 @@ cp "$src"/{usb_boot,bcm_erom.bin.usb,bootloader.img,drm_erom.img,sysinit.img,0[6
 if [ $# = 2 ]; then
   python3 "$here/tools/flash-image.py" "$img" "$1" "$2" "$work/83_IMAGE" > /dev/null
 else
-  cp "$img" "$work/83_IMAGE" && cmp "$img" "$work/83_IMAGE"
+  cp "$img" "$work/83_IMAGE"
+  cmp "$img" "$work/83_IMAGE"
 fi
 (cd "$work" && sha256sum --quiet -c "$here/tools/flash-tool.sha256") || exit 1
 python3 "$here/tools/mkramdisk.py" "$src/82_IMAGE" "$work/82_IMAGE" >/dev/null

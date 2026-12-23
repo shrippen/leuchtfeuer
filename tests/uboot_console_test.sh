@@ -54,7 +54,10 @@ done
 check "gestörte Leitung: nie der ganze Chip gelöscht" '[ $bad = 0 ]'
 rc=0; timeout 20 "$R/tools/usb-flash.sh" > "$T/log" 2>&1 < /dev/null || rc=$?
 check "zweite Sitzung abgelehnt" '[ $rc = 1 ] && grep -q "läuft schon" "$T/log"'
-stop; echo x >> "$tool/bootloader.img"
+stop; mkdir "$T/bin"; printf '#!/bin/sh\ncase $* in */83_IMAGE) printf abb > "$2"; exit 1 ;; esac\nexec /bin/cp "$@"\n' > "$T/bin/cp"; chmod +x "$T/bin/cp"
+rc=0; PATH=$T/bin:$PATH timeout 5 "$R/tools/usb-flash.sh" > "$T/log" 2>&1 < /dev/null || rc=$?
+check "Platte voll beim Kopieren des Abbilds: keine Sitzung" '[ $rc = 1 ] && ! grep -q "Flashing-Modus" "$T/log"'
+echo x >> "$tool/bootloader.img"
 rc=0; timeout 20 "$R/tools/usb-flash.sh" > "$T/log" 2>&1 < /dev/null || rc=$?
 check "anderer Bootloader abgelehnt" '[ $rc = 1 ] && grep -q "nicht das bekannte" "$T/log"'
 exit $fail

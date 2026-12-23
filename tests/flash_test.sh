@@ -31,11 +31,12 @@ stub "$R/scripts/nand-backup.sh" "[ -z \"\${BAD_READ:-}\" ] || exit 1; python3 $
 stub "$R/tools/usb-flash.sh" "case \${1:-} in check) exit 0 ;; plan) cp \$3 $T/health; [ -z \"\${REFUSED:-}\" ] || exit 1; printf '%s\\n' \${PLAN:-rootfs app}; exit ;; esac
 echo \"\$*\" > $T/session; rm -f $T/work/.written; echo U-Boot > $T/console; echo $T/console > $T/work/.log; ln -sfn $T/work \"\$TMPDIR/invoke-flash.current\"; sleep 60"
 stub "$R/tools/uboot-send.sh" "[ -z \"\${HANGS:-}\" ] || case \$1 in l2nand*) exec /bin/sleep 60 ;; esac
+[ -z \"\${GARBLED:-}\" ] || case \$1 in l2nand*) exit 5 ;; esac
 echo \"\$1\" >> $T/sent
 case \$1 in 'help l2nand') [ -n \"\${OLD_BOOT:-}\" ] || printf 'burn it to NAND, without\\r\\n erase all NAND content\\n' >> $T/console ;; l2nand*) : > $T/work/.written; [ -z \"\${LATE:-}\" ] || exec /bin/sleep 60
   if [ -n \"\${FAILS_ONCE:-}\" ] && [ ! -e $T/failed ]; then touch $T/failed; printf 'write error\\r\\nMV88DE3100|> ' >> $T/console; exit; fi
   [ -n \"\${NO_SUCCESS:-}\" ] || echo 'Congratulations! u2nand succeed!' >> $T/console ;; esac"
-stub "$R/scripts/verify-after-flash.sh" "echo \"\$1\" > $T/compared; [ -z \"\${DIFFERS:-}\" ]"
+stub "$R/scripts/verify-after-flash.sh" "echo \"\$1\" > $T/compared; exit \${DIFFERS:-0}"
 # adb: factory_setting steht in $T/id, der Rest wie in der Sicherung; mit CHANGED weicht er ab
 cat > "$T/bin/adb" <<A
 #!/bin/bash
@@ -100,14 +101,16 @@ check "Bootloader ohne -m: nichts geschrieben" '[ $rc != 0 ] && ! written'
 NO_SUCCESS=1; export NO_SUCCESS; run "y|$T/stick|y|flash|"; unset NO_SUCCESS
 check "kein Erfolg gemeldet: Warnung, nicht abziehen" '[ $rc != 0 ] && grep -q "Do NOT unplug" "$T/out" && [ ! -f "$T/compared" ]'
 left
+DIFFERS=2; export DIFFERS; run "y|$T/stick|y|flash|"; unset DIFFERS
+check "Vergleich scheitert ohne Startblöcke: neuer Anlauf, kein Ende im Unklaren" '[ $rc != 0 ] && grep -q "boot blocks and certificates are right" "$T/out"'
 DIFFERS=1; export DIFFERS; run "y|$T/stick|y|flash|"; unset DIFFERS
-check "Vergleich scheitert ohne Startblöcke: neuer Anlauf, kein Ende im Unklaren" '[ $rc != 0 ] && grep -q "boot blocks were not touched" "$T/out"'
-DIFFERS=1 PLAN="block0 app"; export DIFFERS PLAN; run "y|$T/stick|y|y|flash|"; unset DIFFERS PLAN
-check "Vergleich scheitert mit Startblöcken: nicht abziehen" '[ $rc != 0 ] && grep -q "Do NOT unplug" "$T/out"'
+check "Vergleich scheitert bei Startblöcken oder Zertifikaten, auch ungeplant: nicht abziehen" '[ $rc != 0 ] && grep -q "Do NOT unplug" "$T/out"'
 left
 PLAN="block0 app"; export PLAN; run "y|$T/stick|y|n|flash|"
 check "andere Startblöcke: eigene Frage, bei Nein nichts geschrieben" '[ $rc != 0 ] && ! written && grep -q "boot blocks" "$T/out"'
 unset PLAN
+GARBLED=1; export GARBLED; run "y|$T/stick|y|flash|"; unset GARBLED
+check "Schreibbefehl verändert angekommen: richtige Ursache, nichts geschrieben" '[ $rc != 0 ] && ! written && grep -q "did not take the command" "$T/out"'
 REFUSED=1; export REFUSED; run "y|$T/stick|y|flash|"; unset REFUSED
 check "Abbild passt nicht zum Gerät: nichts geschrieben" '[ $rc != 0 ] && [ ! -s "$T/sent" ]'
 LATE=1; export LATE; run "y|$T/stick|y|flash|"; unset LATE

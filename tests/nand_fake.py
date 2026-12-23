@@ -73,7 +73,8 @@ class Chip:
 
 
 def burn(image):
-    """Wie l2nand -m: Eintrag für Eintrag löschen und schreiben. NAND_CUT=<Eintrag>: dort fällt der Strom aus."""
+    """Wie l2nand -m: Eintrag für Eintrag löschen und schreiben. NAND_CUT=<Eintrag>: dort fällt der Strom aus.
+    NAND_ALSO=<Block>: der Bootloader löscht ihn zusätzlich."""
     with Chip() as c, open(DIR / "erased", "a", encoding="utf-8") as log:
         for name, data, start, blocks, with_oob in entries(image):
             for b in range(start, start + blocks):
@@ -84,6 +85,9 @@ def burn(image):
                 c.write(name, data[:len(data) // 2], start, with_oob)
                 return False
             c.write(name, data, start, with_oob)
+    if "NAND_ALSO" in os.environ:
+        with Chip() as c:
+            c.erase(int(os.environ["NAND_ALSO"]))
     return True
 
 

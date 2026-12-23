@@ -140,7 +140,7 @@ Leuchtfeuer schon läuft, muss nicht geflasht werden, `./install.sh` aktualisier
 > Attrappen getestet, **noch nicht an einem Lautsprecher**. Ob am eigenen Gerät alles bis zum Schreiben klappt, zeigt ein Lauf,
 > bei dem man auf die letzte Frage etwas anderes als `flashen` eingibt: Bis dahin ist nichts geschrieben.
 >
-> Was endgültig schiefgehen kann: ein Stromausfall in den Sekunden, in denen `block0` oder die Bootloader gelöscht sind. Dass
+> Was endgültig schiefgehen kann: ein Stromausfall in den Sekunden, in denen `block0`, die Bootloader oder `tz_en` gelöscht sind. Dass
 > der Flashing-Modus dann noch geht, hat niemand gezeigt. Ein Ausfall beim Schreiben von allem anderen ist mit einem neuen Lauf
 > von `flash.sh` behoben.
 

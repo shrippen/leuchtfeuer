@@ -133,7 +133,7 @@ is always written anew: a speaker that runs Leuchtfeuer already needs no flashin
 > stand-ins, **not yet on a speaker**. To see on your speaker whether everything up to the writing works, type anything but
 > `flash` at the last question: until then nothing has been written.
 >
-> What can go wrong for good: a power cut in the seconds in which `block0` or the boot loaders are erased. Nobody has shown that
+> What can go wrong for good: a power cut in the seconds in which `block0`, the boot loaders or `tz_en` are erased. Nobody has shown that
 > the flashing mode still works then. A cut while anything else is written is repaired by running `flash.sh` again.
 
 ## 1. Back up the NAND (mandatory)
