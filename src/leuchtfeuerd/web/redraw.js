@@ -67,7 +67,7 @@ function patchNode(o, n) {
 
 // Woher der Anlass zum Neuzeichnen kommt: Nach einer Änderung von außen kann hinter derselben Nummer ein anderer Eintrag stehen.
 const CHANGED = { HERE: 'here', OUTSIDE: 'outside' };
-const LIST_ENTRY = '.item, .rb';
+const LIST_ENTRY = '.item, .rb, [data-ai]';
 // Nur an seiner Nummer in der Liste zu erkennen, z. B. data-bdel="2" oder id="bi-on-2"
 const byNumber = e => e.id ? /-\d+$/.test(e.id) : !Object.values(e.dataset).some(v => v && !/^-?\d+$/.test(v));
 const idAbove = e => (e.parentElement.closest('[id]') || {}).id;

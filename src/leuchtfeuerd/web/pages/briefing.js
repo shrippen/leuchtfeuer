@@ -94,7 +94,7 @@ function bindBriefing() {
   bindSw($('#view')); bindSeg($('#view'));
   const keep = () => collectBriefing();
   $('#bi-add').onclick = () => { keep(); markDirtyIds(['bi-save']); const t = $('#bi-new').value; draft.briefing.items.push({ type: t, on: true, name: t === 'calendar' ? tt('Calendar', 'Kalender') : '', url: t === 'podcast' ? CFG.podcasts[0].url : '', days: 0, text: '', region: 0 }); dirty = true; render(); };
-  const list = { get: () => draft.briefing.items, keep, box: '#bi-list', entry: 'data-bi2', saver: 'bi-save' };
+  const list = { get: () => (draft.briefing || {}).items, keep, box: '#bi-list', entry: 'data-bi2', saver: 'bi-save' };
   $$('[data-bdel2]').forEach(b => b.onclick = () => removeEntry(list, +b.dataset.bdel2, tt('Part', 'Baustein')));
   bindDrag($('#bi-list'), keep, () => draft.briefing.items, 'bi-save');
   $$('[data-calhelp]').forEach(b => b.onclick = () => { const h = CALHELP[b.dataset.k], p = $('#bi-calhelp-' + b.dataset.calhelp); p.innerHTML = T(h[1], h[2]); p.classList.remove('hidden'); $$(`[data-calhelp="${b.dataset.calhelp}"]`).forEach(x => x.setAttribute('aria-pressed', x === b)); });

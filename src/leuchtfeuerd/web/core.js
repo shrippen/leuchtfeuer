@@ -243,6 +243,8 @@ async function saveAll() {
 }
 function discardAll() { dirtySavers.clear(); dirty = false; draft = {}; dropUndo(); render(); leaveSavebar(LEFT.DISCARD); }
 const unsaved = () => [...dirtySavers].some(id => SAVERS.some(s => s.id === id));
+// Steht etwas da, das ein Neuzeichnen verlöre? dirty allein reicht nicht: loadCfg() setzt es auch beim Aussetzen zurück
+const hasDraft = () => dirty || unsaved();
 window.addEventListener('beforeunload', e => { if (unsaved()) { e.preventDefault(); e.returnValue = ''; } });
 
 const SRC = { spotify: 'Spotify', upnp: 'UPnP/DLNA', cast: 'Cast', airplay: 'AirPlay', bluetooth: 'Bluetooth', sendspin: 'Sendspin', tidal: 'Tidal', snapcast: 'Snapcast', radio: ['Web radio', 'Webradio'], group: ['Group', 'Gruppe'], alarm: ['Alarm', 'Wecker'], announce: ['Announcement', 'Durchsage'], briefing: 'Briefing', measure: ['Room measurement', 'Raummessung'] };

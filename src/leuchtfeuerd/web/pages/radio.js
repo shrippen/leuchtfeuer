@@ -80,7 +80,7 @@ function tickRadio() {
   const sig = JSON.stringify(S.player);
   if (sig === playSig) return;
   playSig = sig;
-  if (!dirty && !inFormFocus()) { draft = {}; render(CHANGED.OUTSIDE); }
+  if (!hasDraft() && !inFormFocus()) { draft = {}; render(CHANGED.OUTSIDE); }
 }
 
 PAGES.radio = { view: viewRadio, bind: bindRadio, tick: tickRadio, enter: () => { playSig = JSON.stringify(S.player); } };

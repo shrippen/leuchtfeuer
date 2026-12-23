@@ -92,4 +92,13 @@ ok(names() + ', ' + focus, 'B C A, Eintrag A', 'unten angekommen: der Eintrag, n
 ok(unsaved(), true, 'Verschieben ist zu speichern');
 ctx.moveEntry(list, 2, 1, 'data-mv');
 ok(names(), 'B C A', 'nicht über das Ende hinaus');
-process.exit(fails ? 1 : 0);
+// Aussetzen lädt die Einstellungen neu (dirty = false); der Entwurf ist trotzdem noch nicht gespeichert
+const web = f => fs.readFileSync(path.join(__dirname, '../src/leuchtfeuerd/web', f), 'utf8');
+const part = (f, from, to) => { const s = web(f), i = s.indexOf(from); return s.slice(i, s.indexOf(to, i) + to.length); };
+const page = { SAVERS: [{ id: 'save' }], dirtySavers: new Set(['save']), dirty: false, route: 'alarms', cfgSig: 'alt', cfgSigOf: () => 'neu', inFormFocus: () => false, api: async () => ({}), render: () => {}, CHANGED: {}, CFG: {}, draft: { alarms: ['Entwurf'] } };
+vm.createContext(page);
+vm.runInContext(part('core.js', 'const unsaved =', ';\n') + (web('core.js').includes('const hasDraft') ? part('core.js', 'const hasDraft =', ';\n') : '') + part('app.js', 'async function pollCfg', '\n}\n'), page);
+vm.runInContext('pollCfg()', page).then(() => {
+  ok(JSON.stringify(page.draft), '{"alarms":["Entwurf"]}', 'Änderung von außen: Ungespeichertes bleibt');
+  process.exit(fails ? 1 : 0);
+});
