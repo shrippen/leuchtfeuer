@@ -82,7 +82,7 @@ async function loadHAOptions() {
     try { haOpts = await api('/api/ha/options'); } catch (e) { haOptsErr = e.message; }
     ch = true;
   }
-  if (ch && (route === 'ha' || route === 'briefing') && !inFormFocus()) { if (route === 'briefing') collectBriefing(); render(); }
+  if (ch && (route === 'ha' || route === 'briefing') && !inFormFocus()) { if (route === 'briefing') collectBriefing(); render(CHANGED.OUTSIDE); }
 }
 function bindHA() {
   bindSw($('#view')); bindSeg($('#view'));

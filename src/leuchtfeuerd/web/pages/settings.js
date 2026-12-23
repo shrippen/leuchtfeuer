@@ -292,7 +292,7 @@ function soundsHTML() {
 }
 async function loadSounds(rescan) {
   try { soundsData = await api('/api/sounds' + (rescan ? '?rescan=1' : '')); } catch (e) { toast(e.message, 'error'); return; }
-  if (route === 'settings' && !inFormFocus()) render();
+  if (route === 'settings' && !inFormFocus()) render(CHANGED.OUTSIDE);
 }
 function bindSounds() {
   if (!soundsData) loadSounds(false);

@@ -9,13 +9,13 @@ function renderTabs() {
   if (t && t.getAttribute('aria-selected') !== 'true') t.click(); // Kantes Handler verschiebt den Indikator
   $$('#tabs button').forEach(b => { b.setAttribute('aria-selected', b.dataset.r === route); b.tabIndex = b.dataset.r === (t ? route : TABS[0][0]) ? 0 : -1; }); // Einrichtung: kein Reiter gewählt, der erste bleibt erreichbar
 }
-function render() {
+function render(changed = CHANGED.HERE) {
   if (!S || !CFG) return;
   renderTabs();
   const page = PAGES[route];
   SAVERS = [];
   renderRestart();
-  const view = $('#view'), held = heldFocus(view);
+  const view = $('#view'), held = heldFocus(view, changed);
   view.innerHTML = page.view();
   page.bind();
   $('#page-title').innerHTML = pageTitle();
@@ -49,7 +49,7 @@ async function pollCfg() {
   if (sig === cfgSig) return;
   if (route !== 'overview' && (dirty || inFormFocus())) return; // später erneut versuchen
   cfgSig = sig; CFG = c;
-  if (route !== 'overview') { draft = {}; render(); }
+  if (route !== 'overview') { draft = {}; render(CHANGED.OUTSIDE); }
 }
 $('#view').addEventListener('input', e => { if (e.target.id !== 'vol' && e.target.id !== 'vol2') { dirty = true; markDirty(e.target); } });
 $('#view').addEventListener('change', e => { if (e.target.id !== 'vol' && e.target.id !== 'vol2') { dirty = true; markDirty(e.target); } });

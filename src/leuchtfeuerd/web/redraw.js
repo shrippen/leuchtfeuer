@@ -58,30 +58,41 @@ function patchNode(o, n) {
   patchKids(o, n);
 }
 
-// Element mit Fokus. In einer Liste (data-key am Eintrag) gehört es zum Eintrag, nicht zu dessen Platz: Rückt der Eintrag,
-// folgt der Fokus; ist er weg, steht er auf der Liste. Sonst über id oder data-Angaben und seine Nummer unter gleichen.
-const controlsOf = item => [...item.querySelectorAll('button, input, select, a[href]')];
-function heldFocus(view) {
+// Woher der Anlass zum Neuzeichnen kommt: Nach einer Änderung von außen kann hinter derselben Nummer ein anderer Eintrag stehen.
+const CHANGED = { HERE: 'here', OUTSIDE: 'outside' };
+const LIST_ENTRY = '.item, .rb';
+// Nur an seiner Nummer in der Liste zu erkennen, z. B. data-bdel="2" oder id="bi-on-2"
+const byNumber = e => e.id ? /-\d+$/.test(e.id) : !Object.values(e.dataset).some(v => v && !/^-?\d+$/.test(v));
+const idAbove = e => (e.parentElement.closest('[id]') || {}).id;
+// Bedienelemente eines Eintrags; er kann selbst eines sein (Auswahl der Gruppe)
+const controlsOf = item => CONTROLS_KEYED.includes(item.nodeName) ? [item] : [...item.querySelectorAll('button, input, select, a')];
+
+// Element mit Fokus. Trägt sein Eintrag eine Kennung (data-key), gehört der Fokus zum Eintrag und folgt ihm. Sonst über id
+// oder data-Angaben und seine Nummer unter gleichen, außer wo in einer Liste nur die Nummer zählt und sie sich von außen geändert hat: dann die Liste.
+function heldFocus(view, changed) {
   const e = document.activeElement;
   if (!e || e === view || !view.contains(e)) return null;
-  const item = e.closest('[data-key]');
-  if (item && item.dataset.key) return { key: item.dataset.key, nth: controlsOf(item).indexOf(e), box: (item.parentElement.closest('[id]') || {}).id };
+  const item = e.closest('[data-key]'), entry = e.closest(LIST_ENTRY);
+  if (item && item.dataset.key) return { key: item.dataset.key, nth: controlsOf(item).indexOf(e), box: idAbove(item) };
+  if (entry && changed === CHANGED.OUTSIDE && byNumber(e)) return { box: idAbove(entry) };
   const data = [...e.attributes].filter(a => a.name.startsWith('data-')).map(a => `[${a.name}="${CSS.escape(a.value)}"]`).join('');
   const css = e.id ? '#' + CSS.escape(e.id) : e.tagName + data;
   return { css, nth: [...view.querySelectorAll(css)].indexOf(e) };
 }
-function heldInList(view, held) {
-  const item = view.querySelector(`[data-key="${CSS.escape(held.key)}"]`);
-  if (item) {
-    const all = controlsOf(item);
-    return all[held.nth] && !all[held.nth].disabled ? all[held.nth] : all.slice(held.nth).find(c => !c.disabled);
-  }
-  const box = held.box && view.querySelector('#' + CSS.escape(held.box));
-  if (box) box.tabIndex = -1;
-  return box;
+function findHeld(view, held) {
+  if (held.css) return view.querySelectorAll(held.css)[held.nth];
+  const item = held.key && view.querySelector(`[data-key="${CSS.escape(held.key)}"]`);
+  return item && controlsOf(item)[held.nth];
 }
+// Ein gesperrtes oder verschwundenes Element wird nie durch einen anderen Knopf ersetzt: Enter täte etwas anderes.
 function holdFocus(view, held) {
   if (!held) return;
-  const e = held.key ? heldInList(view, held) : view.querySelectorAll(held.css)[held.nth];
-  if (e && document.activeElement !== e) e.focus({ preventScroll: true });
+  let e = findHeld(view, held);
+  if (e && document.activeElement === e) return;
+  if (!e || e.disabled) {
+    const entry = e && e.closest(LIST_ENTRY);
+    e = entry || (held.box && view.querySelector('#' + CSS.escape(held.box)));
+    if (e) e.tabIndex = -1; // nur vom Programm aus erreichbar
+  }
+  if (e) e.focus({ preventScroll: true });
 }
