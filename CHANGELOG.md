@@ -36,6 +36,7 @@ Alarms keep their station, ring on the night the clocks change, and can be moved
 #### Fixed
 - New installations had no release signing key, so the web interface refused every update. A first installation now sets it.
 - Output to another sound card: the choice was stored as the card number, which can change at a restart. It is now stored by the card's name; an existing choice is converted at start.
+- A ringing alarm or timer no longer goes silent when you switch the output; an alarm also starts again when a Bluetooth speaker drops out. "Stop" next to "Now playing" now ends the alarm.
 - `install.sh --config`: with a settings file that did not end in a line break, the web password was lost in an update; an own signing key in single quotes was overwritten.
 - Alarms and the briefing's "Afterwards" keep their station when you reorder or delete stations. Before, the alarm could play another station. If its station is gone or does not start, the alarm rings with the beeps and the web interface says why. Existing settings are converted. After going back to 1.0.4, or when you copy alarms to a speaker that still runs 1.0.4, alarms with a station play the first station in the list there until you choose again.
 - Alarms between 2:00 and 3:00 did not ring on the night summer time begins. They now ring at 3:00. In the doubled hour in October they ring once.
@@ -78,6 +79,7 @@ Wecker behalten ihren Sender, klingeln auch in der Nacht der Zeitumstellung und 
 #### Behoben
 - Neue Installationen hatten keinen Signaturschlüssel, deshalb lehnte die Weboberfläche jedes Update ab. Die Erstinstallation trägt ihn jetzt ein.
 - Ausgabe auf eine andere Soundkarte: Gespeichert wurde die Kartennummer, die beim Neustart wechseln kann. Jetzt wird der Name der Karte gespeichert; eine bestehende Wahl wird beim Start umgestellt.
+- Ein klingelnder Wecker oder Timer verstummt nicht mehr, wenn man die Ausgabe wechselt; ein Wecker beginnt auch neu, wenn ein Bluetooth-Lautsprecher ausfällt. „Stopp“ bei „Läuft“ beendet jetzt den Wecker.
 - `install.sh --config`: Mit einer Einstellungsdatei ohne Zeilenumbruch am Ende ging beim Update das Web-Passwort verloren; ein eigener Signaturschlüssel in einfachen Anführungszeichen wurde überschrieben.
 - Wecker und „Danach“ im Briefing behalten ihren Sender, wenn man Sender umsortiert oder löscht. Bisher konnte der Wecker einen anderen Sender spielen. Fehlt der Sender oder startet er nicht, klingelt der Wecker mit dem Weckton, und die Weboberfläche sagt, warum. Vorhandene Einstellungen werden umgestellt. Nach einer Rückkehr auf 1.0.4, oder wenn man Wecker auf einen Lautsprecher mit 1.0.4 kopiert, spielen Wecker mit Sender dort den ersten der Liste, bis man neu wählt.
 - Wecker zwischen 2:00 und 3:00 Uhr klingelten in der Nacht der Umstellung auf Sommerzeit nicht. Sie klingeln jetzt um 3:00. In der doppelten Stunde im Oktober klingeln sie einmal.

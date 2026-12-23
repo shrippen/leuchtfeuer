@@ -303,6 +303,9 @@ func (w *webServer) playRoutes(mux *http.ServeMux) {
 		if a.brief != nil {
 			a.brief.Stop()
 		}
+		if kind, _, _, _ := a.pl.Info(); kind == "alarm" { // nur angehalten, finge der Weckton gleich wieder an
+			return a.Do("alarm_stop")
+		}
 		a.pl.Stop()
 		return nil
 	})

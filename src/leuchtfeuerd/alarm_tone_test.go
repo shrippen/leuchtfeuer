@@ -1,0 +1,94 @@
+package main
+
+import (
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+)
+
+// ringing: ein Wecker mit Signalton, der gerade klingelt.
+func ringing(t *testing.T) *testApp {
+	t.Helper()
+	ta := newTestApp(t, "2026-10-05 06:59:50")
+	fakeProc(t, ta.out, cardsFixture, pcmFixture)
+	ta.st.Update(func(s *Settings) {
+		s.Alarms = []Alarm{{ID: "a", Name: "Ton", Time: "07:00", Enabled: true}}
+	})
+	ta.at("2026-10-05 07:00:00")
+	ta.sch.tick()
+	if ta.pl.kind != "alarm" {
+		t.Fatal("Wecker klingelt nicht")
+	}
+	return ta
+}
+
+// Wechselt die Ausgabe, während der Wecker mit dem Signalton klingelt, klingelt er weiter.
+func TestAlarmToneSurvivesOutputChange(t *testing.T) {
+	ta := ringing(t)
+	if err := ta.out.Set("card:vc4hdmi"); err != nil {
+		t.Fatal(err)
+	}
+	ta.at("2026-10-05 07:00:01")
+	ta.sch.tick()
+	if ta.pl.kind != "alarm" {
+		t.Fatalf("Wecker verstummt: %+v", ta.pl)
+	}
+}
+
+// Bricht der Ton ab (Bluetooth-Box weg), beginnt er neu; Schlummern und Stoppen bleiben still.
+func TestAlarmToneRestarts(t *testing.T) {
+	ta := ringing(t)
+	ta.pl.Stop()
+	ta.sch.tick()
+	if ta.pl.kind != "alarm" {
+		t.Fatalf("Wecker verstummt: %+v", ta.pl)
+	}
+	ta.sch.Snooze()
+	ta.sch.tick()
+	if ta.pl.kind != "" {
+		t.Fatalf("Ton im Schlummern: %+v", ta.pl)
+	}
+	ta.sch.StopAlarm()
+	ta.sch.tick()
+	if ta.pl.kind != "" {
+		t.Fatalf("Ton nach dem Stoppen: %+v", ta.pl)
+	}
+}
+
+// Andere Wiedergabe wird nicht verdrängt.
+func TestAlarmToneLeavesOthersAlone(t *testing.T) {
+	ta := ringing(t)
+	ta.pl.PlayURL("radio", "Sender", "http://x")
+	ta.sch.tick()
+	if ta.pl.kind != "radio" {
+		t.Fatalf("Radio verdrängt: %+v", ta.pl)
+	}
+}
+
+func TestTimerSurvivesOutputChange(t *testing.T) {
+	ta := newTestApp(t, "2026-10-05 07:00:00")
+	fakeProc(t, ta.out, cardsFixture, pcmFixture)
+	ta.sch.fireTimer(Timer{ID: "t", Name: "Tee"})
+	if err := ta.out.Set("card:vc4hdmi"); err != nil {
+		t.Fatal(err)
+	}
+	if ta.pl.kind != "timer" || ta.pl.name != "Tee" {
+		t.Fatalf("Timer verstummt: %+v", ta.pl)
+	}
+}
+
+// „Stopp“ in der Wiedergabe beendet den klingelnden Wecker, sonst finge der Ton gleich wieder an.
+func TestStopEndsRingingAlarm(t *testing.T) {
+	ta := ringing(t)
+	mux := (&webServer{app: ta.app}).newMux()
+	rec := httptest.NewRecorder()
+	mux.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/api/radio/stop", strings.NewReader("{}")))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("Antwort %d: %s", rec.Code, rec.Body)
+	}
+	ta.sch.tick()
+	if ta.pl.kind != "" || ta.sch.State().Active {
+		t.Fatalf("klingelt weiter: %+v", ta.pl)
+	}
+}

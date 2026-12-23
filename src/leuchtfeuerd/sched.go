@@ -21,6 +21,7 @@ type alarmRun struct {
 	stream    bool      // spielt einen Stream (Sender oder Adresse)
 	streamAt  time.Time // Start des Streams
 	fallback  bool      // klingelt mit dem Ersatzton
+	tone      bool      // spielt den Signalton
 	reason    string    // warum (reasonStationGone ...)
 }
 
@@ -92,6 +93,7 @@ func (s *scheduler) tick() {
 
 	if run != nil {
 		s.checkAlarmStream(run)
+		s.checkAlarmTone(run)
 		if run.Ringing && run.MaxMins > 0 && s.app.clock().Sub(run.Started) > time.Duration(run.MaxMins)*time.Minute {
 			log.Printf("Wecker %q: automatisch gestoppt", run.Name)
 			s.StopAlarm()
@@ -176,7 +178,7 @@ func (s *scheduler) ring(a Alarm, due time.Time, resume bool) {
 	switch url {
 	case "-": // Briefing (briefing.go) spielt selbst
 	case "":
-		s.app.pl.PlayTone("alarm", a.Name, toneAlarm, true)
+		s.playTone(r)
 	default:
 		s.mu.Lock()
 		r.stream, r.streamAt = true, s.app.clock()
@@ -211,8 +213,29 @@ func (s *scheduler) checkAlarmStream(r *alarmRun) {
 	r.fallback, r.reason = true, reasonStreamFailed
 	s.mu.Unlock()
 	log.Printf("Wecker %q: %s, Ersatzton", r.Name, why)
-	s.app.pl.PlayTone("alarm", r.Name, toneAlarm, true)
+	s.playTone(r)
 	s.app.emit("alarm", map[string]any{"name": r.Name, "state": "ringing", "fallback": true})
+}
+
+func (s *scheduler) playTone(r *alarmRun) {
+	s.mu.Lock()
+	r.tone = true
+	s.mu.Unlock()
+	s.app.pl.PlayTone("alarm", r.Name, toneAlarm, true)
+}
+
+// checkAlarmTone: Der Signalton beginnt neu, wenn er abbricht, bevor der Wecker gestoppt wurde (Ausgabe gewechselt,
+// Bluetooth-Lautsprecher weg). Spielt inzwischen etwas anderes, bleibt es dabei.
+func (s *scheduler) checkAlarmTone(r *alarmRun) {
+	s.mu.Lock()
+	need := r.Ringing && r.tone && s.run == r
+	s.mu.Unlock()
+	if !need {
+		return
+	}
+	if kind, _, _, _ := s.app.pl.Info(); kind == "" {
+		s.playTone(r)
+	}
 }
 
 // BriefingDone: Das Weck-Briefing ist zu Ende. Mit einem Anschluss-Sender spielt der als Weckton weiter (mit Ersatz),
@@ -231,7 +254,7 @@ func (s *scheduler) BriefingDone(why, thenURL string) {
 		s.mu.Lock()
 		r.fallback, r.reason = true, why
 		s.mu.Unlock()
-		s.app.pl.PlayTone("alarm", r.Name, toneAlarm, true)
+		s.playTone(r)
 	case thenURL != "":
 		s.mu.Lock()
 		r.stream, r.streamAt = true, s.app.clock()
@@ -367,6 +390,7 @@ func (s *scheduler) Snooze() bool {
 	s.mu.Lock() // erst den Zustand, dann den Ton: sonst hielte die Prüfung das Ende für einen Abbruch
 	r.Ringing = false
 	r.fallback = false
+	r.tone = false
 	r.SnoozedTo = s.Now().Add(time.Duration(mins) * time.Minute)
 	s.mu.Unlock()
 	if s.app.brief != nil {
