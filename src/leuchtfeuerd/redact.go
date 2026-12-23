@@ -26,3 +26,10 @@ func readLog(path string) ([]byte, error) {
 	}
 	return []byte(hidePassword(string(b))), nil
 }
+
+// Eine Adresse kann selbst das Geheimnis sein (Kalender, Schlüssel in der Anfrage, Name:Passwort@). Das Ende ist ein
+// Leerzeichen oder Anführungszeichen; "\u0026" steht in JSON für & und gehört noch dazu.
+var fullURL = regexp.MustCompile(`(?i)(\b[a-z][a-z0-9+.-]*://)(?:(?:[^\s"/?#\\]|\\[^"\s])*@)?([^\s"/?#@\\]*)(?:[^\s"\\]|\\[^"\s])*`)
+
+// shortenURLs lässt von jeder Adresse nur den Rechner stehen: "https://kalender.example/ical/abc" → "https://kalender.example/…"
+func shortenURLs(b []byte) []byte { return fullURL.ReplaceAll(b, []byte("${1}${2}/…")) }
