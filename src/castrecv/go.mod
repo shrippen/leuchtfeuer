@@ -2,6 +2,8 @@ module castrecv
 
 go 1.26.0
 
+toolchain go1.27.5
+
 require (
 	github.com/grandcat/zeroconf v1.0.0
 	leuchtfeuer/lfbus v0.0.0
