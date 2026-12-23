@@ -35,12 +35,7 @@ var sections = map[string]sectionFn{
 	}),
 	"alarms":  section(checkAlarms, func(s *Settings, v []Alarm) { s.Alarms = v }),
 	"buttons": section(checkButtons, func(s *Settings, v map[string]map[string]string) { s.Buttons = v }),
-	"mqtt": section((*MQTTSettings).check, func(s *Settings, v MQTTSettings) {
-		if v.Pass == "" { // leer = unverändert
-			v.Pass = s.MQTT.Pass
-		}
-		s.MQTT = v
-	}),
+	"mqtt":    putMQTT,
 	"wifi":    section((*WifiSettings).check, func(s *Settings, v WifiSettings) { s.Wifi = v }),
 	"viz":     section((*VizSettings).check, func(s *Settings, v VizSettings) { s.Viz = v }),
 	"sources": section((*SourceSettings).check, func(s *Settings, v SourceSettings) { s.Sources = v }),
@@ -48,16 +43,11 @@ var sections = map[string]sectionFn{
 	"briefing": section((*BriefingSettings).check, func(s *Settings, v BriefingSettings) {
 		s.Briefing = v
 	}),
-	"homeAssistant": section((*HASettings).check, func(s *Settings, v HASettings) {
-		if v.Token == "" { // leer = unverändert
-			v.Token = s.HA.Token
-		}
-		s.HA = v
-	}),
-	"voice":    putVoice,
-	"holidays": section((*holidayReq).check, func(s *Settings, v holidayReq) { s.Holidays = v.Region }),
-	"update":   section((*UpdateSettings).check, func(s *Settings, v UpdateSettings) { s.Update = v }),
-	"syslog":   section((*SyslogSettings).check, func(s *Settings, v SyslogSettings) { s.Syslog = v }),
+	"homeAssistant": putHA,
+	"voice":         putVoice,
+	"holidays":      section((*holidayReq).check, func(s *Settings, v holidayReq) { s.Holidays = v.Region }),
+	"update":        section((*UpdateSettings).check, func(s *Settings, v UpdateSettings) { s.Update = v }),
+	"syslog":        section((*SyslogSettings).check, func(s *Settings, v SyslogSettings) { s.Syslog = v }),
 	"setup": section(nil, func(s *Settings, v struct {
 		Done bool `json:"done"`
 	}) {
