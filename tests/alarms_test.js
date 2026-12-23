@@ -23,7 +23,7 @@ ok(date('2026-12-01', '07:00', false, 'b'), '2026-12-01', 'ausgeschaltet bleibt 
 ok(date('2026-12-31', '07:00', true, 'a'), '2026-12-31', 'schlummernder Wecker bekommt keinen zweiten Tag');
 
 // Was nur einmal galt, darf den neuen Termin nicht verhindern.
-const page = vm.runInContext('({ keepOnce, skipBtn })', ctx);
+const page = vm.runInContext('({ keepOnce, skipBtn, movedBtn })', ctx);
 const once = (a, onDate, enabled = true) => JSON.stringify(page.keepOnce(a, onDate, enabled));
 const early = { from: '09:00', to: '2026-12-31T07:30:00+01:00' }, late = { from: '09:00', to: '2026-12-31T09:30:00+01:00' };
 ok(once({ skipDate: '2027-01-01' }, '2027-01-01'), '{"skipDate":""}', 'ausgesetzter Wecker auf „Einmal“ gestellt klingelt');
@@ -36,6 +36,10 @@ const tomorrow = { day: '2027-01-01', from: '09:00', to: '2027-01-01T09:30:00+01
 ok(once({ enabled: true, move: tomorrow }, '2026-12-31'), '{"skipDate":""}', 'heute früher geklingelt, morgen verschoben, dann „Einmal“ heute: beide Verschiebungen entfallen');
 ok(page.skipBtn({ id: 'a', enabled: true, onDate: '2027-01-01', skipDate: '2027-01-01' }).includes('data-askip'), true, 'ausgesetzter einmaliger Wecker zeigt es');
 ok(page.skipBtn({ id: 'a', enabled: false, skipDate: '' }), '', 'ausgeschaltet: nichts auszusetzen');
+// Nach einem Wechsel der Zeitzone trägt „move“ noch den alten Versatz; die Weckzeit vom Dienst gilt schon in der neuen
+Object.assign(ctx, { isMoved: () => true, fmtTime: iso => iso.slice(11, 16), S: { now, alarmTimes: { a: '2026-12-31T03:30:00-05:00' } } });
+ok(/\d\d:\d\d/.exec(page.movedBtn({ id: 'a', enabled: true, move: late }))[0], '03:30', 'verschoben: der Knopf nennt die Zeit am Lautsprecher');
+ctx.S = { now };
 // Aussetzen und Verschieben gelten sofort; der Entwurf bleibt, auch das, was noch nicht gespeichert ist
 ctx.draft = { alarms: [{ id: 'b', name: 'neu', skipDate: '' }, { id: '', name: 'Wecker' }] };
 ctx.CFG.settings.alarms = [{ id: 'a' }, { id: 'b', name: 'alt', skipDate: '2027-01-01', move: late }];

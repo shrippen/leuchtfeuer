@@ -10,7 +10,7 @@ const keepOnce = (a = {}, onDate = '', enabled = false) => {
   const again = onDate && enabled && !a.enabled, moveOver = a.move && Date.parse(a.move.to) <= Date.parse(S.now);
   return { skipDate: a.skipDate || '', move: again && moveOver ? undefined : a.move };
 };
-const movedBtn = a => isMoved(a) ? `<button class="btn btn-outline btn-sm" data-amove="0" data-id="${esc(a.id)}"${named(tt('Undo the one-time move', 'Einmaliges Verschieben zurücknehmen'), a.name)}>${T('Once at', 'Einmal um')} ${fmtTime(a.move.to)} ${T('— undo', '— zurücknehmen')}</button>` : '';
+const movedBtn = a => isMoved(a) ? `<button class="btn btn-outline btn-sm" data-amove="0" data-id="${esc(a.id)}"${named(tt('Undo the one-time move', 'Einmaliges Verschieben zurücknehmen'), a.name)}>${T('Once at', 'Einmal um')} ${fmtTime((S.alarmTimes || {})[a.id] || a.move.to)} ${T('— undo', '— zurücknehmen')}</button>` : '';
 // Einmaliger Wecker (onDate): der nächste Tag, an dem es am Lautsprecher so spät wird: heute oder morgen
 function nextDay(time) {
   const day = S.now.slice(0, 10), next = new Date(day + 'T12:00:00Z');
