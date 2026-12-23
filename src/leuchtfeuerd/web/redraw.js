@@ -6,7 +6,12 @@
 function patch(el, html) {
   const t = document.createElement('template');
   t.innerHTML = html;
+  const focused = el.contains(document.activeElement) ? document.activeElement : null, key = focused && ownKey(focused);
   patchKids(el, t.content);
+  if (!focused || el.contains(focused)) return;
+  // Einträge haben den Platz getauscht: Der Knopf ist neu angelegt, gibt es aber noch
+  const again = [...el.querySelectorAll(CONTROLS_KEYED.join())].find(n => ownKey(n) === key);
+  if (again && key !== again.nodeName) again.focus({ preventScroll: true });
 }
 // Woran ein Bedienelement wiederzuerkennen ist: id, Adresse oder data-Angaben. Es darf nie zu einem anderen werden, sonst löst
 // Enter etwas Falsches aus. data-slot fasst zusammen, was sich an derselben Stelle abwechselt (Pause und Weiter).
@@ -53,15 +58,30 @@ function patchNode(o, n) {
   patchKids(o, n);
 }
 
-// Element mit Fokus, beschrieben über id oder data-Angaben und seine Nummer unter gleichen
+// Element mit Fokus. In einer Liste (data-key am Eintrag) gehört es zum Eintrag, nicht zu dessen Platz: Rückt der Eintrag,
+// folgt der Fokus; ist er weg, steht er auf der Liste. Sonst über id oder data-Angaben und seine Nummer unter gleichen.
+const controlsOf = item => [...item.querySelectorAll('button, input, select, a[href]')];
 function heldFocus(view) {
   const e = document.activeElement;
   if (!e || e === view || !view.contains(e)) return null;
+  const item = e.closest('[data-key]');
+  if (item && item.dataset.key) return { key: item.dataset.key, nth: controlsOf(item).indexOf(e), box: (item.parentElement.closest('[id]') || {}).id };
   const data = [...e.attributes].filter(a => a.name.startsWith('data-')).map(a => `[${a.name}="${CSS.escape(a.value)}"]`).join('');
   const css = e.id ? '#' + CSS.escape(e.id) : e.tagName + data;
   return { css, nth: [...view.querySelectorAll(css)].indexOf(e) };
 }
+function heldInList(view, held) {
+  const item = view.querySelector(`[data-key="${CSS.escape(held.key)}"]`);
+  if (item) {
+    const all = controlsOf(item);
+    return all[held.nth] && !all[held.nth].disabled ? all[held.nth] : all.slice(held.nth).find(c => !c.disabled);
+  }
+  const box = held.box && view.querySelector('#' + CSS.escape(held.box));
+  if (box) box.tabIndex = -1;
+  return box;
+}
 function holdFocus(view, held) {
-  const e = held && view.querySelectorAll(held.css)[held.nth];
+  if (!held) return;
+  const e = held.key ? heldInList(view, held) : view.querySelectorAll(held.css)[held.nth];
   if (e && document.activeElement !== e) e.focus({ preventScroll: true });
 }
