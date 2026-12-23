@@ -8,7 +8,7 @@ Several speakers play the same music as a group, one command puts Leuchtfeuer on
 
 #### New
 - Groups: several Leuchtfeuer speakers play the same music at the same time. Choose them under Speakers > Group; volume, alarms and announcements stay per room. A Raspberry Pi needs `snapclient` and `snapserver` for it (see the installation guide).
-- Announcements everywhere: the web interface offers "Here / Everywhere" once other speakers are added, the Home Assistant action `leuchtfeuer.announce` has `everywhere`, the API and MQTT take `targets`. No synchronous playback; speakers that are off are named, the others still play.
+- Announcements everywhere: the web interface offers "Here / Everywhere" once other speakers are added, the Home Assistant action `leuchtfeuer.announce` has `everywhere`, the API and MQTT take `targets`. No synchronous playback; if a speaker is off, the others still play, and the web interface and the API name it.
 - One command installs Leuchtfeuer on a Raspberry Pi (2 or newer) or another computer with Debian 12 or newer: it picks and checks the package, asks for name and sound card, and installs everything needed. The same command updates.
 - An image for the Raspberry Pi that needs neither screen nor keyboard: it opens a Wi-Fi of its own, and the phone sets up Wi-Fi, name and password. You build it yourself, see the installation guide.
 - Raspberry Pi and other Linux computers: the setup assistant and Settings show the sound cards by what they are (headphone jack, HDMI, USB, HAT) and play a short test tone on each before you choose one. A card in use by PipeWire or PulseAudio and a missing card are explained.
@@ -38,7 +38,7 @@ Several speakers play the same music as a group, one command puts Leuchtfeuer on
 - Output to another sound card: the choice was stored as the card number, which can change at a restart. It is now stored by the card's name; an existing choice is converted at start.
 - A ringing alarm or timer no longer goes silent when you switch the output or a Bluetooth speaker drops out: the tone starts again. "Stop" next to "Now playing" now ends the alarm. A station you start while an alarm rings is no longer replaced by the beeps.
 - Alarms with "Fade out" could leave the speaker at volume 0, also for the next alarm. The volume from before now returns, also after snoozing and when a second alarm takes over, and a second "Stop" ends the alarm at once.
-- Sleep timer: it now also ends a running briefing, and an alarm that rings then keeps ringing at full volume. Before, the briefing went on and the alarm fell silent.
+- Sleep timer: it now also ends a running briefing, and an alarm that rings then keeps ringing at full volume. Before, both faded out and then went on at full volume.
 - An announcement during a conversation with the voice assistant no longer turns the music up again before the conversation ends, and the other way round.
 - Home Assistant: the integration names the real device, for example a Raspberry Pi as "Linux (Leuchtfeuer)", no longer every speaker as "Harman Kardon Invoke".
 - `install.sh --config`: with a settings file that did not end in a line break, the web password was lost in an update; an own signing key in single quotes was overwritten.
@@ -47,6 +47,7 @@ Several speakers play the same music as a group, one command puts Leuchtfeuer on
 - An alarm whose time passed while the speaker restarted or its clock was set was lost. It now rings up to 30 minutes late.
 
 #### Note
+- Speakers without a release signing key cannot install this version from the web interface; the card "Update" in the settings says so. Update once by hand: on the Invoke with `./install.sh --prebuilt`, on other Linux with the install command from the installation guide. Then confirm the key in Settings > Backup & update; later updates work from there. With Tidal Connect on the Invoke, build and run `./install.sh` without `--prebuilt` instead: the release package has no Tidal, and `--prebuilt` removes it.
 - Servers that speak only the old, unencrypted Sendspin no longer connect. Update Music Assistant first.
 
 All changes: https://github.com/shrippen/leuchtfeuer/compare/v1.0.4...v1.1.0
@@ -56,8 +57,8 @@ All changes: https://github.com/shrippen/leuchtfeuer/compare/v1.0.4...v1.1.0
 Mehrere Lautsprecher spielen als Gruppe dieselbe Musik, ein Befehl bringt Leuchtfeuer auf einen Raspberry Pi, und Durchsagen erreichen jeden Raum. Wecker behalten ihren Sender, klingeln auch in der Nacht der Zeitumstellung und lassen sich auf der Übersicht einmalig verschieben.
 
 #### Neu
-- Gruppen: Mehrere Leuchtfeuer spielen gleichzeitig dieselbe Musik. Auswahl unter Lautsprecher > Gruppe; Lautstärke, Wecker und Durchsagen bleiben je Raum. Ein Raspberry Pi braucht dafür `snapclient` und `snapserver` (siehe Installationsanleitung).
-- Durchsagen überall: Die Weboberfläche bietet „Hier / Überall“, sobald andere Lautsprecher eingetragen sind, die Home-Assistant-Aktion `leuchtfeuer.announce` hat `everywhere`, API und MQTT nehmen `targets`. Ohne Gleichlauf; ausgeschaltete Lautsprecher werden genannt, die anderen spielen trotzdem.
+- Gruppen: Mehrere Leuchtfeuer spielen gleichzeitig dieselbe Musik. Auswahl unter Geräte > Gruppe; Lautstärke, Wecker und Durchsagen bleiben je Raum. Ein Raspberry Pi braucht dafür `snapclient` und `snapserver` (siehe Installationsanleitung).
+- Durchsagen überall: Die Weboberfläche bietet „Hier / Überall“, sobald andere Lautsprecher eingetragen sind, die Home-Assistant-Aktion `leuchtfeuer.announce` hat `everywhere`, API und MQTT nehmen `targets`. Ohne Gleichlauf; ist ein Lautsprecher aus, spielen die anderen trotzdem, und Weboberfläche und API nennen ihn.
 - Ein Befehl installiert Leuchtfeuer auf einem Raspberry Pi (ab 2) oder einem anderen Rechner mit Debian ab Version 12: Er wählt und prüft das Paket, fragt nach Name und Soundkarte und installiert alles Nötige. Derselbe Befehl aktualisiert.
 - Ein Abbild für den Raspberry Pi, das weder Bildschirm noch Tastatur braucht: Es öffnet ein eigenes WLAN, am Handy richtest du WLAN, Name und Passwort ein. Zum Selbstbauen, siehe Installationsanleitung.
 - Raspberry Pi und andere Linux-Rechner: Einrichtungsassistent und Einstellungen zeigen die Soundkarten verständlich (Kopfhörerbuchse, HDMI, USB, HAT) und spielen vor der Wahl auf jeder einen kurzen Testton. Eine von PipeWire oder PulseAudio belegte und eine fehlende Karte werden erklärt.
@@ -87,7 +88,7 @@ Mehrere Lautsprecher spielen als Gruppe dieselbe Musik, ein Befehl bringt Leucht
 - Ausgabe auf eine andere Soundkarte: Gespeichert wurde die Kartennummer, die beim Neustart wechseln kann. Jetzt wird der Name der Karte gespeichert; eine bestehende Wahl wird beim Start umgestellt.
 - Ein klingelnder Wecker oder Timer verstummt nicht mehr, wenn man die Ausgabe wechselt oder ein Bluetooth-Lautsprecher ausfällt: Der Ton beginnt neu. „Stopp“ bei „Läuft“ beendet jetzt den Wecker. Einen Sender, den man während des Klingelns startet, verdrängt der Weckton nicht mehr.
 - Wecker mit „Ausblenden“ konnten den Lautsprecher auf Lautstärke 0 zurücklassen, auch für den nächsten Wecker. Jetzt kehrt die Lautstärke von vorher zurück, auch nach dem Schlummern und wenn ein zweiter Wecker übernimmt, und ein zweites „Stopp“ beendet den Wecker sofort.
-- Schlummertimer: Er beendet jetzt auch ein laufendes Briefing, und ein Wecker, der dann klingelt, klingelt in voller Lautstärke weiter. Bisher lief das Briefing weiter, und der Wecker verstummte.
+- Schlummertimer: Er beendet jetzt auch ein laufendes Briefing, und ein Wecker, der dann klingelt, klingelt in voller Lautstärke weiter. Bisher wurden beide leiser und liefen danach in voller Lautstärke weiter.
 - Eine Durchsage während eines Gesprächs mit dem Sprachassistenten macht die Musik nicht mehr wieder laut, bevor das Gespräch endet, und umgekehrt.
 - Home Assistant: Die Integration nennt das tatsächliche Gerät, einen Raspberry Pi etwa als „Linux (Leuchtfeuer)“, nicht mehr jeden Lautsprecher als „Harman Kardon Invoke“.
 - `install.sh --config`: Mit einer Einstellungsdatei ohne Zeilenumbruch am Ende ging beim Update das Web-Passwort verloren; ein eigener Signaturschlüssel in einfachen Anführungszeichen wurde überschrieben.
@@ -96,6 +97,7 @@ Mehrere Lautsprecher spielen als Gruppe dieselbe Musik, ein Befehl bringt Leucht
 - Ein Wecker, dessen Zeit während eines Neustarts oder beim Stellen der Uhr verging, fiel aus. Er klingelt jetzt bis zu 30 Minuten verspätet.
 
 #### Hinweis
+- Lautsprecher ohne Signaturschlüssel können diese Version nicht über die Weboberfläche installieren; die Karte „Update“ in den Einstellungen sagt es. Aktualisiere einmal von Hand: am Invoke mit `./install.sh --prebuilt`, auf anderem Linux mit dem Installationsbefehl aus der Installationsanleitung. Bestätige danach den Schlüssel unter Einstellungen > Sichern & Update; spätere Updates gehen dann von dort. Mit Tidal Connect auf dem Invoke stattdessen bauen und `./install.sh` ohne `--prebuilt` ausführen: Das Release-Paket enthält kein Tidal, und `--prebuilt` entfernt es.
 - Server, die nur das alte, unverschlüsselte Sendspin sprechen, verbinden sich nicht mehr. Aktualisiere zuerst Music Assistant.
 
 ## [1.0.4] — 2026-12-06

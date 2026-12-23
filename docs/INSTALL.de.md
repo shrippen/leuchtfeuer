@@ -170,7 +170,7 @@ sudo apt install snapclient snapserver
 sudo systemctl disable --now snapclient snapserver
 ```
 
-Die anderen Lautsprecher unter **Lautsprecher** eintragen, in der Karte **Gruppe** wählen und **Gemeinsam spielen**
+Die anderen Lautsprecher unter **Geräte** eintragen, in der Karte **Gruppe** wählen und **Gemeinsam spielen**
 drücken. Ein Raspberry Pi leitet vor einem Invoke; unter Gleichen leitet der, den du gerade bedienst.
 
 - Was auf dem leitenden Lautsprecher spielt, spielt auf allen, rund eine Sekunde später. Webradio, Spotify, AirPlay und

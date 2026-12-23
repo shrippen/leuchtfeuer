@@ -80,6 +80,15 @@
       "wait": "#tk-list .item",
       "settle": 800,
       "full_page": true
-    }
+    },
+    {"name": "release-1.1.0-group", "url": "{base}/#/devices", "wait": "#gr-create", "viewport": [1100, 1400], "settle": 1200,
+     "clip": ".card:has(#gr-create)"},
+    {"name": "release-1.1.0-announce", "url": "{base}/#/", "wait": "#c-ann", "viewport": [1100, 1400], "settle": 1200,
+     "clip": "#c-ann"},
+    {"name": "release-1.1.0-sound-cards", "manual": true,
+     "how": "LEUCHTFEUER_TARGET=generic demo/start.sh <lang>, Settings > Speaker & output, #c-out down to the last sound card"},
+    {"name": "release-1.1.0-alarm-once", "url": "{base}/#/", "wait": "#c-time", "viewport": [1100, 1400], "settle": 1200,
+     "actions": [{"eval": "document.head.insertAdjacentHTML('beforeend', '<style>#c-time > .list, #c-time > .list ~ * { display: none }</style>')"}],
+     "clip": "#c-time"}
   ]
 }
