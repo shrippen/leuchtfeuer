@@ -2,9 +2,7 @@ package main
 
 import (
 	"context"
-	"crypto/rand"
 	"embed"
-	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"io/fs"
@@ -27,12 +25,6 @@ type webServer struct {
 	login  *loginState
 	tokens *tokenStore
 	https  *httpsMgr // nil: nur HTTP
-}
-
-func randomPassword() string {
-	b := make([]byte, 8)
-	rand.Read(b)
-	return hex.EncodeToString(b)
 }
 
 func writeJSON(rw http.ResponseWriter, v any) {

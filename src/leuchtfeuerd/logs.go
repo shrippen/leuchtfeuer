@@ -134,6 +134,7 @@ func (h *logHub) poll() {
 }
 
 func (h *logHub) publish(l logLine) {
+	l.Text = hidePassword(l.Text)
 	h.mu.Lock()
 	h.recent = append(h.recent, l)
 	if len(h.recent) > 400 {

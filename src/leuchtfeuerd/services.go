@@ -252,7 +252,7 @@ func tailLog(name string, lines int) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	b, err := readTail(path, 256<<10)
+	b, err := readLog(path)
 	if err != nil {
 		return "", err
 	}

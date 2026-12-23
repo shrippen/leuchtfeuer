@@ -92,7 +92,7 @@ var allRoutes = []routeCase{
 	{"/api/source/cover", "", 0, "", false},
 	{"/api/sendspin/pairing", http.MethodGet, 405, "", false},
 	{"/api/backup", "", 0, "", true},
-	{"/api/diag", "", 0, "", false},
+	{"/api/diag", "", 0, "", true},
 	{"/api/restore", "", 0, "", true},
 	{"/api/update", "", 0, "", false},
 	{"/api/update/install", http.MethodGet, 405, "", false},

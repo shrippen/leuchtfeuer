@@ -42,9 +42,10 @@ step "Shell-Syntax" sh -c 'for f in device/leuchtfeuer/*.sh device/leuchtfeuer/s
 if command -v shellcheck >/dev/null; then
   step "shellcheck (Gerät, POSIX sh)" shellcheck -s sh -S warning -e SC3043 device/leuchtfeuer/*.sh device/leuchtfeuer/services/*.sh targets/*/target.sh targets/*/boot.sh targets/*/setup.sh docs/get.sh targets/*/services/*.sh targets/*/modules/*/services/*.sh targets/*/modules/*/bin/*
 fi
-step "Weboberfläche (Syntax)" sh -c "node --check src/leuchtfeuerd/web/app.js && node --check src/leuchtfeuerd/web/core.js && node --check src/leuchtfeuerd/web/player.js && node --check src/leuchtfeuerd/web/lists.js && node --check src/leuchtfeuerd/web/alarmtext.js && node --check src/leuchtfeuerd/web/redraw.js && for f in src/leuchtfeuerd/web/pages/*.js; do node --check \$f || exit 1; done && node --check src/leuchtfeuerd/web/roomeq.js && node --check src/leuchtfeuerd/web/dnsfields.js && node --check src/leuchtfeuerd/web/login.js && node --check scripts/qactl.js && node --check src/leuchtfeuerd/web/lang.js"
+step "Weboberfläche (Syntax)" sh -c "node --check src/leuchtfeuerd/web/app.js && node --check src/leuchtfeuerd/web/core.js && node --check src/leuchtfeuerd/web/player.js && node --check src/leuchtfeuerd/web/grid.js && node --check src/leuchtfeuerd/web/lists.js && node --check src/leuchtfeuerd/web/alarmtext.js && node --check src/leuchtfeuerd/web/redraw.js && for f in src/leuchtfeuerd/web/pages/*.js; do node --check \$f || exit 1; done && node --check src/leuchtfeuerd/web/roomeq.js && node --check src/leuchtfeuerd/web/dnsfields.js && node --check src/leuchtfeuerd/web/login.js && node --check scripts/qactl.js && node --check src/leuchtfeuerd/web/lang.js"
 step "Raum einmessen (Auswertung)" node tests/roomeq_test.js
 step "DNS-Felder der Oberfläche" node tests/dnsfields_test.js
+step "Kacheln der Oberfläche" node tests/grid_test.js
 step "Sprache der Meldungen" node tests/errmsg_test.js
 step "QA-Sitzung" bash tests/qa_test.sh
 step "Sprache der Oberfläche" node tests/lang_test.js
