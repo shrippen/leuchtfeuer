@@ -25,7 +25,11 @@ func TestBuiltinTones(t *testing.T) {
 	if !reflect.DeepEqual(got, []string{"chime", "bell", "beep"}) {
 		t.Errorf("announceTones: %v", got)
 	}
+}
 
+// Noten je Ton, als WAV-Datei und für die Durchsage.
+func TestBuiltinToneNotes(t *testing.T) {
+	ta := newTestApp(t, "2026-10-01 20:00:00")
 	for _, c := range []struct {
 		name     string
 		seq      []note
@@ -63,7 +67,9 @@ func TestBuiltinTones(t *testing.T) {
 			t.Errorf("%s: toneNotes %v", c.name, n)
 		}
 	}
+}
 
+func TestUnknownTone(t *testing.T) {
 	if _, _, err := (&soundStore{}).soundSource("tone:hupe", true); err == nil || validTone("hupe") || toneNotes("hupe") != nil {
 		t.Error("unbekannter Ton angenommen")
 	}

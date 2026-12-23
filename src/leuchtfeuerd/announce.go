@@ -36,7 +36,7 @@ type announceFail struct {
 type announceReq struct {
 	file   string // eigene WAV-Datei (nur intern: Klang anhören)
 	URL    string `json:"url"`
-	Tone   string `json:"tone"`   // Ton aus announceTones (statt URL)
+	Tone   string `json:"tone"`   // Ton aus toneNames (statt URL)
 	Volume int    `json:"volume"` // % des Reglerbereichs für diese Durchsage, 0 = wie das Gerät
 	Name   string `json:"name"`
 
