@@ -9,7 +9,7 @@ const ok = (got, want, msg) => { console.log((got === want ? 'ok     ' : 'FEHLER
 
 const now = '2026-12-31T08:00:00+01:00';
 const stored = [{ id: 'a', enabled: true, time: '07:00', onDate: '2026-12-31' }, { id: 'b', enabled: false, time: '07:00', onDate: '2026-12-01' }];
-const ctx = { PAGES: {}, S: { now }, CFG: { settings: { alarms: stored } } };
+const ctx = { T: en => en, tt: en => en, esc: x => x, ico: () => '', PAGES: {}, S: { now }, CFG: { settings: { alarms: stored } } };
 vm.createContext(ctx);
 vm.runInContext(fs.readFileSync(path.join(__dirname, '../src/leuchtfeuerd/web/pages/alarms.js'), 'utf8'), ctx);
 const date = (...args) => ctx.onceDate(...args);
@@ -21,4 +21,15 @@ ok(date('2027-02-03', '07:00', true, ''), '2027-02-03', 'gewähltes Datum bleibt
 ok(date('2026-12-01', '07:00', true, 'b'), '2027-01-01', 'vergangener Wecker wieder eingeschaltet');
 ok(date('2026-12-01', '07:00', false, 'b'), '2026-12-01', 'ausgeschaltet bleibt das Datum');
 ok(date('2026-12-31', '07:00', true, 'a'), '2026-12-31', 'schlummernder Wecker bekommt keinen zweiten Tag');
+
+// Was nur einmal galt, darf den neuen Termin nicht verhindern.
+const page = vm.runInContext('({ keepOnce, skipBtn })', ctx);
+const once = (a, onDate, enabled = true) => JSON.stringify(page.keepOnce(a, onDate, enabled));
+const early = { from: '09:00', to: '2026-12-31T07:30:00+01:00' }, late = { from: '09:00', to: '2026-12-31T09:30:00+01:00' };
+ok(once({ skipDate: '2027-01-01' }, '2027-01-01'), '{"skipDate":""}', 'ausgesetzter Wecker auf „Einmal“ gestellt klingelt');
+ok(once({ skipDate: '2027-01-01', onDate: '2027-01-01' }, '2027-01-01'), '{"skipDate":"2027-01-01"}', 'ausgesetzter einmaliger Wecker bleibt es');
+ok(once({ skipDate: '2027-01-01' }, ''), '{"skipDate":"2027-01-01"}', 'nach Wochentagen bleibt „aussetzen“');
+ok(once({ onDate: '2026-12-31', enabled: false, move: early }, '2026-12-31'), '{"skipDate":""}', 'wieder eingeschaltet: vergangene Verschiebung entfällt');
+ok(once({ onDate: '2026-12-31', enabled: false, move: late }, '2026-12-31'), JSON.stringify({ skipDate: '', move: late }), 'kommende Verschiebung bleibt');
+ok(page.skipBtn({ id: 'a', onDate: '2027-01-01', skipDate: '2027-01-01' }).includes('data-askip'), true, 'ausgesetzter einmaliger Wecker zeigt es');
 process.exit(fails ? 1 : 0);

@@ -3,7 +3,12 @@
 
 const timersHTML = () => S.timers.map(t => `<div class="item"><div><div class="t">${esc(t.name)}</div><div class="s">${fmtDur(t.remaining)}${t.paused ? ' · ' + T('paused', 'angehalten') : ''}</div></div><button class="btn btn-outline btn-sm" data-tcancel="${t.id}">${ico('trash')}</button></div>`).join('');
 // was nur für den nächsten Termin gilt und kein Feld hat, bleibt beim Speichern erhalten
-const keepOnce = (a = {}) => ({ skipDate: a.skipDate || '', move: a.move });
+// Ein neues Datum hebt „aussetzen“ auf, Wiedereinschalten eine vergangene Verschiebung: Sonst klingelte er nie.
+const keepOnce = (a = {}, onDate = '', enabled = false) => {
+  const newDay = onDate && onDate !== a.onDate, again = onDate && enabled && !a.enabled;
+  const moveOver = a.move && Date.parse(a.move.to) <= Date.parse(S.now);
+  return { skipDate: newDay ? '' : a.skipDate || '', move: again && moveOver ? undefined : a.move };
+};
 const movedBtn = a => isMoved(a) ? `<button class="btn btn-outline btn-sm" data-amove="0" data-id="${esc(a.id)}">${T('Once at', 'Einmal um')} ${fmtTime(a.move.to)} ${T('— undo', '— zurücknehmen')}</button>` : '';
 // Einmaliger Wecker (onDate): der nächste Tag, an dem es am Lautsprecher so spät wird: heute oder morgen
 function nextDay(time) {
@@ -20,7 +25,7 @@ function onceDate(date, time, enabled, id) {
   const past = !date || date + 'T' + time <= S.now.slice(0, 16);
   return past && (enabled || !date) ? nextDay(time) : date;
 }
-const skipBtn = a => a.id && !a.onDate ? (a.skipDate ? `<button class="btn btn-outline btn-sm" data-askip="${a.id}" data-v="0">${T('Skipped on', 'Aussetzen am')} ${esc(a.skipDate)} ${T('— undo', '— zurücknehmen')}</button>` : `<button class="btn btn-outline btn-sm" data-askip="${a.id}" data-v="1">${ico('skip')}${T('Skip next', 'Nächstes Mal aussetzen')}</button>`) : '';
+const skipBtn = a => a.id && (a.skipDate || !a.onDate) ? (a.skipDate ? `<button class="btn btn-outline btn-sm" data-askip="${a.id}" data-v="0">${T('Skipped on', 'Aussetzen am')} ${esc(a.skipDate)} ${T('— undo', '— zurücknehmen')}</button>` : `<button class="btn btn-outline btn-sm" data-askip="${a.id}" data-v="1">${ico('skip')}${T('Skip next', 'Nächstes Mal aussetzen')}</button>`) : '';
 // Wann der Wecker klingelt: nach Wochentagen oder einmal an einem Datum
 function whenHTML(a, i) {
   const once = !!a.onDate, only = rep => (rep === 'once') === once ? '' : 'hidden';
@@ -77,22 +82,24 @@ function viewAlarms() {
   <div class="row" style="margin-top:1.2rem"><button class="btn btn-outline btn-sm" id="a-add" data-for="a-save">${ico('plus')}${T('Add alarm', 'Wecker hinzufügen')}</button>
     <button class="btn btn-accent btn-sm" id="a-save" data-scope="[data-ai]">${ico('save')}${T('Save alarms', 'Wecker speichern')}</button></div>`;
 }
+// Die Karten in der Reihenfolge der Liste: Bei mehreren Spalten stehen sie anders im Dokument (layoutGrids).
+const alarmCards = () => $$('#view [data-ai]').sort((a, b) => a.dataset.ai - b.dataset.ai);
 function collectAlarms() {
   const date = (i, time) => segVal('a-rep-' + i) === 'once' ? onceDate($(`#a-date-${i}`).value, time, swVal('a-en-' + i), (draft.alarms[i] || {}).id) : '';
-  return $$('#view [data-ai]').map((c, i) => ({
-    id: (draft.alarms[i] || {}).id || '', time: $('.a-time', c).value || '07:00',
+  return alarmCards().map((c, i) => ({ c, i, time: $('.a-time', c).value || '07:00' })).map(({ c, i, time }) => ({
+    id: (draft.alarms[i] || {}).id || '', time,
     name: $(`#a-name-${i}`).value, enabled: swVal('a-en-' + i), source: $(`#a-src-${i}`).value,
-    onDate: date(i, $('.a-time', c).value || '07:00'),
+    onDate: date(i, time),
     days: $$('.a-day[aria-pressed="true"]', c).map(b => +b.dataset.d),
     volume: +$(`#a-vol-${i}`).value || 0, rampSecs: +$(`#a-ramp-${i}`).value || 0, snoozeMin: +$(`#a-snz-${i}`).value || 0, maxMins: +$(`#a-max-${i}`).value || 0,
     sunriseMin: $(`#a-sun-${i}`) ? +$(`#a-sun-${i}`).value || 0 : (draft.alarms[i] || {}).sunriseMin || 0, fadeOutSecs: +$(`#a-fade-${i}`).value || 0, skipHolidays: swVal('a-hol-' + i),
-    ...keepOnce(draft.alarms[i]),
+    ...keepOnce(draft.alarms[i], date(i, time), swVal('a-en-' + i)),
   })).map((a, i) => a.source === 'url' ? { ...a, source: 'url:' + $(`#a-url-${i}`).value.trim() } : a);
 }
 function bindAlarms() {
   bindSw($('#view'));
   $$('.a-day').forEach(b => b.onclick = () => b.setAttribute('aria-pressed', b.getAttribute('aria-pressed') !== 'true'));
-  $$('#view [data-ai]').forEach((c, i) => {
+  alarmCards().forEach((c, i) => {
     bindSeg(c);
     $('#a-rep-' + i).addEventListener('change', () => {
       const rep = segVal('a-rep-' + i), date = $('#a-date-' + i);
