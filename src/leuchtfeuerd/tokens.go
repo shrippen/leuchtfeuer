@@ -131,7 +131,7 @@ func (ts *tokenStore) flush() {
 	ts.mu.Lock()
 	defer ts.mu.Unlock()
 	if ts.dirty {
-		ts.saveLocked()
+		logSave("API-Schlüssel", ts.saveLocked())
 	}
 }
 
