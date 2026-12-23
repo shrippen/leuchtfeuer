@@ -1,6 +1,6 @@
 # QA-Runde 1, Leuchtfeuer, 23.12.2026, Stand 913adc8
 
-Der Stand liegt auf dem Zweig `ha-ausbau` und enthält noch nicht gemergte PRs (#112, #118, #119, #120).
+Der Stand liegt auf dem Zweig `ha-ausbau` und enthält noch nicht gemergte PRs (#112 bis #120).
 
 Jonas spielte J1 und J4 bis J6 ein zweites Mal, mit den neueren Commits aus #119 und mit #131 und #132: Im ersten Lauf störten
 der Seitensprung (Q1-01) und ein Fehler im Werkzeug. Gespielt wurde die Demo, kein echter Lautsprecher.
@@ -94,7 +94,7 @@ Wo nichts anderes steht, in frischer Sitzung nachgestellt. Belege unter `~/.cach
 - **Wo:** Renate R1
 - **Gesehen:** Die Meldung sagt nur „Gespeichert“. Die Übersicht nennt nur den frühesten Wecker („Drehtag · Do., 05:45“); der neue um 06:00 fehlt dort.
 - **Erwartet:** „Klingelt morgen um 06:00“.
-- **Beleg:** renate Bild 14, 42
+- **Beleg:** renate Bild 12, 14; Bild 42 erst nach dem Aussetzen des früheren Weckers
 - **Status:** offen
 
 ### Q1-06 Timer und Schlummertimer sind auf der Übersicht nicht zu unterscheiden
