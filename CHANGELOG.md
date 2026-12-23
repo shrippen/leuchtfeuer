@@ -17,10 +17,12 @@ Announcements can go to all your speakers at once.
 - Cover art for AirPlay and Spotify, in the web interface and in Home Assistant. For Spotify the speaker fetches the image over https from `i.scdn.co`.
 - The web interface can be added to the home screen.
 - Voice timers: a timer set by voice through Home Assistant ("set a timer for 10 minutes") is now a Leuchtfeuer timer. It shows in the timer list and rings on the speaker, also when Home Assistant is gone by then. Pausing, adding time and cancelling by voice carry over. Deleting it in Leuchtfeuer silences it, but Home Assistant is not told. At most 50 timers of up to 24 hours.
+- Harman Kardon Invoke: `flash.sh` guides through backup and flashing. It writes only with a complete, checked backup of this very speaker and compares the result with it. Not yet run on a real speaker.
 
 #### Fixed
 - New installations had no release signing key, so the web interface refused every update. A first installation now sets it.
 - Output to another sound card: the choice was stored as the card number, which can change at a restart. It is now stored by the card's name; an existing choice is converted at start.
+- `install.sh --config`: with a settings file that did not end in a line break, the web password was lost in an update; an own signing key in single quotes was overwritten.
 
 ### Deutsch
 
@@ -37,10 +39,12 @@ Durchsagen gehen auf Wunsch an alle Lautsprecher zugleich.
 - Titelbilder bei AirPlay und Spotify, in der Weboberfläche und in Home Assistant. Bei Spotify holt der Lautsprecher das Bild per https von `i.scdn.co`.
 - Die Weboberfläche lässt sich auf den Startbildschirm legen.
 - Sprach-Timer: Ein per Sprache über Home Assistant gestellter Timer („Timer auf 10 Minuten“) ist jetzt ein Leuchtfeuer-Timer. Er steht in der Timer-Liste und klingelt am Lautsprecher, auch wenn Home Assistant dann weg ist. Anhalten, Verlängern und Abbrechen per Sprache werden übernommen. In Leuchtfeuer gelöscht bleibt er still, Home Assistant erfährt davon aber nichts. Höchstens 50 Timer bis 24 Stunden.
+- Harman Kardon Invoke: `flash.sh` führt durch Sicherung und Flashen. Geschrieben wird nur mit vollständiger, geprüfter Sicherung genau dieses Lautsprechers, danach wird das Ergebnis mit ihr verglichen. Noch nicht an einem echten Lautsprecher gelaufen.
 
 #### Behoben
 - Neue Installationen hatten keinen Signaturschlüssel, deshalb lehnte die Weboberfläche jedes Update ab. Die Erstinstallation trägt ihn jetzt ein.
 - Ausgabe auf eine andere Soundkarte: Gespeichert wurde die Kartennummer, die beim Neustart wechseln kann. Jetzt wird der Name der Karte gespeichert; eine bestehende Wahl wird beim Start umgestellt.
+- `install.sh --config`: Mit einer Einstellungsdatei ohne Zeilenumbruch am Ende ging beim Update das Web-Passwort verloren; ein eigener Signaturschlüssel in einfachen Anführungszeichen wurde überschrieben.
 
 ## [1.0.4] — 2026-12-06
 

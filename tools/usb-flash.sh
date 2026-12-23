@@ -4,6 +4,7 @@
 # Das Skript selbst schreibt NICHTS auf den NAND: es lädt U-Boot per USB in den RAM und hält
 # an der U-Boot-Konsole. Befehle schickt man mit tools/uboot-send.sh "<befehl>".
 #
+#   tools/usb-flash.sh check      -> prüft nur das Abbild
 #   tools/usb-flash.sh            -> startet usb_boot, Konsole -> recon/flash-<zeit>.log
 #   tools/uboot-send.sh help      -> Befehl an U-Boot
 #   tools/uboot-send.sh "l2nand -m 83"            -> flasht firmware/83_IMAGE (StockRoot), ohne alles zu löschen
@@ -19,6 +20,7 @@ img=$here/firmware/83_IMAGE
 SHA_STOCKROOT=f59d0a56f5d3d4cc90b146e2433ec32da36239e6c4373813d57fe92e19326cc7
 [ "$(sha256sum "$img" | cut -d' ' -f1)" = "$SHA_STOCKROOT" ] || { echo "83_IMAGE ist nicht StockRoot 11.1842 – Abbruch" >&2; exit 1; }
 grep -q Barracuda_rooted_libre-11.1842.0 <(python3 "$here/tools/check83.py" "$img") || { echo "Kopf/CRC-Prüfung fehlgeschlagen" >&2; exit 1; }
+[ "${1:-}" != check ] || exit 0
 
 work=$(mktemp -d "${TMPDIR:-/tmp}/invoke-flash.XXXXXX")
 cp "$src"/{usb_boot,bcm_erom.bin.usb,bootloader.img,drm_erom.img,sysinit.img,0[6-9]_IMAGE,81_IMAGE} "$work"/

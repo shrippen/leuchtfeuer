@@ -49,5 +49,16 @@ c=$(SPEAKER=$T/speaker-with staged update-with --config "$T/new.conf"); want "Up
 # Die Vorlage enthält die Zeile leer: auch dann bleibt der vorhandene Schlüssel
 c=$(SPEAKER=$T/speaker-with staged update-template --config "$T/repo/device/leuchtfeuer/config.example"); want "Update mit der Vorlage" 'UPDATE_PUBKEY="eigener"' "$c"
 grep -qx 'UPDATE_PUBKEY=""' "$T/repo/device/leuchtfeuer/config.example" || { echo "FEHLER: Vorlage verändert"; fail=1; }
+# andere Schreibweisen in der neuen Datei gelten; endet sie ohne Zeilenumbruch, bleibt der übernommene Wert ganz
+printf "DEVICE_NAME=\"A\"\nUPDATE_PUBKEY='neu'\n" > "$T/quotes.conf"
+c=$(SPEAKER=$T/speaker-with staged update-quotes --config "$T/quotes.conf"); want "Schlüssel in einfachen Anführungszeichen" "UPDATE_PUBKEY='neu'" "$c"
+printf 'DEVICE_NAME="A"\nexport UPDATE_PUBKEY=""\n' > "$T/export.conf"
+c=$(SPEAKER=$T/speaker-with staged update-export --config "$T/export.conf"); want "leere Zeile mit export" 'UPDATE_PUBKEY="eigener"' "$c"
+printf "DEVICE_NAME=\"A\"\nUPDATE_PUBKEY='eigener'\n" > "$T/speaker-single"
+c=$(SPEAKER=$T/speaker-single staged update-single --config "$T/new.conf"); want "Schlüssel des Lautsprechers in einfachen Anführungszeichen" 'UPDATE_PUBKEY="eigener"' "$c"
+printf 'DEVICE_NAME="A"\nUPDATE_PUBKEY=""   # leer\n' > "$T/comment.conf"
+c=$(SPEAKER=$T/speaker-with staged update-comment --config "$T/comment.conf"); want "leere Zeile mit Kommentar" 'UPDATE_PUBKEY="eigener"' "$c"
+printf 'DEVICE_NAME="A"' > "$T/nonl.conf"
+c=$(SPEAKER=$T/speaker-with staged update-nonl --config "$T/nonl.conf"); want "Datei ohne Zeilenumbruch am Ende" 'UPDATE_PUBKEY="eigener"' "$c"
 [ $fail = 0 ] && echo "install.sh: Prüfschlüssel in Ordnung"
 exit $fail

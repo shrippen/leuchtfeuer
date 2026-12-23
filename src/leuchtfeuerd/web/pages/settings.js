@@ -136,9 +136,9 @@ function viewSettings() {
       <p class="small">${T('Without internet on the speaker: upload the package and its .sig file.', 'Ohne Internet am Lautsprecher: Paket und .sig-Datei hochladen.')}</p>
       <div class="row"><input type="file" id="u-pkg" accept=".gz"><input type="file" id="u-sig" accept=".sig"><button class="btn btn-outline btn-sm" id="u-up">${ico('up')}${T('Upload', 'Hochladen')}</button></div>`
       : noKeyHTML()}
-    ${(S.update || {}).noticeLocked ? `<p class="small">${T('The notice about new versions is switched off in the file config (LEUCHTFEUER_UPDATE_CHECK).', 'Der Hinweis auf neue Versionen ist in der Datei config abgeschaltet (LEUCHTFEUER_UPDATE_CHECK).')}</p>`
-      : sw('u-notice', !(CFG.settings.update || {}).noCheck, 'Tell me about new versions', 'Auf neue Versionen hinweisen')}
-    <p class="small">${T('Asks shrippen.github.io at most once a day; nothing is sent along.', 'Fragt höchstens einmal am Tag bei shrippen.github.io nach; es wird nichts mitgeschickt.')}</p>
+    ${(S.update || {}).noticeLocked ? `<p class="small">${T('The notice about new versions is switched off outside this page (LEUCHTFEUER_UPDATE_CHECK=0 in the file config or for the service).', 'Der Hinweis auf neue Versionen ist außerhalb dieser Seite abgeschaltet (LEUCHTFEUER_UPDATE_CHECK=0 in der Datei config oder für den Dienst).')}</p>`
+      : `${sw('u-notice', !(CFG.settings.update || {}).noCheck, 'Tell me about new versions', 'Auf neue Versionen hinweisen')}
+    <p class="small">${T('Asks shrippen.github.io at most once a day; nothing is sent along.', 'Fragt höchstens einmal am Tag bei shrippen.github.io nach; es wird nichts mitgeschickt.')}</p>`}
     <div class="row"><button class="btn btn-outline btn-sm" id="u-back">${ico('restart')}${T('Roll back last update', 'Letztes Update zurücknehmen')}</button></div></div>`,
   };
   return nav + `<div class="grid">${cards[setSub]()}</div>`;
