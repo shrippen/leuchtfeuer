@@ -2,10 +2,13 @@ package main
 
 import (
 	"bufio"
+	"context"
+	"errors"
 	"fmt"
 	"net"
 	"os/exec"
 	"slices"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -161,5 +164,37 @@ func TestVoiceWaitingKeepsAll(t *testing.T) {
 	}
 	if got := v.Status().Waiting; len(got) != maxWaiting || got[maxWaiting-1] != "10.0.1.19" {
 		t.Fatalf("wartet: %v", got)
+	}
+}
+
+// Eine Änderung, die mit den Adressen nichts zu tun hat, prüft nicht neu: Antwortet das DNS gerade nicht, wäre Home Assistant
+// sonst nach jedem Speichern getrennt.
+func TestVoiceSurvivesDNSFailure(t *testing.T) {
+	var dnsDown atomic.Bool
+	old := lookupHost
+	t.Cleanup(func() { lookupHost = old })
+	lookupHost = func(context.Context, string) ([]net.IPAddr, error) {
+		if dnsDown.Load() {
+			return nil, errors.New("kein DNS")
+		}
+		return []net.IPAddr{{IP: net.IPv4(127, 0, 0, 1)}}, nil
+	}
+	ta := newTestApp(t, "2026-10-05 07:00:00")
+	ta.st.Update(func(s *Settings) { s.HA.URL = "http://ha.example.org:8123" })
+	v, addr := satellite(t, ta)
+	v.ask("127.0.0.1") // kurz zuvor abgewiesen, etwa ohne DNS nach dem Start
+	if got := ask(t, addr, "run-satellite"); got != "run-pipeline" {
+		t.Fatalf("Home Assistant: %q", got)
+	}
+	if got := v.Status().Waiting; len(got) != 0 {
+		t.Errorf("Rückfrage bleibt trotz Verbindung: %v", got)
+	}
+
+	dnsDown.Store(true)
+	ta.st.Update(func(s *Settings) { s.Voice.Area = "bad" })
+	ta.emit("settings", nil)
+	time.Sleep(200 * time.Millisecond)
+	if !v.Status().Connected {
+		t.Error("getrennt, obwohl sich keine Adresse geändert hat")
 	}
 }

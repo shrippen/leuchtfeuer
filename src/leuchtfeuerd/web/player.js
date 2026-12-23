@@ -30,9 +30,10 @@ function nowHTML() {
 function bindNow() {
   $$('[data-ctl]').forEach(b => b.onclick = () => act(() => api('/api/source/control', 'POST', { source: b.dataset.src, action: b.dataset.ctl })));
 }
-// Die Übersicht wird bei jeder Änderung neu gezeichnet; der Fokus einer Player-Taste bleibt erhalten
+// Die Übersicht wird bei jeder Änderung neu gezeichnet; der Fokus einer Player-Taste und von „Erlauben“ bleibt erhalten
 function heldControl() {
   const d = document.activeElement ? document.activeElement.dataset : {};
+  if (d.voiceAllow) return `[data-voice-allow="${CSS.escape(d.voiceAllow)}"]`;
   return d.ctl ? `[data-src="${d.src}"][data-slot="${d.slot}"]` : '';
 }
 function holdControl(selector) {

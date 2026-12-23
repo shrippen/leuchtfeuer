@@ -119,11 +119,7 @@ type voiceSat struct {
 
 func newVoice(a *app) *voiceSat {
 	v := &voiceSat{a: a, state: voiceOff, kick: make(chan struct{}, 1), admitted: map[*wyConn]bool{}}
-	a.Listen(func(kind string, _ map[string]any) {
-		if kind == "settings" {
-			go v.recheck() // fragt vielleicht das DNS
-		}
-	})
+	v.watchHosts()
 	v.arecord = func(dev string) *exec.Cmd {
 		return exec.Command("arecord", "-q", "-D", dev, "-f", "S16_LE", "-r", fmt.Sprint(micRate), "-c", "1", "-t", "raw")
 	}
@@ -335,6 +331,7 @@ func (v *voiceSat) attach(w *wyConn) {
 	v.mu.Lock()
 	old := v.active
 	v.active, v.stream, v.errText = w, set.Mode != "button", ""
+	v.waiting = nil // Home Assistant ist da, die Rückfrage erledigt
 	v.mu.Unlock()
 	if old != nil && old != w {
 		old.c.Close()

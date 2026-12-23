@@ -8,6 +8,7 @@ import (
 	"net/url"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -25,6 +26,8 @@ const (
 	maxWaiting        = 5 // so viele abgewiesene Adressen merkt er sich
 )
 
+var lookupHost = net.DefaultResolver.LookupIPAddr // austauschbar für Tests
+
 // openEvents darf jeder schicken.
 var openEvents = map[string]bool{"describe": true, "ping": true}
 
@@ -38,18 +41,18 @@ func peerIP(c net.Conn) net.IP {
 	return net.ParseIP(host)
 }
 
-// peerAllowed: Gehört ip zu einer der eingetragenen Adressen (IP oder Name)?
-func peerAllowed(ip net.IP, set Settings) bool {
+// peerHosts: die eingetragenen Adressen (IP oder Name).
+func peerHosts(set Settings) []string {
 	hosts := []string{set.Voice.Peer}
 	if u, err := url.Parse(set.HA.URL); err == nil {
 		hosts = append(hosts, u.Hostname())
 	}
-	for _, h := range hosts {
-		if h != "" && hostHas(h, ip) {
-			return true
-		}
-	}
-	return false
+	return hosts
+}
+
+// peerAllowed: Gehört ip zu einer der eingetragenen Adressen?
+func peerAllowed(ip net.IP, set Settings) bool {
+	return slices.ContainsFunc(peerHosts(set), func(h string) bool { return h != "" && hostHas(h, ip) })
 }
 
 func hostHas(host string, ip net.IP) bool {
@@ -58,7 +61,7 @@ func hostHas(host string, ip net.IP) bool {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), peerLookupTimeout)
 	defer cancel()
-	found, err := net.DefaultResolver.LookupIPAddr(ctx, host)
+	found, err := lookupHost(ctx, host)
 	if err != nil {
 		return false
 	}
@@ -120,6 +123,26 @@ func (v *voiceSat) Allow(addr string) error {
 	v.recheck()
 	v.a.emit("settings", nil)
 	return nil
+}
+
+// watchHosts prüft neu, sobald sich eine der Adressen ändert. Nach anderen Einstellungen nicht: Antwortet das DNS gerade
+// nicht, wäre Home Assistant sonst nach jedem Speichern getrennt.
+func (v *voiceSat) watchHosts() {
+	last := peerHosts(v.a.st.Snapshot())
+	var mu sync.Mutex
+	v.a.Listen(func(kind string, _ map[string]any) {
+		if kind != "settings" {
+			return
+		}
+		hosts := peerHosts(v.a.st.Snapshot())
+		mu.Lock()
+		same := slices.Equal(hosts, last)
+		last = hosts
+		mu.Unlock()
+		if !same {
+			go v.recheck() // fragt vielleicht das DNS
+		}
+	})
 }
 
 // recheck gilt nach einer Änderung der Adressen: trennt, wer nicht mehr darf, und beendet erledigte Rückfragen.

@@ -252,7 +252,7 @@ const srcName = n => { const v = SRC[n]; return Array.isArray(v) ? T(v[0], v[1])
 const srcNameT = n => { const v = SRC[n]; return Array.isArray(v) ? tt(v[0], v[1]) : (v || n); };
 
 const VSTATE = { off: ['off', 'aus'], idle: ['waiting for the wake word', 'wartet auf das Aktivierungswort'], listening: ['listening …', 'hört zu …'], thinking: ['thinking …', 'denkt nach …'], speaking: ['answering', 'antwortet'] };
-// nur bei Änderung neu zeichnen, sonst verlöre „Erlauben“ den Fokus
+// nur bei Änderung neu zeichnen
 function putVoiceHTML(box, head) {
   const h = voiceHTML(head);
   if (box && box.dataset.h !== h) { box.dataset.h = h; box.innerHTML = h; }
