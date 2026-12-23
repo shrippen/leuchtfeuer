@@ -49,10 +49,12 @@ type scheduler struct {
 	// Schlummertimer: zu diesem Zeitpunkt leiser werden und alles anhalten
 	sleepEnd  time.Time
 	sleepBusy bool
+	sleepFade int          // Sekunden zum Ausblenden
+	sleepRun  *sleepFading // läuft gerade; nil = blendet nicht aus
 }
 
 func newScheduler(a *app) *scheduler {
-	return &scheduler{app: a, fired: map[string]time.Time{}, tdone: map[string]bool{}}
+	return &scheduler{app: a, fired: map[string]time.Time{}, tdone: map[string]bool{}, sleepFade: 30}
 }
 
 func (s *scheduler) location() *time.Location {
@@ -158,6 +160,7 @@ func (s *scheduler) ring(a Alarm, due time.Time, resume bool) {
 	old.cancelFade()
 	s.run = r
 	s.mu.Unlock()
+	s.wakeFromSleep(r)
 	if old != nil && old.ID != a.ID { // abgelöst
 		s.markRung(old)
 	}
@@ -513,13 +516,10 @@ func (s *scheduler) SleepRemaining() int {
 // sleepNow: 30 s ausblenden, alles anhalten, alte Lautstärke wiederherstellen (für das nächste Mal).
 func (s *scheduler) sleepNow() {
 	log.Printf("Schlummertimer abgelaufen: ausblenden und anhalten")
-	v, _, _ := s.app.vol.Get()
-	s.fade(context.Background(), 30)
+	s.fadeToSleep()
 	s.app.src.StopAll()
 	time.Sleep(time.Second)
-	if v > 0 {
-		s.app.vol.SetVolume(v)
-	}
+	s.endSleepFade()
 	s.mu.Lock()
 	s.sleepEnd, s.sleepBusy = time.Time{}, false
 	s.mu.Unlock()
