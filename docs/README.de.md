@@ -51,7 +51,7 @@ aktualisiert. Beim ersten Start fragt ein **Einrichtungsassistent** nach Name, Z
 - **Klang** (Bass, Höhen, Loudness, Nachtmodus, wirkt sofort) und eine **Raumkorrektur**, mit dem Handy gemessen
 - eine **Quellen-Regel** (die neueste Quelle spielt, die anderen blenden aus und pausieren), **Lautstärkegrenzen** und ein
   **Pegelausgleich** je Quelle
-- eine **Ruhezeit**: nachts leisere Musik und Durchsagen und ein dunklerer Leuchtring; Wecker bleiben laut
+- eine **Ruhezeit**: nachts leisere Musik und Durchsagen und ein dunklerer Leuchtring; Wecker behalten ihre eigene Lautstärke
 - **Durchsagen** über die Musik (Sprachausgabe, Türklingel), auf diesem oder allen eingetragenen Lautsprechern
 - **Home Assistant**: MQTT-Erkennung (Lautstärke, Stumm, Webradio, Bluetooth-Kopplung, Timer, Wecker-Tasten, Durchsagen,
   Läuft gerade, Sensoren), eine [eigene Integration](HOMEASSISTANT.md) mit echtem Mediaplayer und ein **Sprach-Satellit**
