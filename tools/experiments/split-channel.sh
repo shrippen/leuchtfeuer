@@ -3,8 +3,9 @@
 # (planung/VERSUCHE.md).
 #   tools/experiments/split-channel.sh <adresse> left|right|undo
 #
-# Über die Tonkette wird eine geänderte Kopie im Arbeitsspeicher gelegt (bind mount). Auf dem Speicher des Geräts ändert sich
-# nichts: "undo" oder ein Neustart stellt alles wieder her.
+# Über output.conf, die letzte Datei der Tonkette, wird eine ergänzte Kopie im Arbeitsspeicher gelegt (bind mount). Auf dem
+# Speicher des Geräts ändert sich nichts, und Updates enthalten diese Datei nicht. "undo" oder ein Neustart stellt alles
+# wieder her. Während des Versuchs weder Ausgabe noch Gruppe ändern: Das ginge mit "undo" verloren.
 set -euo pipefail
 
 usage() { sed -n '4p' "$0" | cut -c3- >&2; exit 2; }
@@ -13,14 +14,25 @@ case $2 in left) from=0 ;; right) from=1 ;; undo) from= ;; *) usage ;; esac
 
 ssh "root@$1" sh -s -- "$from" <<'REMOTE'
 set -e
-conf=/data/leuchtfeuer/asound-music.conf copy=/dev/shm/leuchtfeuer-stereo.conf
+copy=/dev/shm/leuchtfeuer-stereo.conf
+for dir in /data/leuchtfeuer /opt/leuchtfeuer; do [ -f "$dir/asound-music.conf" ] && break; done
+conf=$dir/output.conf
+grep -q '^pcm.leuchtfeuer_group {' "$dir/asound-music.conf" && [ -f "$conf" ] || { echo "Kein Leuchtfeuer mit Gruppen gefunden, nichts geändert." >&2; exit 1; }
 grep -q " $conf " /proc/mounts && umount "$conf"
 rm -f "$copy"
 
 if [ -n "$1" ]; then
   # der gewählte Kanal geht auf beide Ausgänge, der andere fällt weg
-  sed "/^pcm.leuchtfeuer_group {/,/^}/ s/^    type plug/&\n    ttable.$1.0 1\n    ttable.$1.1 1/" "$conf" > "$copy"
-  grep -q "ttable.$1.0" "$copy" || { echo "Tonkette sieht anders aus als erwartet, nichts geändert." >&2; rm -f "$copy"; exit 1; }
+  { cat "$conf"; cat <<EOF
+
+pcm.!leuchtfeuer_group {
+    type plug
+    slave { pcm "leuchtfeuer_group_vol" rate 48000 channels 2 }
+    ttable.$1.0 1
+    ttable.$1.1 1
+}
+EOF
+  } > "$copy"
   mount --bind "$copy" "$conf"
 fi
 

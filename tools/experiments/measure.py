@@ -74,13 +74,18 @@ def peak(env, start, stop):
     return i + (0.5 * (a - c) / bend if bend else 0.0)
 
 
+def start(env, span):
+    """Lage des ersten Tons, auch wenn die Aufnahme lange vor ihm beginnt."""
+    first = int(np.argmax(env > np.max(env) / 2))
+    return first + int(np.argmax(env[first : first + span]))
+
+
 def offsets(sound):
     """Je Sekunde der Versatz rechts gegen links in Millisekunden; schwache Sekunden fallen weg."""
     left, right = (envelope(sound, s) for s in sweeps())
     span = int(SEARCH_SECS * RATE)
-    first = int(np.argmax(left[: 2 * RATE])) % RATE
     found = []
-    at = first
+    at = start(left, span)
     while at + int(SWEEP_SECS * RATE) + span < len(sound):
         lo, hi = max(at - span, 0), at + span
         l, r = peak(left, lo, hi), peak(right, lo, hi)
@@ -138,14 +143,15 @@ def selftest():
     """Zwei Lautsprecher mit bekanntem, wanderndem Versatz, Nachhall und Rauschen."""
     rng = np.random.default_rng(1)
     left, right = sweeps()
-    seconds, sound = 60, rng.normal(0, 0.05, 61 * RATE)
+    seconds, lead = 60, 7  # Sekunden Ton und Stille davor
+    sound = rng.normal(0, 0.05, (lead + seconds + 1) * RATE)
     echo = np.zeros(4800)
     echo[0], echo[700], echo[2100] = 1, 0.4, 0.25
     want = 0.5 + 0.8 * np.sin(np.arange(seconds) / 10)  # ms
     for s in range(seconds):
         for sweep, late in ((left, 0), (right, round(want[s] * RATE / 1000))):
             wet = np.convolve(sweep, echo) * 0.3
-            at = s * RATE + 5000 + late
+            at = (lead + s) * RATE + 5000 + late
             sound[at : at + len(wet)] += wet
     got = [v for _, v in offsets(sound)][:seconds]  # danach folgt nur Rauschen
     if len(got) < seconds - 1 or None in got:

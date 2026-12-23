@@ -1,6 +1,7 @@
 # Versuche am Gerät
 
-Zwei Messungen, bevor etwas gebaut wird. Beide ändern nichts dauerhaft am Lautsprecher. Stand und Ergebnisse stehen in
+Zwei Messungen, bevor etwas gebaut wird. Beide ändern nichts dauerhaft am Lautsprecher; bis zum `undo` weder Ausgabe noch
+Gruppe ändern. Stand und Ergebnisse stehen in
 Issue #127.
 
 Vorbereitung am Rechner: `python3 -m venv v && v/bin/pip install numpy pymicro-wakeword`, dann `v/bin/python` statt
