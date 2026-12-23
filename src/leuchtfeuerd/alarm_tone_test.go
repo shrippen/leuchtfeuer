@@ -114,7 +114,7 @@ func TestAlarmToneStaysReplaced(t *testing.T) {
 // Ein Wecker mit Sender verdrängt ein von Hand gestartetes Radio nicht.
 func TestAlarmStreamLeavesOthersAlone(t *testing.T) {
 	ta := ringing(t)
-	ta.sch.run.stream, ta.sch.run.tone = true, false
+	ta.sch.run.sound = soundStream
 	ta.pl.PlayURL("radio", "Sender", "http://x")
 	ta.sch.tick()
 	if ta.pl.kind != "radio" {
@@ -197,7 +197,10 @@ func TestAlarmWaitsForBriefing(t *testing.T) {
 	for _, stream := range []bool{false, true} {
 		ta := ringing(t)
 		ta.brief = newBriefing(ta.app)
-		ta.sch.run.stream, ta.sch.run.tone = stream, !stream
+		ta.sch.run.sound = soundTone
+		if stream {
+			ta.sch.run.sound = soundStream
+		}
 		ta.brief.run = true
 		ta.pl.Stop()
 		ta.sch.tick()
@@ -216,7 +219,7 @@ func TestAlarmWaitsForBriefing(t *testing.T) {
 func TestTimerCutsAlarmBriefing(t *testing.T) {
 	ta := ringing(t)
 	ta.brief = newBriefing(ta.app)
-	ta.sch.run.tone = false
+	ta.sch.run.sound = soundNone
 	time.AfterFunc(50*time.Millisecond, func() { ta.pl.PlayTone("timer", "Tee", toneTimer, true) }) // im Gong
 	ta.brief.play([]briefSegment{{Type: "text", url: "http://x"}}, true)
 	ta.pl.Stop()
@@ -230,7 +233,7 @@ func TestTimerCutsAlarmBriefing(t *testing.T) {
 func TestBriefingReplacesAlarmBriefing(t *testing.T) {
 	ta := ringing(t)
 	ta.brief = newBriefing(ta.app)
-	ta.sch.run.tone = false
+	ta.sch.run.sound = soundNone
 	ta.brief.stop, ta.brief.run, ta.brief.alarm = make(chan struct{}), true, true // das Weck-Briefing
 	time.AfterFunc(50*time.Millisecond, ta.pl.Stop)                               // Gong zu Ende
 	ta.brief.play([]briefSegment{}, false)
@@ -244,7 +247,7 @@ func TestBriefingReplacesAlarmBriefing(t *testing.T) {
 func TestBriefingsKeepAlarmReplaced(t *testing.T) {
 	ta := ringing(t)
 	ta.brief = newBriefing(ta.app)
-	ta.sch.run.tone = false
+	ta.sch.run.sound = soundNone
 	ta.brief.stop, ta.brief.run = make(chan struct{}), true // das erste von Hand
 	time.AfterFunc(50*time.Millisecond, ta.pl.Stop)
 	ta.brief.play([]briefSegment{}, false)
