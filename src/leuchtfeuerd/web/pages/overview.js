@@ -74,7 +74,7 @@ function fillOverview() {
   $('#c-warn').innerHTML = warnHTML();
   $('#c-now').innerHTML = nowHTML();
   $('#c-ann').innerHTML = annHTML();
-  const timers = s.timers.map(t => `<div class="item"><div><div class="t">${esc(t.name)}</div><div class="s">${fmtDur(t.remaining)} / ${fmtDur(t.total)}</div>
+  const timers = s.timers.map(t => `<div class="item"><div><div class="t">${esc(t.name)}</div><div class="s">${fmtDur(t.remaining)} / ${fmtDur(t.total)}${t.paused ? ' · ' + T('paused', 'angehalten') : ''}</div>
       <div class="bar"><i style="width:${t.total ? (100 - 100 * t.remaining / t.total) : 0}%"></i></div></div>
       <button class="btn btn-outline btn-sm" data-tcancel="${t.id}">${ico('trash')}</button></div>`).join('');
   $('#c-time').innerHTML = `

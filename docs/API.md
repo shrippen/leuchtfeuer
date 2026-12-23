@@ -50,7 +50,7 @@ curl -H "Authorization: Bearer $KEY" -H 'Content-Type: application/json' -d '{"v
 | `activeSource` | the source in front (`""` = none) |
 | `alarm` | `{active, name, state: ringing\|snoozed\|idle, snoozeUntil}` |
 | `nextAlarm`, `nextAlarmName` | next alarm (RFC 3339) |
-| `timers` | `[{id, name, remaining, total}]` (seconds) |
+| `timers` | `[{id, name, remaining, total, paused?}]` (seconds); `paused` only for a paused voice timer (Home Assistant) |
 | `sleepSecs` | time left on the sleep timer, 0 = off |
 | `wifi` | `{ssid, bssid, freq, rssi, linkMbps, gateway, lossPct, rttMs, good, log[]}` |
 | `sys` | `{tempC, uptimeSecs, load1, memTotalMB, memFreeMB, dataFreeMB, dataSizeMB, services[]}`; each service is `{name, title, group, process, ports, requires, running, enabled, missing, fails, restarts, waitSecs, failing}`; `missing`: a program from `requires` is not installed |
@@ -120,7 +120,7 @@ The metrics, all prefixed `leuchtfeuer_`:
 | `POST /api/sleep` | `{"minutes": 30}` (0 = off) | |
 | `POST /api/alarm/stop`, `/api/alarm/snooze` | `{}` | |
 | `POST /api/alarms/skip` | `{"id": "...", "skip": true}` | skip an alarm's next date once (or undo the skip) |
-| `POST /api/timers` | `{"name": "Tea", "seconds": 240}` | |
+| `POST /api/timers` | `{"name": "Tea", "seconds": 240}` | 1 s to 24 h, at most 50 timers; names are cut at 100 characters |
 | `POST /api/timers/cancel` | `{"id": "..."}` (`"*"` = all) | |
 | `POST /api/source/control` | `{"action": "play\|pause\|next\|previous", "source": "cast"}` | player button; without `source` the one in front (else the first listed). Only what the source lists in `controls`, otherwise 400 with the reason. See below |
 | `GET /api/source/cover?source=airplay&k=<cover>` | | cover art of a source (JPEG or PNG), 404 without one; `source` as above, `k` only keeps browser caches apart |

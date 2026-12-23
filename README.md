@@ -51,7 +51,7 @@ live updates. A **setup assistant** asks for name, time zone, place, stations an
 - **Announcements** over the music (text-to-speech, door bell), on this speaker or all added ones
 - **Home Assistant**: MQTT discovery (volume, mute, web radio, Bluetooth pairing, timers, alarm buttons, announcements, now
   playing, sensors), a [custom integration](docs/HOMEASSISTANT.md) with a real media player, and a **voice satellite** for
-  Assist (Wyoming, optional, with a microphone)
+  Assist (Wyoming, optional, with a microphone); timers set by voice ring on the speaker
 - the **Wi-Fi guard** (measures the real link quality and switches to a better access point of the same network)
 - **services on/off**, **backup and restore**, a **diagnostics package**, **signed updates with automatic rollback**
 - an overview of **other Leuchtfeuer speakers** (copy settings, start updates)

@@ -54,7 +54,7 @@ aktualisiert. Beim ersten Start fragt ein **Einrichtungsassistent** nach Name, Z
 - **Durchsagen** über die Musik (Sprachausgabe, Türklingel), auf diesem oder allen eingetragenen Lautsprechern
 - **Home Assistant**: MQTT-Erkennung (Lautstärke, Stumm, Webradio, Bluetooth-Kopplung, Timer, Wecker-Tasten, Durchsagen,
   Läuft gerade, Sensoren), eine [eigene Integration](HOMEASSISTANT.md) mit echtem Mediaplayer und ein **Sprach-Satellit**
-  für Assist (Wyoming, optional, mit Mikrofon)
+  für Assist (Wyoming, optional, mit Mikrofon); per Sprache gestellte Timer klingeln am Lautsprecher
 - der **WLAN-Wächter** (misst die echte Verbindungsqualität und wechselt zu einem besseren Access Point desselben Netzes)
 - **Dienste an/aus**, **Sichern und Wiederherstellen**, ein **Diagnosepaket**, **signierte Updates mit automatischem Rückfall**
 - eine Übersicht **anderer Leuchtfeuer** (Einstellungen kopieren, Updates anstoßen)

@@ -73,7 +73,7 @@ function connectEvents() {
 setInterval(() => {
   if (!S) return;
   let ch = false;
-  S.timers.forEach(t => { if (t.remaining > 0) { t.remaining--; ch = true; } });
+  S.timers.forEach(t => { if (t.remaining > 0 && !t.paused) { t.remaining--; ch = true; } });
   if (S.sleepSecs > 1) { S.sleepSecs--; ch = true; }
   if (ch) tick();
 }, 1000);

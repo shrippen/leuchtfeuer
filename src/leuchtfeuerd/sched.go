@@ -132,15 +132,20 @@ func (s *scheduler) tick() {
 	}
 	// Timer
 	for _, tm := range set.Timers {
-		if !tm.End.After(s.app.clock()) {
-			s.mu.Lock()
-			done := s.tdone[tm.ID]
-			s.tdone[tm.ID] = true
-			s.mu.Unlock()
-			if !done {
-				s.fireTimer(tm)
-			}
+		if tm.Paused == 0 && !tm.End.After(s.app.clock()) {
+			s.fireOnce(tm)
 		}
+	}
+}
+
+// fireOnce lässt jeden Timer höchstens einmal klingeln.
+func (s *scheduler) fireOnce(t Timer) {
+	s.mu.Lock()
+	done := s.tdone[t.ID]
+	s.tdone[t.ID] = true
+	s.mu.Unlock()
+	if !done {
+		s.fireTimer(t)
 	}
 }
 
@@ -516,6 +521,8 @@ func (s *scheduler) SunriseProgress() (float64, bool) {
 const (
 	maxSleepMins = 600
 	maxTimerSecs = 24 * 3600
+	maxTimers    = 50  // der Port des Sprachassistenten hat keine Anmeldung
+	maxTimerText = 100 // Zeichen je Name und Kennung, aus demselben Grund
 )
 
 // SetSleep startet den Schlummertimer (Minuten, höchstens maxSleepMins; 0 = aus).
@@ -565,18 +572,44 @@ func (s *scheduler) sleepNow() {
 
 func newID() string { return fmt.Sprintf("%x", time.Now().UnixNano()&0xffffffffff) }
 
+func errTimerSecs() error { return fmt.Errorf("Dauer 1 s bis %d h", maxTimerSecs/3600) }
+
 // AddTimer startet einen Timer (1 s bis maxTimerSecs).
 func (s *scheduler) AddTimer(name string, secs int) error {
-	if secs < 1 || secs > maxTimerSecs {
-		return fmt.Errorf("Dauer 1 s bis %d h", maxTimerSecs/3600)
+	return s.addTimer(Timer{Name: name, Total: secs})
+}
+
+// addTimer prüft die Dauer (t.Total), ergänzt Id, Ende und Namen und speichert.
+func (s *scheduler) addTimer(t Timer) error {
+	if t.Total < 1 || t.Total > maxTimerSecs {
+		return errTimerSecs()
 	}
-	if name == "" {
-		name = fmt.Sprintf("%d:%02d", secs/60, secs%60)
+	if len(s.app.st.Snapshot().Timers) >= maxTimers {
+		return fmt.Errorf("höchstens %d Timer", maxTimers)
 	}
-	t := Timer{ID: newID(), Name: name, End: s.app.clock().Add(time.Duration(secs) * time.Second), Total: secs}
+	if n := []rune(t.Name); len(n) > maxTimerText {
+		t.Name = string(n[:maxTimerText])
+	}
+	if t.Name == "" {
+		t.Name = fmt.Sprintf("%d:%02d", t.Total/60, t.Total%60)
+	}
+	t.ID, t.End = newID(), s.app.clock().Add(time.Duration(t.Total)*time.Second)
 	logSave("Timer", s.app.st.Update(func(st *Settings) { st.Timers = append(st.Timers, t) }))
-	s.app.emit("timer", map[string]any{"name": name, "state": "started"})
+	s.app.emit("timer", map[string]any{"name": t.Name, "state": "started"})
 	return nil
+}
+
+// dropExpired: beim Start abgelaufene Timer verwerfen, damit sie nicht nachklingeln; angehaltene bleiben.
+func (s *scheduler) dropExpired() {
+	logSave("Timer", s.app.st.Update(func(st *Settings) {
+		var keep []Timer
+		for _, t := range st.Timers {
+			if t.Paused > 0 || t.End.After(s.app.clock()) {
+				keep = append(keep, t)
+			}
+		}
+		st.Timers = keep
+	}))
 }
 
 func (s *scheduler) CancelTimer(id string) {
