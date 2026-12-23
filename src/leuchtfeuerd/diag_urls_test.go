@@ -45,13 +45,22 @@ func TestDiagShortensAddresses(t *testing.T) {
 	set := &ta.st.S
 	set.Briefing.Items = []BriefItem{{Type: "calendar", On: true, URL: "https://kalender.example/ical/geheim-1/basic.ics?a=1&key=geheim-2"}}
 	set.Briefing.TTSURL = "https://tts.example/say?key=geheim-3&text={text}"
-	set.Radio = []Preset{{Name: "Eigener", URL: "http://ich:geheim-4@radio.example:8000/live"}}
+	set.Briefing.Items = append(set.Briefing.Items,
+		BriefItem{Type: "calendar", On: true, URL: "https://kalender.example/ical/Mein Kalender/geheim-6.ics"},
+		BriefItem{Type: "calendar", URL: "ohne-schema.example/ical/geheim-7/basic.ics"})
+	set.Radio = []Preset{
+		{Name: "Eigener", URL: "http://ich:geheim-4@radio.example:8000/live"},
+		{Name: "Schrägstrich im Passwort", URL: "http://ich:geheim-8/x@radio.example/live"},
+	}
 
 	dir := t.TempDir()
 	oldL, oldH := logDir, hookLog
 	logDir, hookLog = dir, filepath.Join(dir, "hook.log")
 	t.Cleanup(func() { logDir, hookLog = oldL, oldH })
-	line := `Kalender: Get "webcal://kalender.example/geheim-5.ics": timeout` + "\n"
+	line := `Kalender: Get "webcal://kalender.example/geheim-5.ics": timeout` + "\n" +
+		"Webradio http://radio.example/a b?key=geheim-9: aufgegeben\n" +
+		`media: unbekannt {"items":[{"contentId":"https:\/\/musik.example\/a.mp3?token=geheim-10"}],"type":"QUEUE"}` + "\n" +
+		`Kalender: parse "http://ich:geheim-11/x@k.example": invalid port ":geheim-11" after host` + "\n"
 	if err := os.WriteFile(filepath.Join(dir, "leuchtfeuerd.log"), []byte(line), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -72,20 +81,37 @@ func TestDiagShortensAddresses(t *testing.T) {
 			t.Errorf("%s fehlt: Der Rechner soll erkennbar bleiben", host)
 		}
 	}
-	if log := files["log/leuchtfeuerd.log"]; !strings.Contains(log, `"webcal://kalender.example/…": timeout`) {
-		t.Errorf("Protokollzeile: %s", log)
+	log := files["log/leuchtfeuerd.log"]
+	for _, want := range []string{`"webcal://kalender.example/…": timeout`, `"https://musik.example/…"}],"type":"QUEUE"}`} {
+		if !strings.Contains(log, want) {
+			t.Errorf("%s fehlt im Protokoll:\n%s", want, log)
+		}
 	}
 }
 
 func TestShortenURLs(t *testing.T) {
 	for in, want := range map[string]string{
-		`"HTTPS://a.example/x?k=1"`:                     `"HTTPS://a.example/…"`,
-		`"http://ich:ge\u0026heim@a.example/x\\\" y"`:   `"http://a.example/…\" y"`, // & in JSON, dann \ und \"
-		`http://ich:ge@heim@a.example:8000`:             `http://a.example:8000/…`,
+		`"HTTPS://a.example/x?k=1"`:                     `"https://a.example/…"`,
+		`a 'http://b.example/x y' c`:                    `a 'http://b.example/…' c`,
+		`http://ich:geheim@a.example:8000 und weiter`:   `http://a.example:8000/…`,
+		`"http://ich:12/x@a.example"} http://b.example`: `"(entfernt)`, // 12 ist das Passwort, kein Port
 		`Rechner 10.0.0.2:8123, 12:30 Uhr, a@b.example`: `Rechner 10.0.0.2:8123, 12:30 Uhr, a@b.example`,
+		`http://10.0.0.2:8123 nicht erreichbar`:         `http://10.0.0.2:8123/…`,
+		`http://ich:ge heim@a.example`:                  `(entfernt)`,
+		"http://a.example/x\nzweite Zeile":              "http://a.example/…\nzweite Zeile",
+		`"http://a.example/1", "http://b.example/2"`:    `"http://a.example/…", "http://b.example/…"`,
 	} {
 		if got := string(shortenURLs([]byte(in))); got != want {
 			t.Errorf("%s: %s statt %s", in, got, want)
+		}
+	}
+}
+
+// Geheimnisse der config auch dort, wo jemand sie von Hand eingerückt, auskommentiert oder exportiert hat
+func TestDiagHidesConfigSecrets(t *testing.T) {
+	for _, line := range []string{`ACME_DNS_TOKEN="geheim"`, `# ACME_DNS_TOKEN="geheim"`, "\tACME_DNS_TOKEN=geheim", `export MQTT_PASS=geheim`, `ACME_DNS_USER="geheim"`} {
+		if out := string(hideSecrets([]byte(line + "\nDEVICE_NAME=\"A\"\n"))); strings.Contains(out, "geheim") || !strings.Contains(out, `DEVICE_NAME="A"`) {
+			t.Errorf("%s: %s", line, out)
 		}
 	}
 }

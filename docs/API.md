@@ -195,7 +195,7 @@ part of the copyable settings sections.
 
 `GET /api/settings` returns `{settings, device, actions, holidayRegions, sourceNames, services, groups, podcasts,
 copySections, buttonNames, announceTones, version}`. `announceTones` names the built-in tones of `POST /api/announce`. `settings.setupDone` is false only on a fresh installation (the web interface then opens its setup assistant); `services[].uses` lists the config keys a service reads only at start (`DEVICE_NAME`, `SENDSPIN_SERVER`). Secrets come back empty: the MQTT password, the Home Assistant token and the keys of other
-speakers. The briefing's addresses come back in full, also to a key with scope `read`: a calendar's secret address lets its reader open the calendar.
+speakers. The addresses of the briefing and of stations come back in full, also to a key with scope `read`: with a calendar's secret address its reader can open the calendar.
 
 `PUT /api/settings/<section>` replaces one section. Sending a secret empty keeps the stored one.
 
