@@ -285,7 +285,7 @@ Speichern, Aussetzen und Abbrechen ihre Stelle.
 | M1, M3, M4 | erreicht | erreicht |
 | M2 | mit Umweg | mit anderem Umweg: Feiertagskalender steht auf „Keine“ (Q1-22) |
 
-Im Nachtest nicht berührt: Q1-08, Q1-14, Q1-19. Dafür stehen die Tests in den PRs.
+Im Nachtest nicht berührt: Q1-08, Q1-14 (im PR von Hand am Browser geprüft) und bei Q1-09 der Hinweis beim Einschalten.
 
 ## Neue Funde
 
@@ -295,10 +295,9 @@ In frischer Sitzung nachgestellt oder auf dem genannten Bild zu sehen, Q1-23 am 
 |---|---|---|---|
 | Q1-22 | „Nicht an Feiertagen“ lässt sich einschalten, obwohl kein Feiertagskalender gewählt ist. Der Wecker klingelt dann an Feiertagen; weder Schalter noch Meldung sagen es. | greift nicht ineinander, mittel | miriam/actions.log Z. 56–60 |
 | Q1-23 | „Jetzt neu starten“ hört beim ersten Dienst auf, der sich nicht neu starten lässt; die übrigen startet er nicht neu, und die Meldung nennt nur den ersten. | Fehler, mittel | jonas Bild 6, 7; `core.js`, `renderRestart` |
-| Q1-24 | „Nachts leiser: Ruhezeit“ auf der Übersicht sieht gleich aus, ob die Ruhezeit an oder aus ist. | unverständlich, mittel | renate Bild 1, 16, 26 |
+| Q1-24 | „Nachts leiser: Ruhezeit“ auf der Übersicht sieht tagsüber gleich aus, ob die Ruhezeit an oder aus ist. | unverständlich, mittel | renate Bild 1, 16, 26 |
 | Q1-25 | In der Senderliste gehört „spielt“ für den Vorleser nicht zum Sender; nach „Abspielen“ kommt keine Meldung. | fehlt in der Oberfläche, mittel | miriam/actions.log Z. 97 |
 | Q1-26 | Solange eine Änderung ungespeichert ist, sagt kein Wecker mehr, wann er klingelt, auch kein unveränderter. Ein neuer behält als Titel „07:00“, bis er gespeichert ist. | Reibung, niedrig | miriam/actions.log Z. 18–59, 119–121 |
-| Q1-27 | Nach „Löschen“ liest der Vorleser den ganzen Nachbarwecker vor. | Reibung, niedrig | miriam/actions.log Z. 119–124 |
 | Q1-28 | Enter im Namensfeld des Timers startet ihn nicht. | Reibung, niedrig | miriam/actions.log Z. 116, 126 |
 | Q1-29 | Den Feiertagskalender ändern zählt als zwei ungespeicherte Änderungen. | Fehler, niedrig | miriam/actions.log Z. 67–70 |
 | Q1-30 | Bundesländer stehen nur als Kürzel da („DE-HH“). | unverständlich, niedrig | miriam/actions.log Z. 62–68 |
@@ -313,6 +312,7 @@ In frischer Sitzung nachgestellt oder auf dem genannten Bild zu sehen, Q1-23 am 
 - Alter Titel nach dem Senderwechsel, springende Restzeiten, „no PID“ beim Neustart, deutsches WLAN-Protokoll (Renate, Jonas): liegen an der Demo; das Programm setzt Titel und Sprache richtig.
 - Sicherung ohne Bluetooth und Spotify (Jonas): In der Demo gibt es diese Dateien nicht.
 - Gleiche Namen „Mo“, „Nicht an Feiertagen“ je Wecker (Miriam): Sie stehen in einer Gruppe mit Namen und Uhrzeit des Weckers.
+- Q1-27, nach „Löschen“ liest der Vorleser den ganzen Nachbarwecker vor (Miriam): Das Testwerkzeug gab die ganze Karte aus; ihr Name für Vorleser ist nur „Wecker, 06:30“.
 - Doppelte Geräte durch MQTT und Integration, Schlummertimer weit vom Radio (Jonas, Renate): Fragen und Wünsche, kein Fehler.
 
 ## Vorfälle
