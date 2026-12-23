@@ -24,7 +24,7 @@ import (
 
 // Mehrere Lautsprecher: Jedes Leuchtfeuer meldet sich per mDNS als _leuchtfeuer._tcp (Name, Version, Gerätekennung)
 // und sucht die anderen. Eingetragen wird ein anderes Gerät mit seiner Adresse und einem API-Schlüssel (Umfang "full",
-// dort unter System > Zugang angelegt). Dann zeigt die Übersicht alle Geräte (erreichbar, Version, Lautstärke, was
+// dort unter System > API-Schlüssel angelegt). Dann zeigt die Übersicht alle Geräte (erreichbar, Version, Lautstärke, was
 // läuft), kopiert Einstellungsbereiche auf andere Geräte und stößt dort Updates an. Die Anfragen stellt leuchtfeuerd selbst
 // (der Browser spricht nur mit diesem Gerät). Bei HTTPS merkt sich leuchtfeuerd beim Eintragen den Fingerabdruck des
 // Zertifikats (selbst signiert) und verlangt danach genau dieses.

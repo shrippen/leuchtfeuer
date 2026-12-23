@@ -17,7 +17,7 @@ func TestTargetsAndCapabilities(t *testing.T) {
 	if hw.ID != "invoke" {
 		t.Fatalf("Standard-Zielgerät %q", hw.ID)
 	}
-	if c := strings.Join(inv.capabilities(), ","); c != "buttons,ring,vendorSounds,vendorVolume" {
+	if c := strings.Join(inv.capabilities(), ","); c != "buttons,ring,vendorSounds,vendorVolume,dhcpName" {
 		t.Fatalf("Invoke kann: %s", c)
 	}
 	if c := strings.Join(gen.capabilities(), ","); c != "soundCards" {

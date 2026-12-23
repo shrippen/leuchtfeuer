@@ -25,7 +25,7 @@ for (const file of ['core.js', 'pages/settings.js', 'pages/overview.js', 'pages/
 const run = code => { try { return vm.runInContext(code, ctx); } catch (e) { return 'FEHLT: ' + e.message; } };
 
 run(`var render = () => {}, renderBottomNav = () => {};
-  S = { device: {}, viz: {}, wifi: { log: [] }, sys: { services: [] }, update: {}, mqtt: false, voice: null, quiet: false, output: null, player: {}, alarm: {} };
+  S = { device: { capabilities: ['dhcpName'] }, viz: {}, wifi: { log: [] }, sys: { services: [] }, update: {}, mqtt: false, voice: null, quiet: false, output: null, player: {}, alarm: {} };
   CFG = { device: { name: 'Workshop', dhcpHostname: 'leuchtfeuer', sendspinServer: '', snapcastServer: '' }, sourceNames: [], services: [{ name: 'snapclient', group: 'snapcast' }], groups: [{ group: 'snapcast', enabled: true }],
     settings: { viz: {}, eq: {}, quiet: {}, mqtt: {}, homeAssistant: {}, voice: {}, wifi: {}, radio: [], syslog: {}, peers: [] }, https: {}, copySections: [] };`);
 const view = (sub, code) => run(`setSub = '${sub}'; ${code}`);
@@ -50,6 +50,11 @@ ok(!run('svcListHTML()').includes('Kein Snapcast-Server'), 'Dienste: kein Hinwei
 // Q1-10: Name im Router
 const speaker = () => view('output', 'viewSettings()');
 ok(speaker().includes('Im Router heißt er weiter <b>leuchtfeuer</b>'), 'Gerätename: Hinweis auf den Namen im Router');
+ok(speaker().includes('6 h'), 'Gerätename: sagt, wann der Router den neuen Namen bekommt');
+run(`S.device.capabilities = ['soundCards']`);
+ok(!speaker().includes('Im Router heißt er weiter') && speaker().includes('Rechnername'), 'Gerätename: ohne eigene DHCP-Meldung der Weg über den Rechnernamen');
+ok(!run('viewNetwork()').includes('Router führt ihn'), 'Netzwerk: verspricht dann keinen Namen im Router');
+run(`S.device.capabilities = ['dhcpName']`);
 run(`CFG.device.name = 'Küche Nord'; CFG.device.dhcpHostname = 'kueche-nord'`);
 ok(!speaker().includes('Im Router'), 'Gerätename: kein Hinweis bei gleichem Namen');
 

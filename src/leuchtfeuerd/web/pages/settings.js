@@ -77,9 +77,10 @@ const subList = () => SUBS.filter(([k]) => k !== 'ring' || can('ring'));
 // Der Router führt den Lautsprecher unter dem DHCP-Hostnamen: nur ein anderer Name braucht den Hinweis („Küche“ = „kueche“)
 const hostForm = s => String(s || '').toLowerCase().replace(/[äöüß]/g, c => ({ ä: 'ae', ö: 'oe', ü: 'ue', ß: 'ss' }[c])).replace(/[^a-z0-9]/g, '');
 function routerNameHTML(d) {
+  if (!can('dhcpName')) return `<p class="small">${T('The router lists it by the host name of the system.', 'Im Router steht der Rechnername des Systems.')}</p>`;
   if (!d.dhcpHostname || hostForm(d.name) === hostForm(d.dhcpHostname)) return '';
   const host = esc(d.dhcpHostname);
-  return `<p class="small">${T(`The router still lists it as <b>${host}</b>.`, `Im Router heißt er weiter <b>${host}</b>.`)} <a href="#/network">${T('Change', 'Ändern')}</a></p>`;
+  return `<p class="small">${T(`The router still lists it as <b>${host}</b>.`, `Im Router heißt er weiter <b>${host}</b>.`)} ${T('A new name reaches the router within 6 h, or after a restart.', 'Ein neuer Name kommt dort nach höchstens 6 h oder einem Neustart an.')} <a href="#/network">${T('Change', 'Ändern')}</a></p>`;
 }
 function viewSettings() {
   if (!subList().some(([k]) => k === setSub)) setSub = 'sound';

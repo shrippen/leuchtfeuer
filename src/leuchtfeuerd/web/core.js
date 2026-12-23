@@ -38,10 +38,16 @@ const TABS = [
 ];
 
 let S = null;        // Status
-// Fähigkeiten des Zielgeräts (Status device.capabilities: buttons, ring, vendorSounds, vendorVolume, soundCards). Ohne Angabe
+// Fähigkeiten des Zielgeräts (Status device.capabilities: buttons, ring, vendorSounds, vendorVolume, soundCards, dhcpName). Ohne Angabe
 // (ältere Version) gilt alles als vorhanden.
 const can = c => !S || !S.device || (S.device.capabilities || []).includes(c);
 let CFG = null;      // Einstellungen
+
+// frisch angelegter Schlüssel mit Kopierknopf (Seiten System und Home Assistant)
+const newKeyHTML = key => key ? `<div class="callout"><b>${T('New key - shown only now:', 'Neuer Schlüssel - nur jetzt sichtbar:')}</b><div class="log" id="tk-new">${esc(key)}</div><div class="row"><button class="btn btn-outline btn-sm" id="tk-copy">${ico('copy')}${T('Copy', 'Kopieren')}</button></div></div>` : '';
+function bindNewKey(key) {
+  const cp = $('#tk-copy'); if (cp) cp.onclick = () => { navigator.clipboard ? navigator.clipboard.writeText(key).then(() => toast(tt('Copied', 'Kopiert'), 'ok')) : toast(key); };
+}
 // Soundkarten-Hilfe (Einstellungen > Ausgabe und Einrichtungsassistent): erklärte Namen, Testton, Hinweis ohne Karte.
 const CARD_TYPES = { headphones: ['Headphone jack of the Pi', 'Kopfhörerbuchse des Pi'], hdmi: ['HDMI (monitor or TV)', 'HDMI (Monitor oder Fernseher)'],
   usb: ['USB sound card', 'USB-Soundkarte'], hat: ['Sound board on the Pi (HAT)', 'Aufsteckplatine des Pi (HAT)'] };

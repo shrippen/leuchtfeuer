@@ -27,11 +27,6 @@ function httpsStatusHTML() {
   if (!h.notAfter) return `<p class="mono small">${T('Fetching the certificate from Let\'s Encrypt …', 'Zertifikat wird bei Let\'s Encrypt abgeholt …')}</p>`;
   return ok;
 }
-// frisch angelegter Schlüssel mit Kopierknopf (auch Seite Home Assistant)
-const newKeyHTML = key => key ? `<div class="callout"><b>${T('New key - shown only now:', 'Neuer Schlüssel - nur jetzt sichtbar:')}</b><div class="log" id="tk-new">${esc(key)}</div><div class="row"><button class="btn btn-outline btn-sm" id="tk-copy">${ico('copy')}${T('Copy', 'Kopieren')}</button></div></div>` : '';
-function bindNewKey(key) {
-  const cp = $('#tk-copy'); if (cp) cp.onclick = () => { navigator.clipboard ? navigator.clipboard.writeText(key).then(() => toast(tt('Copied', 'Kopiert'), 'ok')) : toast(key); };
-}
 const deleteKeyQuestion = name => tt(`Delete the key “${name}”? Programs using it lose access.`, `Den Schlüssel „${name}“ löschen? Programme damit verlieren den Zugang.`);
 function apiKeysHTML() {
   return `<div class="card" data-tier="yellow"><h3>${T('API keys', 'API-Schlüssel')}${hp('apikey')}</h3>

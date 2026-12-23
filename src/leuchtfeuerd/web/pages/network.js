@@ -28,7 +28,7 @@ function viewNetwork() {
     <div class="list" id="w-aps"></div></div>
   <div class="card"><h3>${T('Guard log', 'Wächter-Protokoll')}</h3><div class="log" id="w-log">${esc((w.log || []).join('\n')) || tt('Nothing to report.', 'Nichts zu melden.')}</div></div>
   <div class="card"><h3>${T('Names & discovery', 'Namen & Erkennung')}</h3>
-    ${fld('d-host', 'DHCP host name (router lists it as name.lan)', 'DHCP-Hostname (der Router führt ihn als name.lan)', d.dhcpHostname, '', 'dhcp')}
+    ${can('dhcpName') ? fld('d-host', 'DHCP host name (router lists it as name.lan)', 'DHCP-Hostname (der Router führt ihn als name.lan)', d.dhcpHostname, '', 'dhcp') : fld('d-host', 'Host name for certificate and syslog', 'Rechnername für Zertifikat und Syslog', d.dhcpHostname)}
     ${fld('d-ss', 'Music Assistant for Sendspin (host:8927, empty = find automatically)', 'Music Assistant für Sendspin (host:8927, leer = automatisch finden)', d.sendspinServer, 'placeholder="192.168.1.20:8927"', 'sendspin')}
     <div class="row"><button type="button" class="btn btn-outline btn-sm" id="d-ss-find" data-nodirty>${ico('search')}${T('Find Music Assistant', 'Music Assistant suchen')}</button></div><div id="d-ss-found"></div>
     ${fld('d-snap', 'Snapcast server (name or IP address, port optional)', 'Snapcast-Server (Name oder IP-Adresse, Port wahlweise)', d.snapcastServer, 'placeholder="192.168.1.20"')}

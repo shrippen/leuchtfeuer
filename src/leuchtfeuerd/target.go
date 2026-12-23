@@ -47,6 +47,7 @@ type target struct {
 	ring      *ringSpec             // Leuchtring; nil = keiner
 
 	soundCards bool // Soundkarten-Hilfe (soundcard.go)
+	dhcpName   bool // meldet dem Router DHCP_HOSTNAME (target_net); sonst gilt dort der Rechnername
 }
 
 type ringSpec struct {
@@ -107,6 +108,9 @@ func (t target) capabilities() []string {
 	}
 	if t.soundCards {
 		c = append(c, "soundCards")
+	}
+	if t.dhcpName {
+		c = append(c, "dhcpName")
 	}
 	return c
 }
