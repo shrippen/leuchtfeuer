@@ -24,6 +24,7 @@ from homeassistant.components.media_player import (
     ATTR_MEDIA_TITLE,
     ATTR_MEDIA_VOLUME_LEVEL,
     ATTR_MEDIA_VOLUME_MUTED,
+    BrowseError,
     BrowseMedia,
     DOMAIN as MP_DOMAIN,
     MediaClass,
@@ -50,7 +51,7 @@ from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import device_registry as dr
 
 from custom_components.leuchtfeuer.api import CannotConnect, InvalidAuth
-from custom_components.leuchtfeuer.coordinator import LeuchtfeuerData
+from custom_components.leuchtfeuer.coordinator import LeuchtfeuerData, Station
 from custom_components.leuchtfeuer.media_player import media_state
 
 from lf_testdata import HOST, SETTINGS, STATUS
@@ -386,8 +387,9 @@ def _set_stations(entry, stations: list) -> None:
 
 async def test_browse_stations(hass: HomeAssistant, setup) -> None:
     """Oberste Ebene: Medienquellen von Home Assistant und der Sender-Ordner."""
-    root = await _browse(hass)
-    assert [c.media_content_id for c in root.children] == ["media-source://radio_browser", FOLDER]
+    for top in (None, "media-source://"):
+        root = await _browse(hass, top)
+        assert [c.media_content_id for c in root.children] == ["media-source://radio_browser", FOLDER]
 
     folder = await _browse(hass, FOLDER)
     assert [(c.title, c.media_content_id, c.can_play) for c in folder.children] == [
@@ -397,9 +399,21 @@ async def test_browse_stations(hass: HomeAssistant, setup) -> None:
 
 
 async def test_browse_without_stations(hass: HomeAssistant, setup) -> None:
-    _set_stations(setup, [])
-    root = await _browse(hass)
-    assert [c.media_content_id for c in root.children] == ["media-source://radio_browser"]
+    """Keine Sender oder keine Kennungen (Dienst bis 1.0.4): kein Ordner."""
+    for stations in ([], [Station("NDR 2", "")]):
+        _set_stations(setup, stations)
+        root = await _browse(hass)
+        assert [c.media_content_id for c in root.children] == ["media-source://radio_browser"]
+
+
+async def test_browse_without_sources(hass: HomeAssistant, setup) -> None:
+    """Ohne nutzbare Medienquelle in Home Assistant bleiben die eigenen Sender."""
+    data = {ATTR_ENTITY_ID: MP}
+    with patch(HA_BROWSE, side_effect=BrowseError("Media Source not loaded")):
+        result = await hass.services.async_call(
+            MP_DOMAIN, SERVICE_BROWSE_MEDIA, data, blocking=True, return_response=True
+        )
+    assert [c.title for c in result[MP].children] == ["NDR 2", "Deutschlandfunk"]
 
 
 async def test_play_station(hass: HomeAssistant, setup, aioclient_mock) -> None:

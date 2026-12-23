@@ -79,3 +79,4 @@ ATTR_EVERYWHERE: Final = "everywhere"
 BROWSE_STATIONS: Final = "leuchtfeuer-stations"
 BROWSE_STATION_PREFIX: Final = "leuchtfeuer-station:"
 BROWSE_STATIONS_TITLE: Final = "Radio"  # Deutsch wie Englisch
+MEDIA_SOURCES_ROOT: Final = "media-source://"  # oberste Ebene, wie Home Assistant sie nennt

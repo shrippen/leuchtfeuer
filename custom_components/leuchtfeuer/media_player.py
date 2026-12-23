@@ -11,6 +11,7 @@ from homeassistant.components import media_source
 from homeassistant.components.media_player import (
     ATTR_MEDIA_ANNOUNCE,
     ATTR_MEDIA_EXTRA,
+    BrowseError,
     BrowseMedia,
     MediaClass,
     MediaPlayerEntity,
@@ -35,6 +36,7 @@ from .const import (
     BROWSE_STATIONS,
     BROWSE_STATIONS_TITLE,
     DOMAIN,
+    MEDIA_SOURCES_ROOT,
     SERVICE_ACTION,
     SERVICE_ANNOUNCE,
     SERVICE_BRIEFING,
@@ -322,12 +324,20 @@ class LeuchtfeuerMediaPlayer(LeuchtfeuerEntity, MediaPlayerEntity):
         if media_content_id == BROWSE_STATIONS:
             return stations_folder(self._stations, Listing.FULL)
 
-        tree = await media_source.async_browse_media(
-            self.hass,
-            media_content_id,
-            content_filter=lambda item: item.media_content_type.startswith("audio/"),
-        )
-        if media_content_id is None and any(station.station_id for station in self._stations):
+        top = media_content_id in (None, "", MEDIA_SOURCES_ROOT)
+        own = top and any(station.station_id for station in self._stations)
+        try:
+            tree = await media_source.async_browse_media(
+                self.hass,
+                media_content_id,
+                content_filter=lambda item: item.media_content_type.startswith("audio/"),
+            )
+        except BrowseError:
+            if not own:
+                raise
+            return stations_folder(self._stations, Listing.FULL)  # die eigenen Sender brauchen keine Medienquelle
+
+        if own:
             tree.children = [*(tree.children or []), stations_folder(self._stations, Listing.ENTRY)]
         return tree
 
