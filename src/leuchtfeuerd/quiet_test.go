@@ -94,6 +94,29 @@ func TestQuietAlarmLoud(t *testing.T) {
 	}
 }
 
+// Lautstärke 0 nimmt die des Lautsprechers: nachts die leise, am Tag die von Hand gestellte, nie eine von früher.
+func TestQuietAlarmUnchanged(t *testing.T) {
+	ta := quietApp(t, "2026-10-01 21:00:00")
+	ta.vol.SetVolume(90)
+	ta.st.Update(func(s *Settings) {
+		s.Alarms = []Alarm{{ID: "a", Time: "06:00", Enabled: true, Source: "tone"}, {ID: "b", Time: "15:00", Enabled: true, Source: "tone"}}
+	})
+	ta.tickAtLocal("2026-10-01 22:00:00")
+	ta.tickAtLocal("2026-10-02 06:00:00")
+	if ta.vol.level() != 20 {
+		t.Errorf("nachts %d %%", ta.vol.level())
+	}
+	ta.sch.StopAlarm()
+
+	ta.tickAtLocal("2026-10-02 12:00:00")
+	ta.vol.SetVolume(50)
+	ta.vol.SetVolume(20)
+	ta.tickAtLocal("2026-10-02 15:00:00")
+	if ta.vol.level() != 20 {
+		t.Errorf("am Tag %d %%", ta.vol.level())
+	}
+}
+
 func TestQuietAnnounce(t *testing.T) {
 	ta := quietApp(t, "2026-10-01 23:00:00")
 	for _, c := range []struct {
