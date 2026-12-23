@@ -122,7 +122,9 @@ func (a *app) startPeers(web webAddr) {
 	if web.port > 0 {
 		go a.peers.Announce(web.port, web.tls)
 	}
+	go a.peers.mdns.Run()
 	go a.peers.Browse()
+	go a.spin.Run(a.peers)
 	a.grp.web = web
 	go a.grp.Run()
 }

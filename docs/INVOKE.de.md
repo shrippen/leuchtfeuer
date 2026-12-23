@@ -230,7 +230,7 @@ Nach dem Neustart kommen die Dienste binnen etwa 90 s hoch.
 | Bluetooth | am Lautsprecher den **Bluetooth-Knopf kurz drücken** (der Leuchtring reagiert; erneutes Drücken schließt das Fenster), dann „HK Invoke“ innerhalb von 2 Minuten am Handy koppeln (ohne PIN). Es bleibt gekoppelt und verbindet sich selbst wieder, auch wenn der Lautsprecher nicht sichtbar ist. Mit `BLUETOOTH_PAIRING="always"` bleibt er dauerhaft sichtbar |
 | Spotify | „HK Invoke“ erscheint in der Geräteliste der Spotify-App (gleiches WLAN; Premium) |
 | UPnP/DLNA | „HK Invoke“ in der UPnP-App als Renderer wählen; https://-Streams gehen (aktueller CA-Bestand) |
-| Music Assistant | Der Player erscheint über Sendspin (`SENDSPIN_SERVER` setzen) und, wenn der Cast-Anbieter ihn findet, als Chromecast; sonst im Google-Cast-Anbieter unter „known hosts“ per IP eintragen, wenn mDNS nicht zwischen WLAN und LAN durchkommt |
+| Music Assistant | Der Player erscheint über Sendspin (falls nicht, `SENDSPIN_SERVER` setzen) und, wenn der Cast-Anbieter ihn findet, als Chromecast; sonst im Google-Cast-Anbieter unter „known hosts“ per IP eintragen, wenn mDNS nicht zwischen WLAN und LAN durchkommt |
 | AirPlay | „HK Invoke“ erscheint im AirPlay-Menü von iPhone, iPad und Mac (AirPlay 1, nur Audio) |
 | Weboberfläche | `http://<ip-des-lautsprechers>/` (Port 80): Anmeldeseite, Passwort von `install.sh` gesetzt (oder bei der Erstinstallation ein zufälliges, das am Ende einmal angezeigt wird). Der Lautsprecher speichert nur einen gesalzenen PBKDF2-Hash. Änderbar in den Einstellungen oder später mit `scripts/set-web-password.sh` |
 | Tidal | „HK Invoke“ erscheint in der Tidal-Connect-Liste der Tidal-App |
@@ -261,7 +261,7 @@ Das Drehrad regelt alle Quellen; der Lautstärkeregler in Spotify, AirPlay, Cast
   Feiertagen* (Bundesland unter Wecker & Timer wählen), *nächstes Mal aussetzen* (einmalig), *beim Stoppen ausblenden*, und
   jede Stream- oder Datei-Adresse als Ton (z. B. eine Datei auf dem Musikserver).
 - **Schlummertimer:** Übersicht, 15-90 Minuten: die Musik wird über 30 s leiser und alle Quellen halten an.
-- **Läuft gerade:** Titel und Interpret von Spotify, AirPlay, Bluetooth, Cast und Webradio; UPnP, Sendspin, Tidal und
+- **Läuft gerade:** Titel und Interpret von Spotify, AirPlay, Bluetooth, Cast, Sendspin und Webradio; UPnP, Tidal und
   Snapcast erscheinen als spielend, solange sie den Lautsprecher nutzen. AirPlay und Spotify zeigen das Titelbild.
   Tasten gibt es nur, wo sie wirken: Bluetooth (Pause/Weiter, Zurück, Nächster), Webradio (Pause stoppt, Weiter spielt
   den letzten Sender, Zurück/Nächster gehen durch die gespeicherten) und Cast (Pause/Weiter). Spotify, AirPlay, UPnP,
@@ -355,7 +355,8 @@ Lautsprecher dann nicht per mDNS, obwohl Handys im WLAN ihn sehen. Auswege: die 
 | SSH verweigert | `--key` muss der öffentliche Schlüssel zum privaten Schlüssel/Agenten sein; zu viele Agent-Schlüssel erschöpfen die 10 Versuche von dropbear → `-o IdentitiesOnly=yes` |
 | Dienst fehlt | `ssh root@<ip> 'ps; tail /data/leuchtfeuer/log/<dienst>.log'`; der Haken startet tote Dienste alle 30 s neu |
 | Bluetooth nicht sichtbar | `scripts/verify-install.sh`; `/data/leuchtfeuer/log/bluetooth-*.log`; `hciconfig hci0` muss `UP RUNNING PSCAN ISCAN` zeigen |
-| Music Assistant meldet „Legacy-Modus“ bei Sendspin | Erwartet: sendspin-go 1.8.x spricht den unverschlüsselten Dialekt; wird akzeptiert, solange „Allow legacy clients“ an ist |
+| Sendspin verbindet sich nicht, das Protokoll nennt einen unverschlüsselten Server | Music Assistant ist zu alt: aktualisieren. Leuchtfeuer spricht seit dieser Version nur noch das verschlüsselte Protokoll |
+| Music Assistant fragt nach einem Kopplungscode | Dort die Kopplung beginnen und den Code eintippen, den die Übersicht des Lautsprechers zeigt |
 | Kein Ton, „audio-ui nicht erreichbar“ | `scripts/verify-install.sh` (Plugins, `audio-ui`, Quellen-Regler); meist hilft ein Neustart des Lautsprechers. Fehlt `/data/leuchtfeuer/lib/ladspa/leuchtfeuer-viz-tap.so` oder `leuchtfeuer-eq.so`, erneut `install.sh` ausführen (die Tonkette braucht beide) |
 | Spotify bleibt stumm, die Weboberfläche sagt, das Konto sei nicht zugelassen | Manche Konten, vor allem neue, lehnt Spotify ab ([librespot #1649](https://github.com/librespot-org/librespot/issues/1649)). Daran kann Leuchtfeuer nichts ändern; AirPlay oder Bluetooth nutzen |
 | Eine Quelle ist stumm | Einstellungen > Quellen: steht sie auf *pausiert (andere Quelle)*? Sie kommt 5 s nach dem Ende der anderen zurück, oder *Alle spielen zusammen* wählen. `amixer -c 0 sget "Quelle spotify"` sollte 255 sein |

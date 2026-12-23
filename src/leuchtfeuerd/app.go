@@ -41,8 +41,9 @@ type ledAPI interface {
 type app struct {
 	cfg     *shellConfig
 	st      *store
-	bus     *localBus  // eigene Programme (btagent, castrecv), bus.go
-	out     *outputMgr // Ausgabe der Tonkette (output.go)
+	bus     *localBus    // eigene Programme (btagent, castrecv), bus.go
+	out     *outputMgr   // Ausgabe der Tonkette (output.go)
+	spin    *sendspinHub // Empfänger für Music Assistant (sendspin.go)
 	vol     audioCtl
 	pl      playerCtl
 	led     ledAPI
@@ -90,6 +91,7 @@ func newApp(cfg *shellConfig, st *store) *app {
 	a.bus = newLocalBus(a)
 	a.out = newOutputMgr(a)
 	a.grp = newGroupHub(a)
+	a.spin = newSendspinHub(a)
 	a.src = newSourceHub(a)
 	a.vol = hw.newVolume(a)
 	a.vol.OnChange(func() {

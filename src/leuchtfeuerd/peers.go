@@ -66,7 +66,7 @@ type peerHub struct {
 	mu    sync.Mutex
 	found map[string]foundPeer
 	id    string
-	stopZ []func()
+	mdns  *mdnsHub // Anmeldungen (mdns.go)
 
 	statusFn func() []peerStatus // Demo-Modus
 }
@@ -77,7 +77,7 @@ func newPeerHub(a *app) *peerHub {
 	if id == "" {
 		id = "leuchtfeuer"
 	}
-	return &peerHub{a: a, found: map[string]foundPeer{}, id: id}
+	return &peerHub{a: a, found: map[string]foundPeer{}, id: id, mdns: newMdnsHub()}
 }
 
 func normPeerURL(u string) (string, error) {
@@ -329,32 +329,18 @@ func (h *peerHub) Announce(port int, tlsOn bool) {
 		scheme = "https"
 	}
 	txt := []string{"name=" + name, "version=" + h.a.version, "id=" + h.id, "scheme=" + scheme}
-	ifs := mdnsIfaces()
-	srv, err := zeroconf.Register("Leuchtfeuer-"+h.id, "_leuchtfeuer._tcp", "local.", port, txt, ifs)
-	if err != nil {
-		log.Printf("mDNS (_leuchtfeuer._tcp): %v", err)
-		return
-	}
-	h.mu.Lock()
-	h.stopZ = append(h.stopZ, srv.Shutdown)
-	h.mu.Unlock()
+	h.mdns.Announce(mdnsService{Instance: "Leuchtfeuer-" + h.id, Type: "_leuchtfeuer._tcp", Port: port, Text: txt})
 }
 
-// WyomingZeroconf: Anmeldung des Sprachassistenten (für voiceSat.zc).
-func (h *peerHub) WyomingZeroconf(port int) func() {
-	srv, err := zeroconf.Register(h.id, "_wyoming._tcp", "local.", port, nil, mdnsIfaces())
-	if err != nil {
-		log.Printf("mDNS (_wyoming._tcp): %v", err)
-		return func() {}
-	}
-	return srv.Shutdown
+// AnnounceWyoming meldet den Sprachassistenten an (für voiceSat.zc).
+func (h *peerHub) AnnounceWyoming(port int) func() {
+	return h.mdns.Announce(mdnsService{Instance: h.id, Type: "_wyoming._tcp", Port: port})
 }
 
-func mdnsIfaces() []net.Interface {
-	if ni, err := net.InterfaceByName(hw.WifiIface); err == nil {
-		return []net.Interface{*ni}
-	}
-	return nil
+// AnnounceSendspin lädt Sendspin-Server ein, sich mit dem Empfänger zu verbinden (für sendspinHub.announce).
+func (h *peerHub) AnnounceSendspin(port int) func() {
+	txt := []string{"path=/sendspin", "name=" + h.a.cfg.Get("DEVICE_NAME", hw.DefaultName)}
+	return h.mdns.Announce(mdnsService{Instance: "Leuchtfeuer-" + h.id, Type: "_sendspin._tcp", Port: port, Text: txt})
 }
 
 // Browse sucht alle 2 Minuten 4 s lang nach anderen Leuchtfeuern.

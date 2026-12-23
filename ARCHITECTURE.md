@@ -23,7 +23,7 @@ Linux).
 | `src/leuchtfeuerd/store.go`, `cfg.go` | The settings: the service's own (JSON) and the shell configuration the hook shares. Each section's `check()` sits in the file of its topic; `settings_api.go` maps a section of `PUT /api/settings` to its check. |
 | `src/leuchtfeuerd/target.go`, `target_<id>.go` | What a device provides: volume (required), and the extensions buttons, light ring, vendor sounds. The only Go files that know a device. |
 | `src/leuchtfeuerd/web/` | The web interface in the browser: `app.js` (frame: navigation, header, the tick that calls the open page), `core.js` (shared helpers, state, labels of the sources), `player.js` (the overview's now-playing card: cover art and player buttons), `pages/<page>.js` (one file per page: view, handlers, its own tick, registered in `PAGES`), `roomeq.js` (analysis of the room measurement), `dnsfields.js` (the HTTPS fields of each DNS provider, from the service's table), login. `kante/` is a synced copy of the design system, never edited here. |
-| `src/castrecv/`, `src/btagent/` | The own receivers: Cast, and the Bluetooth agent (pairing, volume, media keys). |
+| `src/castrecv/`, `src/btagent/`, `src/sendspin/` | The own receivers: Cast, the Bluetooth agent (pairing, volume, media keys), and Sendspin for Music Assistant (C++ on the library sendspin-cpp, with its own small client of the local bus in `bus.cpp`). |
 | `src/lfbus/`, `src/wamp/`, `src/relsign/` | The client of the local bus; the client for the Invoke's vendor software; signing and checking a release. |
 | `device/leuchtfeuer/` | The shared part installed on the device: the hook (services, firewall, logs, updates, watchdog), the audio chain, one start script per receiver in `services/`, update and migration. |
 | `device/src/` | The audio plug-ins in C: equalizer, the tap for the visualizer, the output into a pipe for groups, two shims. |
@@ -37,8 +37,8 @@ Linux).
 ## Layers
 
 ```
- browser (web/)   Home Assistant            castrecv, btagent   librespot, shairport
-      │           (integration)   (MQTT)         │ src/lfbus          │
+ browser (web/)   Home Assistant            castrecv, btagent,  librespot, shairport
+      │           (integration)   (MQTT)    sendspin │ local bus      │
       ▼                │            │            ▼                    ▼
    web.go: HTTP API ◄──┘         mqtt.go      bus.go             events.go
       └───────────────────┬─────────┴────────────┴───────────────────┘

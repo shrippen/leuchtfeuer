@@ -24,7 +24,7 @@ Nach der Installation erscheint das Gerät unter seinem Namen in:
 | Was | Wie | Hinweise |
 |---|---|---|
 | **UPnP / DLNA-Renderer** | [gmrender-resurrect](https://github.com/hzeller/gmrender-resurrect) | z. B. mit Symfonium, BubbleUPnP, foobar2000 |
-| **Sendspin** (Music Assistant) | [sendspin-go](https://github.com/Sendspin/sendspin-go) | „Legacy“-Dialekt (unverschlüsselt) |
+| **Sendspin** (Music Assistant) | eigener Player auf [sendspin-cpp](https://github.com/Sendspin/sendspin-cpp) | verschlüsselt; Kopplung mit einem Code aus der Weboberfläche; braucht ein aktuelles Music Assistant |
 | **AirPlay** (AirPlay 1) | [shairport-sync](https://github.com/mikebrady/shairport-sync) | iPhone, iPad, Mac; AirPlay 2 wird nicht unterstützt (Multiroom: Snapcast oder Sendspin) |
 | **Spotify Connect** | [librespot](https://github.com/librespot-org/librespot) | braucht ein Spotify-Premium-Konto. Manche Konten, vor allem neue, lehnt Spotify ab ([librespot #1649](https://github.com/librespot-org/librespot/issues/1649)); daran kann Leuchtfeuer nichts ändern |
 | **Google Cast** (Audio) | eigene Empfänger-Nachbildung (`src/castrecv`) | nur für Sender ohne Geräteprüfung durch Google: Music Assistant, Home Assistant, VLC, pychromecast. **Nicht** YouTube / Spotify-Cast / Chrome-Tab |
@@ -103,11 +103,10 @@ Schritt). Alles steht in **[INVOKE.de.md](INVOKE.de.md)**.
 
 ## Rechtliches
 
-- Die Empfänger (librespot, gmrender-resurrect, sendspin-go, shairport-sync, snapclient, BlueZ, bluez-alsa, …) behalten
+- Die Empfänger (librespot, gmrender-resurrect, sendspin-cpp, shairport-sync, snapclient, BlueZ, bluez-alsa, …) behalten
   ihre eigenen Lizenzen; auf dem Invoke holt `build.sh` die genauen Quellen per Tag oder Commit, sonst kommen sie aus
   deiner Distribution.
 - Der Cast-Empfänger ist eine **eigenständige Nachbildung** des Cast-Protokolls, keine Google-Software.
-- Sendspin verbindet sich derzeit im Legacy-Dialekt (unverschlüsselt); Music Assistant zeigt dazu einen Hinweis.
 - Release-Pakete enthalten keine Hersteller-Firmware und kein Tidal; Updates aus der Weboberfläche werden nur mit gültiger
   Ed25519-Signatur (`UPDATE_PUBKEY`) angenommen, ein fehlerhaftes Update wird zurückgenommen. Neue Installationen
   bekommen den Schlüssel aus `docs/release-key.pub`; bestehende bieten ihn unter Einstellungen > Sichern & Update zur
@@ -127,6 +126,6 @@ Programme und eine Hersteller-Firmware behalten ihre eigenen Lizenzen und Beding
 
 [coggy9/HKHacking](https://github.com/coggy9/HKHacking) (StockRoot-Abbild und Flash-Verfahren für den Invoke),
 [librespot](https://github.com/librespot-org/librespot), [gmrender-resurrect](https://github.com/hzeller/gmrender-resurrect),
-[Sendspin](https://github.com/Sendspin/sendspin-go), [shairport-sync](https://github.com/mikebrady/shairport-sync),
+[Sendspin](https://github.com/Sendspin/sendspin-cpp), [shairport-sync](https://github.com/mikebrady/shairport-sync),
 [Snapcast](https://github.com/badaix/snapcast), [BlueZ](https://www.bluez.org/), [bluez-alsa](https://github.com/arkq/bluez-alsa),
 [dropbear](https://matt.ucc.asn.au/dropbear/dropbear.html), [TonyTromp/tidal-connect-docker](https://github.com/TonyTromp/tidal-connect-docker).

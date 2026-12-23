@@ -19,10 +19,17 @@ Announcements can go to all your speakers at once.
 - Voice timers: a timer set by voice through Home Assistant ("set a timer for 10 minutes") is now a Leuchtfeuer timer. It shows in the timer list and rings on the speaker, also when Home Assistant is gone by then. Pausing, adding time and cancelling by voice carry over. Deleting it in Leuchtfeuer silences it, but Home Assistant is not told. At most 50 timers of up to 24 hours.
 - Harman Kardon Invoke: `flash.sh` guides through backup and flashing. It writes only with a complete, checked backup of this very speaker and compares the result with it. Not yet run on a real speaker.
 
+#### Improved
+- Sendspin (Music Assistant): the connection is now encrypted. The speaker has a new receiver of its own; Music Assistant finds it by itself, shows no "legacy" notice any more, and the title appears under "Now playing". If Music Assistant asks for a pairing code, the Overview shows it.
+- Sendspin is now part of the package for any Linux (Raspberry Pi); nothing to download separately.
+
 #### Fixed
 - New installations had no release signing key, so the web interface refused every update. A first installation now sets it.
 - Output to another sound card: the choice was stored as the card number, which can change at a restart. It is now stored by the card's name; an existing choice is converted at start.
 - `install.sh --config`: with a settings file that did not end in a line break, the web password was lost in an update; an own signing key in single quotes was overwritten.
+
+#### Note
+- Servers that speak only the old, unencrypted Sendspin no longer connect. Update Music Assistant first.
 
 ### Deutsch
 
@@ -41,10 +48,17 @@ Durchsagen gehen auf Wunsch an alle Lautsprecher zugleich.
 - Sprach-Timer: Ein per Sprache über Home Assistant gestellter Timer („Timer auf 10 Minuten“) ist jetzt ein Leuchtfeuer-Timer. Er steht in der Timer-Liste und klingelt am Lautsprecher, auch wenn Home Assistant dann weg ist. Anhalten, Verlängern und Abbrechen per Sprache werden übernommen. In Leuchtfeuer gelöscht bleibt er still, Home Assistant erfährt davon aber nichts. Höchstens 50 Timer bis 24 Stunden.
 - Harman Kardon Invoke: `flash.sh` führt durch Sicherung und Flashen. Geschrieben wird nur mit vollständiger, geprüfter Sicherung genau dieses Lautsprechers, danach wird das Ergebnis mit ihr verglichen. Noch nicht an einem echten Lautsprecher gelaufen.
 
+#### Verbessert
+- Sendspin (Music Assistant): Die Verbindung ist jetzt verschlüsselt. Der Lautsprecher hat dafür einen neuen, eigenen Empfänger; Music Assistant findet ihn von selbst, der „Legacy“-Hinweis entfällt, und der Titel erscheint unter „Läuft gerade“. Fragt Music Assistant nach einem Kopplungscode, zeigt ihn die Übersicht.
+- Sendspin gehört jetzt zum Paket für jedes Linux (Raspberry Pi); nichts mehr einzeln zu laden.
+
 #### Behoben
 - Neue Installationen hatten keinen Signaturschlüssel, deshalb lehnte die Weboberfläche jedes Update ab. Die Erstinstallation trägt ihn jetzt ein.
 - Ausgabe auf eine andere Soundkarte: Gespeichert wurde die Kartennummer, die beim Neustart wechseln kann. Jetzt wird der Name der Karte gespeichert; eine bestehende Wahl wird beim Start umgestellt.
 - `install.sh --config`: Mit einer Einstellungsdatei ohne Zeilenumbruch am Ende ging beim Update das Web-Passwort verloren; ein eigener Signaturschlüssel in einfachen Anführungszeichen wurde überschrieben.
+
+#### Hinweis
+- Server, die nur das alte, unverschlüsselte Sendspin sprechen, verbinden sich nicht mehr. Aktualisiere zuerst Music Assistant.
 
 ## [1.0.4] — 2026-12-06
 

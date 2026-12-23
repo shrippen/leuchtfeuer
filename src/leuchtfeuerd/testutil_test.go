@@ -117,6 +117,7 @@ func newTestApp(t *testing.T, start string) *testApp {
 	a.bus = newLocalBus(a)
 	a.out = newOutputMgr(a)
 	a.grp = newGroupHub(a)
+	a.spin = newSendspinHub(a)
 	a.out.confFile = func() string { return filepath.Join(t.TempDir(), "output.conf") }
 	a.out.restart = func() {}
 	a.clock = func() time.Time { return ta.now }

@@ -221,7 +221,7 @@ After the reboot the services come up within about 90 s.
 | Bluetooth | press the speaker's **Bluetooth button briefly** (the light ring reacts; pressing again closes the window), then pair "HK Invoke" on the phone within 2 minutes (no PIN). It stays paired and reconnects by itself, also while the speaker is not visible. Setting `BLUETOOTH_PAIRING="always"` keeps it permanently visible |
 | Spotify | "HK Invoke" appears in the Spotify app's device list (same Wi-Fi; Premium) |
 | UPnP/DLNA | pick "HK Invoke" as renderer in your UPnP app; https:// streams work (current CA bundle) |
-| Music Assistant | the player appears via Sendspin (set `SENDSPIN_SERVER`) and, if the Cast provider finds it, as a Chromecast; add it by IP in the Google Cast provider's known hosts if mDNS does not cross your Wi-Fi/LAN |
+| Music Assistant | the player appears via Sendspin (if it does not, set `SENDSPIN_SERVER`) and, if the Cast provider finds it, as a Chromecast; add it by IP in the Google Cast provider's known hosts if mDNS does not cross your Wi-Fi/LAN |
 | AirPlay | "HK Invoke" appears in the AirPlay menu of iPhone, iPad and Mac (AirPlay 1, audio only) |
 | Web interface | `http://<speaker-ip>/` (port 80): login page, password set by `install.sh` (or a random one shown once at the end of a first install). The speaker stores only a salted PBKDF2 hash. Change it in Settings, or later with `scripts/set-web-password.sh` |
 | Tidal | "HK Invoke" appears in the Tidal app's Tidal Connect list |
@@ -252,7 +252,7 @@ keeps its own software volume on top). Logs are in `/data/leuchtfeuer/log/` on t
   *not on public holidays* (pick the German state under Alarms & timers), *skip next* (one time), *fade out when stopped*,
   and any stream or file address as sound (e.g. a file on your music server).
 - **Sleep timer:** Overview, 15-90 minutes: the music fades out over 30 s and every source stops.
-- **Now playing:** title and artist of Spotify, AirPlay, Bluetooth, Cast and web radio; UPnP, Sendspin, Tidal and
+- **Now playing:** title and artist of Spotify, AirPlay, Bluetooth, Cast, Sendspin and web radio; UPnP, Tidal and
   Snapcast show as playing while they use the speaker. AirPlay and Spotify show cover art. Buttons appear only where
   they work: Bluetooth (pause/play, previous, next), web radio (pause stops, play resumes the last station,
   previous/next go through the saved ones) and Cast (pause/play). Spotify, AirPlay, UPnP, Sendspin, Tidal and Snapcast
@@ -339,7 +339,8 @@ the speaker via mDNS although phones on the Wi-Fi do. Workarounds: use the IP (C
 | SSH refuses | `--key` must be the public key matching your private key / agent; too many agent keys can exhaust dropbear's 10 tries → `-o IdentitiesOnly=yes` |
 | Service missing | `ssh root@<ip> 'ps; tail /data/leuchtfeuer/log/<service>.log'`; the hook restarts dead services every 30 s |
 | Bluetooth not visible | `scripts/verify-install.sh`; `/data/leuchtfeuer/log/bluetooth-*.log`; `hciconfig hci0` must say `UP RUNNING PSCAN ISCAN` |
-| Music Assistant says "legacy mode" for Sendspin | Expected: sendspin-go 1.8.x speaks the unencrypted dialect; accepted while "Allow legacy clients" is on |
+| Sendspin does not connect, the log says the server is unencrypted | Music Assistant is too old: update it. Since this version Leuchtfeuer speaks only the encrypted protocol |
+| Music Assistant asks for a pairing code | Start the pairing there and type in the code shown on the Overview of the speaker |
 | No sound, "audio-ui not reachable" | `scripts/verify-install.sh` (plugins, `audio-ui`, source controls); a reboot of the speaker usually fixes it. If `/data/leuchtfeuer/lib/ladspa/leuchtfeuer-viz-tap.so` or `leuchtfeuer-eq.so` is missing, run `install.sh` again (the audio chain needs both) |
 | Spotify stays silent, the web interface says the account is not allowed | Spotify refuses some accounts, especially new ones ([librespot #1649](https://github.com/librespot-org/librespot/issues/1649)). Leuchtfeuer cannot change that; use AirPlay or Bluetooth |
 | One source is silent | Settings > Sources: is it marked *paused (other source)*? It comes back 5 s after the other source stops, or switch to *All play together*. `amixer -c 0 sget "Quelle spotify"` should be 255 |

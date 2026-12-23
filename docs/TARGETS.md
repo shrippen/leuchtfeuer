@@ -18,7 +18,7 @@ ring has no ring card, no sunrise light and no ring entity in Home Assistant; a 
 Step by step for users: [INSTALL.md](INSTALL.md). In short:
 
 ```sh
-tools/build-generic.sh arm64                       # or amd64, armv7; needs Go and a C (cross) compiler. Ready packages: releases
+tools/build-generic.sh arm64                       # or amd64, armv7; needs Go, CMake and a C (cross) compiler. Ready packages: releases
 tools/make-release.sh --target generic --arch arm64
 # on the device:
 mkdir lf && tar -xzf leuchtfeuer-*-generic-arm64.tar.gz -C lf

@@ -266,7 +266,7 @@ if [ -n "$PREBUILT" ]; then
   TIDAL=0
 fi
 need=(build/dropbear/dropbearmulti build/librespot/librespot build/gmrender/gmediarender
-      build/sendspin/sendspin-player build/castrecv/castrecv build/btagent/btagent
+      build/sendspin/sendspin-player build/sendspin/sendspin-player.commit build/castrecv/castrecv build/btagent/btagent
       build/bluez/bluetoothd build/bluez/bluealsa build/bluez/bluealsa-aplay build/bluez/hciconfig
       build/bluez/hcitool build/bluez/lib/libsbc.so.1 build/shim/avahi-user-shim.so build/leuchtfeuerd/leuchtfeuerd build/shairport/shairport-sync build/viztap/leuchtfeuer-viz-tap.so
       build/viztap/leuchtfeuer-eq.so build/viztap/leuchtfeuer-pipe.so build/snapclient/snapclient build/snapclient/snapserver)

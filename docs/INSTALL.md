@@ -28,8 +28,9 @@ sha256sum -c leuchtfeuer-*-generic-arm64.tar.gz.sha256
 
 ### Or build it yourself
 
-Needs `git`, Go ≥ 1.22 and a C compiler for the device (`cc` on the device itself, or a cross compiler:
-`aarch64-linux-gnu-gcc` for `arm64`, `arm-linux-gnueabihf-gcc` for `armv7`).
+Needs a 64-bit computer (x86-64 or ARM) with `git`, `curl`, `make`, `cmake`, `python3`, Go ≥ 1.22 and a C compiler for the
+device (`cc` for the computer itself, or a cross compiler: `aarch64-linux-gnu-gcc` for `arm64`, `arm-linux-gnueabihf-gcc`
+for `armv7`).
 
 ```sh
 git clone https://github.com/shrippen/leuchtfeuer.git && cd leuchtfeuer
@@ -74,7 +75,7 @@ sudo systemctl disable --now shairport-sync gmediarender snapclient
 | AirPlay 1 | `shairport-sync` | |
 | UPnP / DLNA | `gmediarender` (gmrender-resurrect) | |
 | Snapcast | `snapclient` | off by default; set `SNAPCAST_SERVER` |
-| Sendspin (Music Assistant) | `sendspin-player` from [sendspin-go](https://github.com/Sendspin/sendspin-go/releases) | put it into `/opt/leuchtfeuer/bin/` |
+| Sendspin (Music Assistant) | `sendspin-player`, part of the package | Music Assistant finds the speaker by itself; if not, set `SENDSPIN_SERVER` |
 | Cast (for Music Assistant, Home Assistant, VLC) | `castrecv`, part of the package | |
 | Bluetooth A2DP | the system's `bluetoothd` and bluez-alsa (`sudo apt install bluez bluez-alsa-utils`) | switch on in Settings > Services; Leuchtfeuer adds its agent |
 

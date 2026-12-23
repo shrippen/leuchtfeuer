@@ -125,7 +125,7 @@ func main() {
 	}
 	a.startPeers(webAddr{port: webPort, tls: tlsOn, fingerprint: https.selfFingerprint()})
 	a.voice = newVoice(a)
-	a.voice.zc = a.peers.WyomingZeroconf
+	a.voice.zc = a.peers.AnnounceWyoming
 	a.voice.Apply()
 	go a.voice.Run()
 	w := &webServer{app: a, login: newLoginState(hash), tokens: loadTokens(filepath.Join(dataDir, "tokens.json")), https: https}
