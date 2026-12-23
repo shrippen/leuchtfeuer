@@ -268,6 +268,13 @@ func (l *loginState) login(rw http.ResponseWriter, r *http.Request) {
 		http.Error(rw, "POST nötig", http.StatusMethodNotAllowed)
 		return
 	}
+	var v struct {
+		Password string `json:"password"`
+	}
+	if err := decode(r, &v); err != nil {
+		fail(rw, 400, err)
+		return
+	}
 	key := lockKey(r)
 	if left := l.attempt(key); left > 0 {
 		wait := int(left.Seconds()) + 1
@@ -278,13 +285,6 @@ func (l *loginState) login(rw http.ResponseWriter, r *http.Request) {
 	hash := l.hash
 	l.mu.Unlock()
 
-	var v struct {
-		Password string `json:"password"`
-	}
-	if err := decode(r, &v); err != nil {
-		fail(rw, 400, err)
-		return
-	}
 	if !verifyPassword(v.Password, hash) {
 		l.wait(time.Second)
 		fail(rw, http.StatusUnauthorized, errText("falsches Passwort", "wrong password"))

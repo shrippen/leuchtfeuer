@@ -155,3 +155,16 @@ func testLogin() *loginState {
 	l.wait = func(time.Duration) {}
 	return l
 }
+
+// Eine Anfrage ohne lesbares Passwort ist kein Versuch.
+func TestLoginIgnoresGarbage(t *testing.T) {
+	l := testLogin()
+	for range maxFailures {
+		r := httptest.NewRequest(http.MethodPost, "/api/login", strings.NewReader("x"))
+		r.RemoteAddr = "192.168.1.66:50000"
+		l.login(httptest.NewRecorder(), r)
+	}
+	if got := tryLogin(l, "192.168.1.66", "geheim1"); got != http.StatusOK {
+		t.Fatalf("nach Unsinn: %d", got)
+	}
+}
