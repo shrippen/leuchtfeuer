@@ -31,7 +31,7 @@ Integration verbindet sich selbst wieder (2 bis 60 s Abstand).
 
 | Entität | Inhalt |
 |---|---|
-| `media_player` | Zustand (spielt, pausiert, puffert, bereit), Lautstärke, Stumm, Titel/Interpret der aktiven Quelle, Senderliste als Quellen, Stopp, Pause, Weiter, Nächster und Zurück (nur wenn die Quelle es kann, siehe [API](API.md#player-buttons-and-cover-art)), Titelbild (AirPlay, Spotify), Medien durchsuchen (Audio aus den Medienquellen von Home Assistant), `play_media` als Webradio-Stream oder als Durchsage (`announce: true`, z. B. für TTS) |
+| `media_player` | Zustand (spielt, pausiert, puffert, bereit), Lautstärke, Stumm, Titel/Interpret der aktiven Quelle, Senderliste als Quellen, Stopp, Pause, Weiter, Nächster und Zurück (nur wenn die Quelle es kann, siehe [API](API.md#player-buttons-and-cover-art)), Titelbild (AirPlay, Spotify), Medien durchsuchen (Audio aus den Medienquellen von Home Assistant, dazu die Sender des Lautsprechers ab 1.1.0; sie spielen auch mit `announce` als Radio), `play_media` als Webradio-Stream oder als Durchsage (`announce: true`, z. B. für TTS) |
 | `button` | Briefing, Zuhören (Sprachassistent), Alles stoppen, Gong |
 | `sensor` | SoC-Temperatur, WLAN-Signal (Diagnose), nächster Wecker (Zeitpunkt), aktive Quelle, Sprachassistent (Zustand), zuletzt gehört (Diagnose) |
 | `switch` | Mikrofon des Sprachassistenten (an = nicht stumm) |

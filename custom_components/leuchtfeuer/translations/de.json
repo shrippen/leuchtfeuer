@@ -200,5 +200,10 @@
       "name": "Briefing",
       "description": "Startet das Briefing."
     }
+  },
+  "exceptions": {
+    "station_gone": {
+      "message": "Diesen Sender gibt es nicht mehr in der Liste des Lautsprechers."
+    }
   }
 }
