@@ -255,7 +255,7 @@ func (m *outputMgr) Set(id string) error {
 	if cur.ID == id {
 		return nil
 	}
-	if err := writeFileAtomic(m.confFile(), []byte(m.confFor(id)+m.groupPart())); err != nil {
+	if err := writeFileAtomic(m.confFile(), []byte(m.confFor(id)+m.groupPart()), permShared); err != nil {
 		return err
 	}
 	if err := m.a.st.Update(func(s *Settings) { s.Output = OutputSettings{ID: id, Name: name} }); err != nil {
@@ -332,7 +332,7 @@ func (m *outputMgr) ensureConf() {
 		want = conf
 	}
 	if err != nil || string(b) != want {
-		if err := writeFileAtomic(m.confFile(), []byte(want)); err != nil {
+		if err := writeFileAtomic(m.confFile(), []byte(want), permShared); err != nil {
 			log.Printf("output.conf: %v", err)
 		}
 	}
@@ -377,20 +377,12 @@ func (m *outputMgr) Reroute() {
 		b = []byte(m.confFor(m.a.st.Snapshot().Output.ID))
 	}
 	conf, _, _ := strings.Cut(string(b), groupConfMark)
-	if err := writeFileAtomic(m.confFile(), []byte(conf+m.groupPart())); err != nil {
+	if err := writeFileAtomic(m.confFile(), []byte(conf+m.groupPart()), permShared); err != nil {
 		log.Printf("output.conf: %v", err)
 		return
 	}
 	m.a.RadioStop()
 	go m.restart()
-}
-
-func writeFileAtomic(path string, b []byte) error {
-	tmp := path + ".tmp"
-	if err := os.WriteFile(tmp, b, 0o644); err != nil {
-		return err
-	}
-	return os.Rename(tmp, path)
 }
 
 // outputStatus: kurz für /api/status (Übersicht der Weboberfläche).

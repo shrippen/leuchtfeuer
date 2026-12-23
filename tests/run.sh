@@ -46,6 +46,7 @@ step "Weboberfläche (Syntax)" sh -c "node --check src/leuchtfeuerd/web/app.js &
 step "Raum einmessen (Auswertung)" node tests/roomeq_test.js
 step "DNS-Felder der Oberfläche" node tests/dnsfields_test.js
 step "Sprache der Meldungen" node tests/errmsg_test.js
+step "Datum des einmaligen Weckers" node tests/alarms_test.js
 step "Beschriftung der Töne" node tests/tones_test.js
 step "Home-Assistant-Integration" sh tests/homeassistant/run.sh
 # HACS liest die Version aus manifest.json: sie muss die neueste Version in CHANGELOG.md sein.

@@ -56,6 +56,12 @@ func clockOn(day time.Time, hm string) (time.Time, bool) {
 
 // nextRing liefert den nächsten Weckzeitpunkt nach now und den Tag, zu dem er gehört (Nullwert: keiner in 2 Wochen).
 func (s *scheduler) nextRing(a Alarm, now time.Time) (day, at time.Time) {
+	if day, ok := a.onceDay(now.Location()); ok { // auch weiter voraus als zwei Wochen
+		if at, ok := a.ringAt(day); ok && at.After(now) && s.ringsOn(a, day) {
+			return day, at
+		}
+		return time.Time{}, time.Time{}
+	}
 	for d := -1; d < 15; d++ { // ab gestern: kann über Mitternacht verschoben sein
 		day = noon(now, d)
 		at, ok := a.ringAt(day)
@@ -154,12 +160,16 @@ func (s *scheduler) forgetFuture(set Settings, now time.Time) {
 func (s *scheduler) markRung(r *alarmRun) {
 	logSave("Wecker", s.app.st.Update(func(st *Settings) {
 		rung := map[string]time.Time{}
-		for _, a := range st.Alarms {
+		for i, a := range st.Alarms {
 			if at, ok := st.Rung[a.ID]; ok {
 				rung[a.ID] = at
 			}
-			if a.ID == r.ID {
-				rung[a.ID] = r.due
+			if a.ID != r.ID {
+				continue
+			}
+			rung[a.ID] = r.due
+			if at, ok := a.onceAt(r.due.Location()); ok && at.Equal(r.due) {
+				st.Alarms[i].Enabled = false // einmalig: erledigt
 			}
 		}
 		st.Rung = rung

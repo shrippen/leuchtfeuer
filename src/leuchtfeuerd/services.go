@@ -198,6 +198,21 @@ func setGroup(cfg *shellConfig, group string, on bool) error {
 	return cfg.Set(kv)
 }
 
+// groupChange: eine Gruppe ein- oder ausschalten.
+type groupChange struct {
+	Group   string `json:"group"`
+	Enabled bool   `json:"enabled"`
+}
+
+// switchGroup schaltet eine Gruppe und meldet die geänderten Einstellungen.
+func (a *app) switchGroup(c groupChange) error {
+	if err := setGroup(a.cfg, c.Group, c.Enabled); err != nil {
+		return err
+	}
+	a.emit("settings", nil)
+	return nil
+}
+
 // restartService beendet den Dienst; der Hook startet ihn innerhalb von 30 s neu (ohne das als Ausfall zu zählen).
 func restartService(name string) error {
 	if _, ok := serviceByName(name); !ok {

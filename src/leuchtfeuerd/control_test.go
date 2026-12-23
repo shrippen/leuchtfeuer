@@ -165,3 +165,29 @@ func TestControlDiscovery(t *testing.T) {
 		t.Fatalf("%v", got)
 	}
 }
+
+// Ältere Bluetooth-Adresse: nimmt ihre fünf Befehle ohne Blick auf die gemeldeten Tasten und weist alles andere ab.
+func TestBluetoothControlAddress(t *testing.T) {
+	ta := newTestApp(t, "2026-10-01 10:00:00")
+	events := busEvents(ta)
+	post := func(action string) *httptest.ResponseRecorder {
+		body := strings.NewReader(`{"action":"` + action + `"}`)
+		return ta.apiPost((*webServer).bluetoothRoutes, "/api/bluetooth/control", body)
+	}
+
+	for _, action := range []string{"play", "pause", "stop", "next", "previous"} {
+		r := post(action)
+		if r.Code != 200 || strings.TrimSpace(r.Body.String()) != `{"ok":true}` || len(events) != 1 {
+			t.Fatalf("%s: %d %s, %d Ereignisse", action, r.Code, r.Body.String(), len(events))
+		}
+		if e := <-events; e.Name != "bt-control" || e.Data.(map[string]string)["action"] != action {
+			t.Fatalf("%s: %+v", action, e)
+		}
+	}
+	for _, action := range []string{"", "toggle"} {
+		r := post(action)
+		if r.Code != 400 || !strings.Contains(r.Body.String(), "play, pause, stop, next") || len(events) != 0 {
+			t.Fatalf("%q: %d %s", action, r.Code, r.Body.String())
+		}
+	}
+}

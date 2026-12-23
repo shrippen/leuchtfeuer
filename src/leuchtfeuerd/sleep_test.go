@@ -104,3 +104,30 @@ func TestSleepFadesRadioOverAlarm(t *testing.T) {
 	}
 	wantVolume(t, ta, 30)
 }
+
+// Ein klingelnder Timer klingelt in voller Lautstärke weiter, wenn der Schlummertimer abläuft.
+func TestSleepKeepsTimerLoud(t *testing.T) {
+	ta := asleep(t, Alarm{})
+	ta.sch.ringTimer("Nudeln")
+	ta.vol.sets = nil
+	ta.sch.sleepNow()
+	if len(ta.vol.sets) > 0 || playing(ta) != "timer" {
+		t.Fatalf("Timer ausgeblendet: %v, spielt %q", ta.vol.sets, playing(ta))
+	}
+}
+
+// Klingelt der Timer mitten im Ausblenden, gilt gleich wieder die Lautstärke von vorher.
+func TestTimerEndsSleepFade(t *testing.T) {
+	ta := asleep(t, Alarm{})
+	ta.sch.sleepFade = 2
+	done := make(chan struct{})
+	go func() { ta.sch.sleepNow(); close(done) }()
+	time.Sleep(700 * time.Millisecond)
+	ta.sch.ringTimer("Nudeln")
+	wantVolume(t, ta, 30)
+	<-done
+	wantVolume(t, ta, 30)
+	if playing(ta) != "timer" {
+		t.Fatalf("spielt %q", playing(ta))
+	}
+}

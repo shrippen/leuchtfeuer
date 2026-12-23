@@ -9,7 +9,7 @@ src/castrecv/main.go	handle	ccn=26 length=97
 src/leuchtfeuerd/access_test.go	TestSSHKeys	ccn=16
 src/leuchtfeuerd/app.go	Do	ccn=28
 src/leuchtfeuerd/auth.go	anonymous__0	ccn=22
-src/leuchtfeuerd/backup.go	restoreBackup	ccn=17
+src/leuchtfeuerd/backup.go	restoreBackup	ccn=16
 src/leuchtfeuerd/briefing_test.go	TestBriefingAlarmFlow	ccn=18
 src/leuchtfeuerd/briefing_test.go	TestBriefingBuild	ccn=26
 src/leuchtfeuerd/demo.go	runDemo	ccn=19 length=207
@@ -32,7 +32,6 @@ src/leuchtfeuerd/update_test.go	TestEqEffectiveAndEncode	ccn=23
 src/leuchtfeuerd/viz.go	step	ccn=16
 src/leuchtfeuerd/voice.go	serve	ccn=22 length=83
 src/leuchtfeuerd/voice_test.go	TestVoiceSatellite	ccn=25 length=117
-src/leuchtfeuerd/web/pages/alarms.js	alarmCard	ccn=17
 src/leuchtfeuerd/web/pages/briefing.js	briefItemHTML	ccn=26
 src/leuchtfeuerd/web/pages/ha.js	viewHA	ccn=18
 src/leuchtfeuerd/web/pages/overview.js	fillOverview	ccn=34

@@ -169,7 +169,7 @@ func (m *outputMgr) testDevice(c soundCard) (string, []string, error) {
 		return "leuchtfeuer_sink", nil, nil
 	}
 	conf := filepath.Join(runDir, "leuchtfeuer-test.conf")
-	if err := writeFileAtomic(conf, []byte(dmixPCM(testPCM, testIPCKey, c.ID, c.Dev))); err != nil {
+	if err := writeFileAtomic(conf, []byte(dmixPCM(testPCM, testIPCKey, c.ID, c.Dev)), permShared); err != nil {
 		return "", nil, err
 	}
 	return testPCM, []string{"ALSA_CONFIG_PATH=" + envOr("ALSA_CONFIG_PATH", alsaBase) + ":" + conf}, nil

@@ -1,15 +1,11 @@
 package main
 
-import "time"
-
 // Klingeln: Der Signalton von Wecker und Timer beginnt neu, solange er gebraucht wird (Ausgabe gewechselt,
 // Bluetooth-Lautsprecher weg oder noch nicht verbunden). Geprüft wird jede Sekunde (sched.go, tick).
 //
 //	Player leer                -> Ton neu starten
 //	Timer oder Briefing        -> warten, danach klingelt der Wecker weiter
 //	andere Wiedergabe (Radio)  -> von Hand gewählt, ersetzt den Ton endgültig
-
-const timerRingFor = time.Minute
 
 // alarmSound: womit der Wecker klingelt.
 type alarmSound int
@@ -126,59 +122,6 @@ func (s *scheduler) dropAlarmSound(r *alarmRun) {
 	s.mu.Lock()
 	r.sound = soundReplaced
 	s.mu.Unlock()
-}
-
-func (s *scheduler) ringTimer(name string) {
-	s.mu.Lock()
-	s.timerRing, s.timerUntil = name, s.app.clock().Add(timerRingFor)
-	s.mu.Unlock()
-	s.playTimerTone(name)
-}
-
-func (s *scheduler) playTimerTone(name string) {
-	s.startTone("timer", name, toneTimer, func() bool {
-		s.mu.Lock()
-		defer s.mu.Unlock()
-		return !s.timerUntil.IsZero()
-	})
-}
-
-func (s *scheduler) checkTimerTone() {
-	s.mu.Lock()
-	name, until := s.timerRing, s.timerUntil
-	s.mu.Unlock()
-	if until.IsZero() {
-		return
-	}
-	kind, _, _, _ := s.app.pl.Info()
-	over := !s.app.clock().Before(until)
-	switch {
-	case over && (kind == "" || kind == "timer"):
-		s.DismissTimer()
-	case kind == "":
-		s.playTimerTone(name)
-	case kind != "timer":
-		s.mu.Lock()
-		s.timerUntil = time.Time{}
-		s.mu.Unlock()
-	}
-}
-
-// DismissTimer beendet einen klingelnden Timer.
-func (s *scheduler) DismissTimer() bool {
-	s.mu.Lock()
-	ringing := !s.timerUntil.IsZero()
-	s.timerUntil = time.Time{}
-	s.mu.Unlock()
-	kind, _, _, _ := s.app.pl.Info()
-	if kind == "timer" {
-		s.app.pl.Stop()
-	}
-	if !ringing && kind != "timer" {
-		return false
-	}
-	s.app.led.Off()
-	return true
 }
 
 // StopPlayback ist „Stopp“ in der Wiedergabe: Klingelt es, enden Wecker oder Timer, sonst Briefing und Player.

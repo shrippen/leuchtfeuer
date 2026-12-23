@@ -210,8 +210,10 @@ func (w *webServer) newMux() *http.ServeMux {
 	})
 	mux.HandleFunc("/metrics", w.metrics)
 	for _, add := range []func(*http.ServeMux){
-		w.playRoutes, w.playerRoutes, w.actionRoutes, w.soundRoutes, w.measureRoutes, w.briefingRoutes, w.optionRoutes,
-		w.peerRoutes, w.accessRoutes, w.deviceRoutes, w.outputRoutes, w.sendspinRoutes, w.cmdRoutes, w.backupRoutes, w.updateRoutes,
+		w.volumeRoutes, w.radioRoutes, w.alarmRoutes, w.timerRoutes, w.playerRoutes, w.actionRoutes,
+		w.soundRoutes, w.measureRoutes, w.briefingRoutes, w.optionRoutes, w.peerRoutes, w.accessRoutes, w.deviceRoutes,
+		w.wifiRoutes, w.bluetoothRoutes,
+		w.outputRoutes, w.sendspinRoutes, w.announceRoutes, w.backupRoutes, w.updateRoutes,
 		w.groupRoutes,
 	} {
 		add(mux)
@@ -254,84 +256,10 @@ func getRoute(mux *http.ServeMux) func(string, func(*http.Request) (any, error))
 	}
 }
 
-// playRoutes: Wiedergabe: Lautstärke, Webradio, Wecker.
-func (w *webServer) playRoutes(mux *http.ServeMux) {
-	a := w.app
-	post, getJ := postRoute(mux), getRoute(mux)
-	post("/api/volume", func(r *http.Request) error {
-		var v struct {
-			Volume *int `json:"volume"`
-			Delta  *int `json:"delta"`
-		}
-		if err := decode(r, &v); err != nil {
-			return err
-		}
-		if v.Volume != nil {
-			return a.vol.SetVolume(*v.Volume)
-		}
-		if v.Delta != nil {
-			return a.vol.Adjust(*v.Delta)
-		}
-		return errText("volume oder delta nötig", "volume or delta needed")
-	})
-	post("/api/mute", func(r *http.Request) error {
-		var v struct {
-			Muted bool `json:"muted"`
-		}
-		if err := decode(r, &v); err != nil {
-			return err
-		}
-		return a.vol.SetMute(v.Muted)
-	})
-	post("/api/radio/play", func(r *http.Request) error {
-		var v struct {
-			Index int `json:"index"`
-		}
-		if err := decode(r, &v); err != nil {
-			return err
-		}
-		return a.RadioPlay(v.Index)
-	})
-	post("/api/radio/url", func(r *http.Request) error { // beliebigen Stream als Webradio (Home Assistant, Sendersuche)
-		var v struct{ Name, URL, UUID string }
-		if err := decode(r, &v); err != nil {
-			return err
-		}
-		return a.PlayStream(v.Name, v.URL, v.UUID)
-	})
-	post("/api/radio/stop", func(r *http.Request) error { a.sch.StopPlayback(); return nil })
-	post("/api/alarm/stop", func(r *http.Request) error { return a.Do("alarm_stop") })
-	post("/api/alarm/snooze", func(r *http.Request) error { return a.Do("alarm_snooze") })
-	// Sendersuche
-	getJ("/api/radio/search", func(r *http.Request) (any, error) {
-		return a.rb.Search(r.URL.Query().Get("q"), r.URL.Query().Get("country"))
-	})
-}
-
-// actionRoutes: Timer, benannte Aktionen, Bluetooth-Kopplung, Dienste neu starten.
+// actionRoutes: benannte Aktionen, Dienste neu starten.
 func (w *webServer) actionRoutes(mux *http.ServeMux) {
 	a := w.app
 	post := postRoute(mux)
-	post("/api/timers", func(r *http.Request) error {
-		var v struct {
-			Name    string `json:"name"`
-			Seconds int    `json:"seconds"`
-		}
-		if err := decode(r, &v); err != nil {
-			return err
-		}
-		return a.sch.AddTimer(v.Name, v.Seconds)
-	})
-	post("/api/timers/cancel", func(r *http.Request) error {
-		var v struct {
-			ID string `json:"id"`
-		}
-		if err := decode(r, &v); err != nil {
-			return err
-		}
-		a.sch.CancelTimer(v.ID)
-		return nil
-	})
 	post("/api/action", func(r *http.Request) error {
 		var v struct {
 			Action string `json:"action"`
@@ -340,15 +268,6 @@ func (w *webServer) actionRoutes(mux *http.ServeMux) {
 			return err
 		}
 		return a.Do(v.Action)
-	})
-	post("/api/bluetooth/pairing", func(r *http.Request) error {
-		var v struct {
-			Action string `json:"action"`
-		}
-		if err := decode(r, &v); err != nil {
-			return err
-		}
-		return a.Pair(v.Action)
 	})
 	post("/api/services/restart", func(r *http.Request) error {
 		var v struct {
@@ -390,7 +309,7 @@ func (w *webServer) optionRoutes(mux *http.ServeMux) {
 	})
 }
 
-// deviceRoutes: Protokolle, WLAN, LED, Ereignisse, Dienstgruppen.
+// deviceRoutes: Protokolle, LED, Ereignisse, Dienstgruppen.
 func (w *webServer) deviceRoutes(mux *http.ServeMux) {
 	a := w.app
 	post := postRoute(mux)
@@ -410,16 +329,6 @@ func (w *webServer) deviceRoutes(mux *http.ServeMux) {
 		}
 		writeJSON(rw, map[string]string{"log": t})
 	})
-	mux.HandleFunc("/api/wifi/scan", func(rw http.ResponseWriter, r *http.Request) { writeJSON(rw, a.wifi.Scan()) })
-	post("/api/wifi/roam", func(r *http.Request) error {
-		var v struct {
-			BSSID string `json:"bssid"`
-		}
-		if err := decode(r, &v); err != nil {
-			return err
-		}
-		return a.wifi.RoamTo(v.BSSID)
-	})
 	mux.HandleFunc("/api/led/test", func(rw http.ResponseWriter, r *http.Request) {
 		a.led.Animate("success", false)
 		writeJSON(rw, map[string]bool{"ok": true})
@@ -427,90 +336,12 @@ func (w *webServer) deviceRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("/api/events", w.events)
 	// Ausgabe der Tonkette (output.go)
 	post("/api/services/group", func(r *http.Request) error {
-		var v struct {
-			Group   string `json:"group"`
-			Enabled bool   `json:"enabled"`
-		}
+		var v groupChange
 		if err := decode(r, &v); err != nil {
 			return err
 		}
-		if err := setGroup(a.cfg, v.Group, v.Enabled); err != nil {
-			return err
-		}
-		a.emit("settings", nil)
-		return nil
+		return a.switchGroup(v)
 	})
-}
-
-// cmdRoutes: Durchsage, Einschlafen, Wecker überspringen, Bluetooth-Steuerung.
-func (w *webServer) cmdRoutes(mux *http.ServeMux) {
-	a := w.app
-	post := postRoute(mux)
-	mux.HandleFunc("/api/announce", w.announce)
-	post("/api/sleep", func(r *http.Request) error {
-		var v struct {
-			Minutes int `json:"minutes"`
-		}
-		if err := decode(r, &v); err != nil {
-			return err
-		}
-		a.sch.SetSleep(v.Minutes)
-		return nil
-	})
-	post("/api/alarms/skip", func(r *http.Request) error {
-		var v struct {
-			ID   string `json:"id"`
-			Skip bool   `json:"skip"`
-		}
-		if err := decode(r, &v); err != nil {
-			return err
-		}
-		_, err := a.sch.SkipNext(v.ID, v.Skip)
-		return err
-	})
-	post("/api/alarms/move", func(r *http.Request) error {
-		var v struct {
-			ID      string `json:"id"`
-			Minutes int    `json:"minutes"`
-		}
-		if err := decode(r, &v); err != nil {
-			return err
-		}
-		return a.sch.MoveNext(v.ID, v.Minutes)
-	})
-	post("/api/bluetooth/control", func(r *http.Request) error {
-		var v struct {
-			Action string `json:"action"`
-		}
-		if err := decode(r, &v); err != nil {
-			return err
-		}
-		switch v.Action {
-		case "play", "pause", "stop", "next", "previous":
-			a.bus.Publish("bt-control", map[string]string{"action": v.Action})
-			return nil
-		}
-		return errText("play, pause, stop, next oder previous", "play, pause, stop, next or previous")
-	})
-}
-
-// announce antwortet {"ok":true,"failed":[…]}: failed nennt Lautsprecher, die die Durchsage nicht erreicht hat.
-func (w *webServer) announce(rw http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodPost {
-		http.Error(rw, "POST nötig", http.StatusMethodNotAllowed)
-		return
-	}
-	var v announceReq
-	if err := decode(r, &v); err != nil {
-		fail(rw, 400, err)
-		return
-	}
-	failed, err := w.app.ann.Send(v)
-	if err != nil {
-		fail(rw, 400, err)
-		return
-	}
-	writeJSON(rw, map[string]any{"ok": true, "failed": failed})
 }
 
 // events: Server-Sent Events statt Abfrage alle 2 s. Bei jeder Änderung (Lautstärke, Quelle, Wecker, Einstellungen ...)
