@@ -38,7 +38,7 @@ step "ELF: schwache Versionsanforderung" sh tests/elf_weak_test.sh
 if command -v curl >/dev/null && command -v cc >/dev/null; then
   step "Zielgerät generic (Ende zu Ende)" sh tests/generic_e2e.sh
 fi
-step "Shell-Syntax" sh -c 'for f in device/leuchtfeuer/*.sh device/leuchtfeuer/services/*.sh targets/*/*.sh targets/*/services/*.sh targets/*/modules/*/services/*.sh targets/*/modules/*/bin/*; do sh -n "$f" || exit 1; done; for f in *.sh scripts/*.sh tools/*.sh tests/*.sh; do bash -n "$f" || exit 1; done'
+step "Shell-Syntax" sh -c 'for f in device/leuchtfeuer/*.sh device/leuchtfeuer/services/*.sh targets/*/*.sh targets/*/services/*.sh targets/*/modules/*/services/*.sh targets/*/modules/*/bin/*; do sh -n "$f" || exit 1; done; for f in *.sh scripts/*.sh tools/*.sh tools/experiments/*.sh tests/*.sh; do bash -n "$f" || exit 1; done'
 if command -v shellcheck >/dev/null; then
   step "shellcheck (Gerät, POSIX sh)" shellcheck -s sh -S warning -e SC3043 device/leuchtfeuer/*.sh device/leuchtfeuer/services/*.sh targets/*/target.sh targets/*/boot.sh targets/*/setup.sh docs/get.sh targets/*/services/*.sh targets/*/modules/*/services/*.sh targets/*/modules/*/bin/*
 fi
@@ -53,6 +53,7 @@ step "Neuzeichnen ohne Fokusverlust" node tests/redraw_test.js
 step "Weckzeiten in Worten" node tests/alarmtext_test.js
 step "Löschen, Rückgängig, Verschieben" node tests/lists_test.js
 step "Reihenfolge der Wecker beim Speichern" node tests/alarmorder_test.js
+if python3 -c "import numpy" 2>/dev/null; then step "Versuche: Auswertung des Versatzes" python3 tools/experiments/measure.py selftest; else echo "-- Versuche: übersprungen, numpy fehlt"; fi
 step "Home-Assistant-Integration" sh tests/homeassistant/run.sh
 # HACS liest die Version aus manifest.json: sie muss die neueste Version in CHANGELOG.md sein.
 step "manifest.json-Version = CHANGELOG" sh -c 'm=$(sed -n "s/.*\"version\": *\"\([^\"]*\)\".*/\1/p" custom_components/leuchtfeuer/manifest.json); c=$(sed -n "s/^## \[\([0-9][0-9.]*\)\].*/\1/p" CHANGELOG.md | head -n1); [ -n "$m" ] && [ "$m" = "$c" ] || { echo "manifest.json $m, CHANGELOG.md $c"; exit 1; }'
