@@ -324,6 +324,9 @@ func securityHeaders(h http.Header) {
 	h.Set("Permissions-Policy", "microphone=(self), geolocation=(self), camera=()")
 }
 
+// publicFiles: die Dateien der Anmeldeseite, ohne Sitzung abrufbar (dazu kante/).
+var publicFiles = map[string]bool{"/login.html": true, "/login.js": true, "/lang.js": true, "/favicon.svg": true, "/app.css": true}
+
 // auth lässt nur die Anmeldeseite samt Gestaltung ohne Sitzung durch; die API antwortet mit 401, Seiten leiten um.
 // API-Schlüssel (Authorization: Bearer) gelten nur für /api/ und /metrics, nicht für die Zugangsverwaltung.
 func (w *webServer) auth(next http.Handler) http.Handler {
@@ -360,7 +363,7 @@ func (w *webServer) auth(next http.Handler) http.Handler {
 		case p == "/api/logout":
 			w.login.logout(rw, r)
 			return
-		case p == "/login.html" || p == "/login.js" || p == "/favicon.svg" || p == "/app.css" || strings.HasPrefix(p, "/kante/"):
+		case publicFiles[p] || strings.HasPrefix(p, "/kante/"):
 			next.ServeHTTP(rw, r)
 			return
 		case w.login.valid(r):

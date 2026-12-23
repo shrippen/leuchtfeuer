@@ -1,5 +1,5 @@
 #!/bin/sh
-# title: Bluetooth-Agent
+# title: Bluetooth-Agent / Bluetooth agent
 # group: bluetooth
 # process: btagent
 # ports:

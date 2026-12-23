@@ -44,7 +44,7 @@ function warnHTML() {
   const spotifyOn = (S.sys.services || []).some(v => v.group === 'spotify' && v.enabled);
   if (spotifyOn && S.spotify === 'account') w.push(T('Spotify probably does not allow this account on this speaker: it refused three tracks in a row. Leuchtfeuer cannot change that. Use AirPlay or Bluetooth instead.', 'Spotify lässt dieses Konto hier vermutlich nicht zu: Drei Titel nacheinander wurden abgelehnt. Daran kann Leuchtfeuer nichts ändern. Auswege: AirPlay oder Bluetooth.'));
   if (spotifyOn && S.spotify === 'service') w.push(T('The Spotify service was disrupted at sign-in. Try again later.', 'Der Spotify-Dienst war beim Anmelden gestört. Später noch einmal versuchen.'));
-  if (bad.length) w.push(T('Keeps failing: ', 'Fällt wiederholt aus: ') + bad.map(v => esc(v.title)).join(', '));
+  if (bad.length) w.push(T('Keeps failing: ', 'Fällt wiederholt aus: ') + bad.map(v => esc(errMsg(v.title))).join(', '));
   (CFG.settings.alarms || []).filter(a => a.enabled && stationGone(a.source)).forEach(a => w.push(T(`The station of the alarm “${esc(a.name)}” was deleted; it rings with the beeps. See Alarms & timers.`, `Der Sender des Weckers „${esc(a.name)}“ wurde gelöscht; er klingelt mit dem Signalton. Siehe Wecker & Timer.`)));
   return w.map(x => `<div class="callout callout-warn" style="margin-bottom:1rem">${x}</div>`).join('');
 }
@@ -89,9 +89,11 @@ function alarmBoxHTML(al) {
       <div class="row"><button class="btn btn-accent btn-sm" id="a-stop">${ico('stop')}${T('Stop', 'Stopp')}</button>
       ${al.state === 'ringing' ? `<button class="btn btn-outline btn-sm" id="a-snooze">${ico('snooze')}${T('Snooze', 'Schlummern')}</button>` : ''}</div>` : '';
 }
+// Arten des Players, deren Namen der Dienst nur deutsch kennt
+const PLAYER_NAMES = { preview: ['Preview', 'Hörprobe'], measure: ['Room measurement', 'Raummessung'] };
 // laufendes Radio, sonst die Favoriten
 function playingHTML(pl) {
-  return pl.kind ? `<p class="mono">${T('Now playing', 'Läuft')}: <b class="muted">${esc(pl.name)}</b> ${pl.title ? '— ' + esc(pl.title) : ''}<br><span class="small">${stateLabel(pl.state)}</span></p>
+  return pl.kind ? `<p class="mono">${T('Now playing', 'Läuft')}: <b class="muted">${PLAYER_NAMES[pl.kind] ? T(...PLAYER_NAMES[pl.kind]) : esc(pl.name)}</b> ${pl.title ? '— ' + esc(pl.title) : ''}<br><span class="small">${stateLabel(pl.state)}</span></p>
       <button class="btn btn-outline btn-sm" id="p-stop">${ico('stop')}${T('Stop', 'Stopp')}</button>` :
       `<p>${T('Sources play through the speaker: Spotify, UPnP/DLNA, Cast, AirPlay, Bluetooth, Sendspin. Web radio, alarms and timers start from here.', 'Quellen spielen über den Lautsprecher: Spotify, UPnP/DLNA, Cast, AirPlay, Bluetooth, Sendspin. Webradio, Wecker und Timer starten hier.')}</p>
       ${CFG.settings.radio.length ? `<div class="chips">${CFG.settings.radio.slice(0, 5).map(r => `<button class="chip is-filter" data-fav="${esc(r.id)}">${ico('play')}${esc(r.name)}</button>`).join('')}</div>` : `<p><a href="#/radio">${T('Add web radio stations', 'Webradio-Sender hinzufügen')}</a></p>`}`;
@@ -149,7 +151,7 @@ function btHTML(s) {
     ${s.btMode === 'always' ? '' : `<button class="btn btn-outline btn-sm" id="bt-toggle">${ico('bt')}${bt.open ? T('Close pairing', 'Kopplung schließen') : T('Open pairing (2 min)', 'Kopplung öffnen (2 Min.)')}</button>`}`;
 }
 function svcHTML(s) {
-  return (s.sys.services || []).filter(v => v.enabled).map(v => `<div class="status" data-state="${v.failing ? 'bad' : v.running ? 'ok' : 'off'}"><span class="name">${esc(v.title)}</span><span class="row">${v.missing ? T('not installed', 'nicht installiert') : v.failing ? T(`keeps failing, retry in ${v.waitSecs} s`, `fällt aus, neuer Versuch in ${v.waitSecs} s`) : v.running ? T('running', 'läuft') : T('not running', 'läuft nicht')}</span></div>`).join('') +
+  return (s.sys.services || []).filter(v => v.enabled).map(v => `<div class="status" data-state="${v.failing ? 'bad' : v.running ? 'ok' : 'off'}"><span class="name">${esc(errMsg(v.title))}</span><span class="row">${v.missing ? T('not installed', 'nicht installiert') : v.failing ? T(`keeps failing, retry in ${v.waitSecs} s`, `fällt aus, neuer Versuch in ${v.waitSecs} s`) : v.running ? T('running', 'läuft') : T('not running', 'läuft nicht')}</span></div>`).join('') +
     (!(s.device && s.device.link) ? '' : `<div class="status" data-state="${s.device.linkOK ? 'ok' : 'bad'}"><span class="name">${esc(s.device.link)}</span><span class="row">${s.device.linkOK ? T('connected', 'verbunden') : T('not connected', 'nicht verbunden')}</span></div>`);
 }
 function fillOverview() {

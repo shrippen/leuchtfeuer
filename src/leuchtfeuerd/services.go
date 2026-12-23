@@ -2,6 +2,7 @@ package main
 
 import (
 	"bufio"
+	"errors"
 	"os"
 	"path/filepath"
 	"sort"
@@ -213,14 +214,24 @@ func (a *app) switchGroup(c groupChange) error {
 	return nil
 }
 
+// titleErr: ein Dienstname als Argument einer Meldung; "de / en" gibt jeder Sprache ihren Teil.
+func titleErr(title string) error {
+	p := strings.Split(title, langSep)
+	if len(p) != 2 {
+		return errors.New(title)
+	}
+	return &biErr{de: p[0], en: p[1]}
+}
+
 // restartService beendet den Dienst; der Hook startet ihn innerhalb von 30 s neu (ohne das als Ausfall zu zählen).
 func restartService(name string) error {
-	if _, ok := serviceByName(name); !ok {
+	d, ok := serviceByName(name)
+	if !ok {
 		return errText("unbekannter Dienst", "unknown service")
 	}
 	pid := readPid(name)
 	if !pidAlive(pid) {
-		return errText("Dienst läuft nicht (kein PID)", "service is not running (no PID)")
+		return errText("%s läuft nicht (kein PID)", "%s is not running (no PID)", titleErr(d.Title))
 	}
 	os.WriteFile(filepath.Join(runDir, "leuchtfeuer-svc-"+name+".expected"), nil, 0o644)
 	return syscall.Kill(pid, syscall.SIGTERM)

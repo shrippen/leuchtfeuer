@@ -293,7 +293,7 @@ const restartSvcs = () => (S.sys.services || []).filter(v => v.running && (v.use
 function renderRestart() {
   const box = $('#restart'), list = needRestart.length ? restartSvcs() : [];
   if (!list.length) { box.innerHTML = ''; return; }
-  box.innerHTML = `<div class="callout callout-warn"><b>${T('Restart needed', 'Neustart nötig')}:</b> ${T('the change applies after restarting', 'die Änderung gilt nach dem Neustart von')} ${list.map(v => esc(v.title)).join(', ')}.
+  box.innerHTML = `<div class="callout callout-warn"><b>${T('Restart needed', 'Neustart nötig')}:</b> ${T('the change applies after restarting', 'die Änderung gilt nach dem Neustart von')} ${list.map(v => esc(errMsg(v.title))).join(', ')}.
     <div class="row" style="margin-top:.6rem"><button class="btn btn-accent btn-sm" id="rs-go">${ico('restart')}${T('Restart now', 'Jetzt neu starten')}</button><button class="btn btn-quiet btn-sm" id="rs-later">${T('Later', 'Später')}</button></div></div>`;
   $('#rs-go').onclick = () => act(async () => { for (const v of list) await api('/api/services/restart', 'POST', { name: v.name }); needRestart = []; renderRestart(); }, tt('Restarting, back within 30 s', 'Startet neu, in 30 s wieder da'));
   $('#rs-later').onclick = () => { needRestart = []; renderRestart(); };

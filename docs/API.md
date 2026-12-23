@@ -56,8 +56,8 @@ curl -H "Authorization: Bearer $KEY" -H 'Content-Type: application/json' -d '{"v
 | `sleepSecs` | time left on the sleep timer, 0 = off |
 | `quiet` | quiet hours apply right now |
 | `group` | group of this speaker `{role ""\|"lead"\|"member", leader, members [name]}`; `members` only on the leading speaker |
-| `wifi` | `{ssid, bssid, freq, rssi, linkMbps, gateway, lossPct, rttMs, good, log[]}` |
-| `sys` | `{tempC, uptimeSecs, load1, memTotalMB, memFreeMB, dataFreeMB, dataSizeMB, services[]}`; each service is `{name, title, group, process, ports, requires, running, enabled, missing, fails, restarts, waitSecs, failing}`; `missing`: a program from `requires` is not installed |
+| `wifi` | `{ssid, bssid, freq, rssi, linkMbps, gateway, lossPct, rttMs, good, log[]}`; each `log` entry is `"hh:mm:ss German / hh:mm:ss English"` |
+| `sys` | `{tempC, uptimeSecs, load1, memTotalMB, memFreeMB, dataFreeMB, dataSizeMB, services[]}`; each service is `{name, title, group, process, ports, requires, running, enabled, missing, fails, restarts, waitSecs, failing}`; `missing`: a program from `requires` is not installed; `title` may be `"German / English"` |
 | `bluetooth`, `btMode` | pairing window `{open, until}`; `button` or `always` |
 | `clock` | `{offsetMs, checked, server, lastSync, synced, error, noNtpTool}` |
 | `update` | `{current, latest, available, keySet, busy, pending, rolledBack, message, newVersion, newUrl, noticeLocked, offerKey, offerKeyId}`; `newVersion`/`newUrl`: update hint, empty when none, dismissed or off; `noticeLocked`: switched off by `LEUCHTFEUER_UPDATE_CHECK=0`; `offerKey`/`offerKeyId`: key of the installed package and its fingerprint, only while no `UPDATE_PUBKEY` is set |
@@ -277,8 +277,8 @@ Further helpers for the settings:
 
 ## Backup, update
 
-- `GET /api/backup`: download the backup, tar.gz with secrets. Session only.
-- `GET /api/diag`: diagnostics package without secrets.
+- `GET /api/backup`: download the backup, tar.gz with secrets. Session only. `?lang=en` gives the file an English name.
+- `GET /api/diag`: diagnostics package without secrets. `?lang=en` as above.
 - `POST /api/restore`: upload a backup (tar.gz body). Session only.
 - `GET /api/update`: check for a new version.
 - `POST /api/update/install`: install it.
