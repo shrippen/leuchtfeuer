@@ -85,6 +85,12 @@ func checkNewPassword(pw string) error {
 	return nil
 }
 
+// errNoPassword nennt den Befehl, der auf diesem Gerät ein Passwort setzt.
+func errNoPassword() error {
+	cmd := strings.ReplaceAll(hw.PasswordCmd, "{dir}", dataDir)
+	return errText("Kein Passwort gesetzt, die Anmeldung ist gesperrt. Setzen: %s", "No password set, sign-in is locked. Set one: %s", cmd)
+}
+
 // storePassword hasht und schreibt WEB_PASSWORD_HASH; ein altes Klartext-Passwort wird entfernt.
 func storePassword(cfg *shellConfig, pw string) (string, error) {
 	h := hashPassword(pw)
@@ -275,16 +281,19 @@ func (l *loginState) login(rw http.ResponseWriter, r *http.Request) {
 		fail(rw, 400, err)
 		return
 	}
+	l.mu.Lock()
+	hash := l.hash
+	l.mu.Unlock()
+	if hash == "" { // nichts zu erraten, also auch kein Versuch
+		fail(rw, http.StatusForbidden, errNoPassword())
+		return
+	}
 	key := lockKey(r)
 	if left := l.attempt(key); left > 0 {
 		wait := int(left.Seconds()) + 1
 		fail(rw, http.StatusTooManyRequests, errText("zu viele Versuche, bitte %d s warten", "too many attempts, wait %d s", wait))
 		return
 	}
-	l.mu.Lock()
-	hash := l.hash
-	l.mu.Unlock()
-
 	if !verifyPassword(v.Password, hash) {
 		l.wait(time.Second)
 		fail(rw, http.StatusUnauthorized, errText("falsches Passwort", "wrong password"))

@@ -84,7 +84,8 @@ sudo sh lf/setup.sh --name Kitchen --password 'your web password'
 
 `setup.sh` installs to `/opt/leuchtfeuer` (`--dir` changes it), writes the settings file `config` (web interface on port
 8080, `--port` changes it; time zone from the system) and enables `leuchtfeuer.service`. Without `--password` it creates a
-password and writes it to `/opt/leuchtfeuer/log/leuchtfeuerd.log`.
+password and shows it once in the terminal. If you forgot it, or `setup.sh` ran without a terminal:
+`sudo sh /opt/leuchtfeuer/setup.sh --password 'new password'` (at least 6 characters).
 
 ## 3. Receivers
 
