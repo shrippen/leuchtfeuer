@@ -82,6 +82,12 @@ ok(!visible.includes('dial tcp') && visible.includes('No answer in time'), 'Laut
 ok(/title="[^"]*dial tcp/.test(peer), 'Lautsprecher: technische Meldung im title');
 
 // Q1-16: gescheiterte Gruppe
+// Jede Schrift, die Kante nennt, ist dabei; Spectral gehört zu Kante Gold und kommt hier nicht vor
+const kante = path.join(__dirname, '../src/leuchtfeuerd/web/kante');
+const fonts = [...fs.readFileSync(path.join(kante, 'fonts.css'), 'utf8').matchAll(/url\("(fonts\/[^"]+)"\)/g)].map(m => m[1]).filter(f => !f.includes('Spectral'));
+const missing = fonts.filter(f => !fs.existsSync(path.join(kante, f)));
+ok(fonts.length && !missing.length, 'Schriften sind vollständig' + (missing.length ? ', es fehlen: ' + missing.join(' ') : ''));
+
 (async () => {
   replies = { '/api/group/create': { error: 'Gruppe geht nicht / group failed' }, '/api/peers': { peers: [{ url: 'u', name: 'B', online: true }], found: [] }, '/api/group': { canJoin: true } };
   const chip = Object.assign(node(), { dataset: { i: '0' } }), create = node(), box = node(), toasts = node();
