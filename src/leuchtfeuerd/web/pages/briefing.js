@@ -39,8 +39,11 @@ const CALHELP = {
   icloud: ['Apple iCloud', 'iCloud calendar > share icon beside the calendar > "Public calendar" > copy the webcal:// link.', 'iCloud-Kalender > Teilen-Symbol neben dem Kalender > „Öffentlicher Kalender“ > webcal://-Link kopieren.'],
   waste: [['Waste collection', 'Abfuhrkalender'], 'Most towns offer the collection dates as an .ics file or a subscription link on their waste website (look for "iCal", "Kalender abonnieren").', 'Die meisten Städte bieten die Abfuhrtermine als .ics-Datei oder Abo-Link auf ihrer Abfall-Seite an (nach „iCal“ oder „Kalender abonnieren“ suchen).'],
 };
+// Der Entwurf beginnt mit dem Gespeicherten; nach dem Speichern wieder, denn die Seite bleibt stehen
+const savedBriefing = () => JSON.parse(JSON.stringify(CFG.settings.briefing));
+
 function viewBriefing() {
-  const B = draft.briefing || (draft.briefing = JSON.parse(JSON.stringify(CFG.settings.briefing)));
+  const B = draft.briefing || (draft.briefing = savedBriefing());
   const H = CFG.settings.homeAssistant || {};
   const radios = CFG.settings.radio;
   return `<div class="grid">
@@ -94,7 +97,7 @@ function bindBriefing() {
   bindSw($('#view')); bindSeg($('#view'));
   const keep = () => collectBriefing();
   $('#bi-add').onclick = () => { keep(); markDirtyIds(['bi-save']); const t = $('#bi-new').value; draft.briefing.items.push({ type: t, on: true, name: t === 'calendar' ? tt('Calendar', 'Kalender') : '', url: t === 'podcast' ? CFG.podcasts[0].url : '', days: 0, text: '', region: 0 }); dirty = true; render(); };
-  const list = { get: () => (draft.briefing || {}).items, keep, box: '#bi-list', entry: 'data-bi2', saver: 'bi-save' };
+  const list = { get: () => draft.briefing.items, keep, box: '#bi-list', entry: 'data-bi2', saver: 'bi-save' };
   $$('[data-bdel2]').forEach(b => b.onclick = () => removeEntry(list, +b.dataset.bdel2, tt('Part', 'Baustein')));
   bindDrag($('#bi-list'), keep, () => draft.briefing.items, 'bi-save');
   $$('[data-calhelp]').forEach(b => b.onclick = () => { const h = CALHELP[b.dataset.k], p = $('#bi-calhelp-' + b.dataset.calhelp); p.innerHTML = T(h[1], h[2]); p.classList.remove('hidden'); $$(`[data-calhelp="${b.dataset.calhelp}"]`).forEach(x => x.setAttribute('aria-pressed', x === b)); });
@@ -118,9 +121,9 @@ function bindBriefing() {
   $$('[data-bmv]').forEach(b => b.onclick = () => moveEntry(list, +b.dataset.bmv, +b.dataset.d, 'data-bmv'));
   $$('.bi-pre').forEach(sel => sel.onchange = () => $('#bi-urlf-' + sel.dataset.i).classList.toggle('hidden', sel.value !== ''));
   $('#bi-tts').addEventListener('change', () => { const v = segVal('bi-tts'); $('#bi-tts-ha').classList.toggle('hidden', v !== 'ha'); $('#bi-tts-urlf').classList.toggle('hidden', v !== 'url'); });
-  const save = async () => { await api('/api/settings/briefing', 'PUT', keep()); delete draft.briefing; await loadCfg(); };
+  const save = async () => { await api('/api/settings/briefing', 'PUT', keep()); await loadCfg(); draft.briefing = savedBriefing(); };
   saver('bi-save', save, tt('Saved', 'Gespeichert'));
-  $('#bi-play').onclick = () => act(async () => { if (dirty) await save(); await api('/api/briefing/start', 'POST', {}); }, tt('Briefing starts', 'Briefing beginnt'));
+  $('#bi-play').onclick = () => act(async () => { if (dirtySavers.has('bi-save')) { await saveCard('bi-save'); } await api('/api/briefing/start', 'POST', {}); }, tt('Briefing starts', 'Briefing beginnt'));
   $('#bi-stop').onclick = () => act(() => api('/api/briefing/stop', 'POST', {}));
   const geo = async () => {
     const box = $('#bi-geo-list'); box.innerHTML = `<p>${T('Searching …', 'Suche läuft …')}</p>`;
@@ -135,7 +138,7 @@ function bindBriefing() {
   $('#bi-prev').onclick = async () => {
     const box = $('#bi-prev-list'); box.innerHTML = `<p>${T('Fetching …', 'Wird geholt …')}</p>`;
     try {
-      if (dirty) await save();
+      if (dirtySavers.has('bi-save')) { await saveCard('bi-save'); }
       const segs = await api('/api/briefing/preview');
       box.innerHTML = segs.map(x => `<div class="item"><div><div class="s">${esc(x.type)}</div><div class="t">${x.audio ? ico('play') + ' ' + esc(x.audio) : esc(x.text || '')}</div>${x.error ? `<div class="s">${esc(errMsg(x.error))}</div>` : ''}</div></div>`).join('') || `<p>${T('Nothing to say right now.', 'Gerade nichts zu sagen.')}</p>`;
     } catch (e) { box.innerHTML = ''; toast(e.message, 'error'); }

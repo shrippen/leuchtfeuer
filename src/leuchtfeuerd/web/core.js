@@ -214,8 +214,15 @@ function saver(id, fn, okMsg) {
   const b = $('#' + id); if (!b) return;
   b.classList.add('card-save');
   let said;
-  b.onclick = () => act(async () => { said = await fn(); dirtySavers.delete(id); showSavebar(); }, () => (said && said()) || okMsg);
+  b.onclick = () => act(async () => { said = await saveCard(id); }, () => (said && said()) || okMsg);
   SAVERS.push({ id, b, fn });
+}
+// Speichert eine Karte und nimmt sie aus der Leiste. Auch Knöpfe wie „Jetzt abspielen“, die vorher speichern, gehen hier durch.
+async function saveCard(id) {
+  const s = SAVERS.find(x => x.id === id);
+  const said = s && await s.fn();
+  dirtySavers.delete(id); showSavebar();
+  return said;
 }
 const scopesOf = b => b.dataset.scope ? $$(b.dataset.scope) : [b.closest('.card') || $('#view')];
 const currentSavers = () => SAVERS.map(s => s.id);
@@ -235,11 +242,7 @@ async function saveAll() {
   const btn = $('#sb-save'); btn.classList.add('is-busy');
   try {
     const said = [];
-    for (const id of [...dirtySavers]) {
-      const s = SAVERS.find(x => x.id === id);
-      if (s) said.push(await s.fn());
-      dirtySavers.delete(id);
-    }
+    for (const id of [...dirtySavers]) { said.push(await saveCard(id)); }
     dirty = false; draft = {}; await refresh(); render(); leaveSavebar(LEFT.SAVE);
     toast(said.filter(Boolean).map(f => f()).filter(Boolean).join(' ') || tt('Saved', 'Gespeichert'), 'ok');
   } catch (e) { toast(friendly(e.message), 'error'); }
