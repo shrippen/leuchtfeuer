@@ -47,7 +47,7 @@ async function loadCfg() { CFG = await api('/api/settings'); cfgSig = cfgSigOf(C
 async function pollCfg() {
   const c = await api('/api/settings'), sig = cfgSigOf(c);
   if (sig === cfgSig) return;
-  if (route !== 'overview' && (dirty || inFormFocus())) return; // später erneut versuchen
+  if (route !== 'overview' && (hasDraft() || inFormFocus())) return; // später erneut versuchen
   cfgSig = sig; CFG = c;
   if (route !== 'overview') { draft = {}; render(CHANGED.OUTSIDE); }
 }
