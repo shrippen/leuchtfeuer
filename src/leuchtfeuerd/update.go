@@ -290,7 +290,7 @@ func (a *app) startUpdate() error {
 		}
 		var pkg string
 		if err == nil {
-			setUpdateMsg(true, "lade "+info.Latest)
+			setUpdateMsg(true, errText("lade %s", "downloading %s", info.Latest).Error())
 			pkg, err = download(info.asset, filepath.Join(dataDir, ".update.tar.gz"))
 		}
 		var sig string
@@ -341,7 +341,7 @@ func download(url, dst string) (string, error) {
 
 // installPackage prüft, packt aus und übergibt an apply-update.sh (das leuchtfeuerd selbst neu startet).
 func (a *app) installPackage(pkg, sig, key string) error {
-	setUpdateMsg(true, "prüfe Signatur")
+	setUpdateMsg(true, errText("prüfe Signatur", "checking the signature").Error())
 	f, err := os.Open(pkg)
 	if err != nil {
 		return err
@@ -360,7 +360,7 @@ func (a *app) installPackage(pkg, sig, key string) error {
 	}
 	stage := filepath.Join(dataDir, ".stage-web")
 	os.RemoveAll(stage)
-	setUpdateMsg(true, "packe aus")
+	setUpdateMsg(true, errText("packe aus", "unpacking").Error())
 	f, err = os.Open(pkg)
 	if err != nil {
 		return err
@@ -375,7 +375,7 @@ func (a *app) installPackage(pkg, sig, key string) error {
 	if _, err := os.Stat(script); err != nil {
 		script = filepath.Join(dataDir, "apply-update.sh")
 	}
-	setUpdateMsg(true, fmt.Sprintf("setze %d Dateien in Kraft, Dienste starten neu", n))
+	setUpdateMsg(true, errText("setze %d Dateien in Kraft, Dienste starten neu", "applying %d files, services restart", n).Error())
 	logf("Update: %d Dateien, übergebe an %s", n, script)
 	cmd := exec.Command("sh", script, "apply", stage)
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true}

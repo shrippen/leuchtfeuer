@@ -1,5 +1,5 @@
 #!/bin/sh
-# title: Weboberfläche (leuchtfeuerd)
+# title: Weboberfläche (leuchtfeuerd) / Web interface (leuchtfeuerd)
 # group: core
 # process: leuchtfeuerd
 # ports:

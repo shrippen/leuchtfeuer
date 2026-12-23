@@ -69,13 +69,13 @@ calls the script once with `init` at start and never hands out leases. `boot.sh`
 - watches the services for 10 minutes after an update (`update-pending`) and rolls the update back when one keeps
   failing (see *Updates*).
 
-**Service header lines.** Each `services/<name>.sh` starts with `# title:`, `# group:` (spotify, upnp, cast, airplay,
-sendspin, bluetooth, tidal, snapcast, core), `# process:`, `# ports:` (`tcp 8009, udp 6001:6011`), `# requires:`
-(programs) and `# default: on|off`. Services inherit `LEUCHTFEUER_DIR`, `LEUCHTFEUER_RUN`, `LEUCHTFEUER_TARGET`,
-`LEUCHTFEUER_NAME` (default device name), `WIFI_IFACE`, `ALSA_CONFIG` and, on `generic`, `ALSA_CONFIG_PATH`.
-They are the one source for the hook (start, firewall), leuchtfeuerd (service list, switches, logs, source detection) and
-`scripts/verify-install.sh`. A group is switched with `SERVICE_<GROUP>="on|off"` in `config` (the web interface writes it;
-the old `AIRPLAY="off"` still works).
+**Service header lines.** Each `services/<name>.sh` starts with `# title:` (`German / English` where the names differ),
+`# group:` (spotify, upnp, cast, airplay, sendspin, bluetooth, tidal, snapcast, core), `# process:`, `# ports:` (`tcp
+8009, udp 6001:6011`), `# requires:` (programs) and `# default: on|off`. Services inherit `LEUCHTFEUER_DIR`,
+`LEUCHTFEUER_RUN`, `LEUCHTFEUER_TARGET`, `LEUCHTFEUER_NAME` (default device name), `WIFI_IFACE`, `ALSA_CONFIG` and, on
+`generic`, `ALSA_CONFIG_PATH`. They are the one source for the hook (start, firewall), leuchtfeuerd (service list,
+switches, logs, source detection) and `scripts/verify-install.sh`. A group is switched with `SERVICE_<GROUP>="on|off"`
+in `config` (the web interface writes it; the old `AIRPLAY="off"` still works).
 
 Emergency brake: a file `/data/leuchtfeuer/disable-hook` makes the hook do nothing.
 

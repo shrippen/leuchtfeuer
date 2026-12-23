@@ -7,7 +7,7 @@ const GROUPS = { spotify: 'Spotify Connect', upnp: 'UPnP/DLNA', cast: 'Cast', ai
 const updHTML = () => {
   const u = S.update || {};
   return `<p class="mono small">${T('Installed', 'Installiert')}: <b class="muted">${esc(u.current || CFG.version)}</b>${u.pending ? ' · ' + T('watching the new version (10 min)', 'neue Version unter Beobachtung (10 Min.)') : ''}</p>
-    ${u.rolledBack ? `<div class="callout callout-warn">${T('The last update was rolled back', 'Das letzte Update wurde zurückgenommen')}: ${esc(u.rolledBack)}</div>` : ''}
+    ${u.rolledBack ? `<div class="callout callout-warn">${T('The last update was rolled back', 'Das letzte Update wurde zurückgenommen')}: ${esc(u.rolledBack.replace('von Hand', tt('by hand', 'von Hand')))}</div>` : ''}
     ${u.busy || u.message ? `<p class="mono small">${esc(errMsg(u.message))}</p>` : ''}`;
 };
 // ohne Prüfschlüssel: den aus dem Paket zur Bestätigung anbieten (updatekey.go), sonst den Weg ohne ihn nennen
@@ -125,10 +125,10 @@ function viewSettings() {
   <div class="card" id="logcard"><h3 id="log-t">${T('Log', 'Protokoll')}</h3><div class="log" id="logbox">${tt('Choose a service.', 'Wähle einen Dienst.')}</div></div>`,
     maint: () => `<div class="card"><h3>${T('Back up and restore', 'Sichern und wiederherstellen')}</h3>
     <p>${T('The backup holds the settings, Bluetooth pairings, Spotify login and SSH keys. It contains secrets: keep it safe.', 'Die Sicherung enthält Einstellungen, Bluetooth-Kopplungen, Spotify-Anmeldung und SSH-Schlüssel. Sie enthält Geheimnisse: sicher aufbewahren.')}</p>
-    <div class="row"><a class="btn btn-outline btn-sm" href="/api/backup">${ico('down')}${T('Download backup', 'Sicherung herunterladen')}</a>
+    <div class="row"><a class="btn btn-outline btn-sm" href="/api/backup?lang=${tt('en', 'de')}">${ico('down')}${T('Download backup', 'Sicherung herunterladen')}</a>
       <label class="btn btn-outline btn-sm">${ico('up')}${T('Restore …', 'Wiederherstellen …')}<input type="file" id="b-file" accept=".gz,.tgz,application/gzip" hidden></label></div>
     <p>${T('For a bug report: status, settings without secrets and the logs.', 'Für einen Fehlerbericht: Status, Einstellungen ohne Geheimnisse und die Protokolle.')}</p>
-    <div class="row"><a class="btn btn-outline btn-sm" href="/api/diag">${ico('down')}${T('Diagnostics package', 'Diagnosepaket')}</a></div>
+    <div class="row"><a class="btn btn-outline btn-sm" href="/api/diag?lang=${tt('en', 'de')}">${ico('down')}${T('Diagnostics package', 'Diagnosepaket')}</a></div>
     <p>${T('Go through the first steps again (name, time zone, place, stations, Home Assistant).', 'Die ersten Schritte noch einmal durchgehen (Name, Zeitzone, Ort, Sender, Home Assistant).')}</p>
     <div class="row"><a class="btn btn-outline btn-sm" href="#/setup">${T('Start setup assistant', 'Einrichtungsassistent starten')}</a></div></div>
   <div class="card"><h3>${T('Update', 'Update')}</h3>
@@ -317,7 +317,7 @@ function svcListHTML() {
   const st = Object.fromEntries((S.sys.services || []).map(v => [v.name, v]));
   return [...CFG.services.map(d => d.name), 'hook'].map(n => {
     const v = st[n] || {};
-    const label = n === 'hook' ? T('Supervisor (hook)', 'Überwacher (Hook)') : esc(v.title || n);
+    const label = n === 'hook' ? T('Supervisor (hook)', 'Überwacher (Hook)') : esc(errMsg(v.title || n));
     const state = n === 'hook' ? '' : !v.enabled ? T('off', 'aus') : v.missing ? T(`not installed (needs ${v.requires})`, `nicht installiert (braucht ${v.requires})`) : v.failing ? T(`keeps failing (${v.fails}×), retry in ${v.waitSecs} s`, `fällt aus (${v.fails}×), neuer Versuch in ${v.waitSecs} s`) : v.running ? T('running', 'läuft') + (v.restarts ? ` · ${v.restarts}× ${tt('restarted', 'neu gestartet')}` : '') : T('not running', 'läuft nicht');
     return `<div class="item"><div><div class="t">${label}</div><div class="s">${n}${state ? ' · ' : ''}${state}</div></div><div class="row"><button class="btn btn-outline btn-sm" data-log="${n}">${T('Log', 'Protokoll')}</button>${n === 'hook' || !v.running ? '' : `<button class="btn btn-outline btn-sm" data-rs="${n}" aria-label="${tt('Restart', 'Neu starten')}">${ico('restart')}</button>`}</div></div>`;
   }).join('');
