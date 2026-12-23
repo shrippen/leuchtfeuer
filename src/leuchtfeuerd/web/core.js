@@ -34,7 +34,7 @@ const PAGES = {};
 const TABS = [
   ['overview', 'Overview', 'Übersicht'], ['radio', 'Radio', 'Radio'], ['alarms', 'Alarms & timers', 'Wecker & Timer'], ['briefing', 'Briefing', 'Briefing'],
   ['settings', 'Settings', 'Einstellungen'], ['ha', 'Home Assistant', 'Home Assistant'], ['network', 'Network', 'Netzwerk'],
-  ['buttons', 'Buttons', 'Tasten'], ['devices', 'Speakers', 'Geräte'], ['system', 'System', 'System'],
+  ['buttons', 'Buttons', 'Tasten'], ['devices', 'Speakers', 'Lautsprecher'], ['system', 'System', 'System'],
 ];
 
 let S = null;        // Status

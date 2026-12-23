@@ -101,5 +101,6 @@ Linux).
 ## Known deviations
 
 - `web.go` still holds the addresses of buttons and actions, services, logs, the light
-  ring test, the microphone, Home Assistant options and the voice assistant instead of
+  ring test, the microphone, Home Assistant options, the network search and the voice
+  assistant instead of
   `<topic>_api.go`; `sendspin.go` holds its own.
