@@ -49,11 +49,7 @@ func deviceKey(dir string, create bool) ([]byte, error) {
 	if _, err := rand.Read(b); err != nil {
 		return nil, err
 	}
-	tmp := p + ".new"
-	if err := os.WriteFile(tmp, b, 0o600); err != nil {
-		return nil, err
-	}
-	return b, os.Rename(tmp, p)
+	return b, writeFileAtomic(p, b, permPrivate)
 }
 
 func secretAEAD(key []byte) (cipher.AEAD, error) {

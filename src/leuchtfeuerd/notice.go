@@ -64,10 +64,7 @@ func (n *updateNotice) change(f func(*noticeCache)) error {
 	if err != nil {
 		return err
 	}
-	if err := os.WriteFile(n.path+".new", b, 0o600); err != nil {
-		return err
-	}
-	return os.Rename(n.path+".new", n.path)
+	return writeFileAtomic(n.path, b, permPrivate)
 }
 
 // Run fragt im Hintergrund; check entscheidet, ob ein Abruf fällig ist.
