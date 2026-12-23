@@ -4,7 +4,7 @@
     "step": {
       "user": {
         "title": "Leuchtfeuer",
-        "description": "Verbinde einen Harman Kardon Invoke mit Leuchtfeuer. Den API-Schlüssel erstellst du am Lautsprecher unter System > Zugang (Bereich „full“).",
+        "description": "Verbinde einen Lautsprecher mit Leuchtfeuer. Den API-Schlüssel erstellst du am Lautsprecher unter System > Zugang (Bereich „full“).",
         "data": {
           "host": "Adresse",
           "api_key": "API-Schlüssel"

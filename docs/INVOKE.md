@@ -261,7 +261,7 @@ keeps its own software volume on top). Logs are in `/data/leuchtfeuer/log/` on t
 - **Alarms, more:** *sunrise light* (the ring brightens from deep red to warm white over N minutes before the alarm),
   *not on public holidays* (pick the German state under Alarms & timers), *skip next* (one time), *move once* (on the overview), *fade out when stopped*,
   and any stream or file address as sound (e.g. a file on your music server).
-- **Sleep timer:** Overview, 15-90 minutes: the music fades out over 30 s and every source stops.
+- **Sleep timer:** Overview, 15-90 minutes: the music fades out over 30 s and every source stops, a briefing too. A ringing alarm keeps ringing.
 - **Now playing:** title and artist of Spotify, AirPlay, Bluetooth, Cast, Sendspin and web radio; UPnP, Tidal and
   Snapcast show as playing while they use the speaker. AirPlay and Spotify show cover art. Buttons appear only where
   they work: Bluetooth (pause/play, previous, next), web radio (pause stops, play resumes the last station,

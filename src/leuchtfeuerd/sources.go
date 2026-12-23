@@ -310,9 +310,12 @@ func (h *sourceHub) tick() {
 }
 
 // StopAll hält alles an (Schlummertimer): Webradio stoppt, Bluetooth und Cast pausieren, der Rest wird stumm, bis er
-// das nächste Mal zu spielen beginnt.
+// das nächste Mal zu spielen beginnt. Ein klingelnder Wecker klingelt weiter, auch mit seinem Briefing.
 func (h *sourceHub) StopAll() {
 	h.a.RadioStop()
+	if h.a.brief != nil && !h.a.brief.wakes() {
+		h.a.brief.Stop()
+	}
 	h.a.bus.Publish("claim", map[string]string{"source": "sleep"})
 	h.mu.Lock()
 	var playing []string
@@ -324,7 +327,11 @@ func (h *sourceHub) StopAll() {
 	h.claimer, h.releaseAt = "", time.Time{}
 	h.mu.Unlock()
 	for _, n := range playing {
-		if n != "radio" && n != "bluetooth" && n != "cast" && h.a.mix != nil {
+		switch n {
+		case "radio", "bluetooth", "cast", "alarm", "briefing": // hält selbst an oder ist der Wecker
+			continue
+		}
+		if h.a.mix != nil {
 			h.a.mix.SetMuted(n, true)
 		}
 	}

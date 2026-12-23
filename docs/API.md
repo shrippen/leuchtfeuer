@@ -42,7 +42,7 @@ curl -H "Authorization: Bearer $KEY" -H 'Content-Type: application/json' -d '{"v
 |---|---|
 | `name`, `version` | device name, installed version |
 | `volume`, `muted`, `volumeKnown` | volume 0-100, mute; on the Invoke from the vendor `audio-ui` (`volumeKnown` is false until it has answered) |
-| `device` | the target: `{id, model, capabilities[], link, linkOK}`. `capabilities` lists the extensions this device has: `buttons`, `ring` (light ring), `vendorSounds`, `vendorVolume`, `soundCards` (sound card help: explained cards and test tone, target `generic`); `link` names the vendor software leuchtfeuerd talks to (`""` = none). Clients should hide what is missing. |
+| `device` | the target: `{id, manufacturer, model, capabilities[], link, linkOK}`. `capabilities` lists the extensions this device has: `buttons`, `ring` (light ring), `vendorSounds`, `vendorVolume`, `soundCards` (sound card help: explained cards and test tone, target `generic`); `link` names the vendor software leuchtfeuerd talks to (`""` = none). Clients should hide what is missing. |
 | `wamp` | same as `device.linkOK` (deprecated, goes away with 2.0) |
 | `output` | chosen output of the sound chain: `{id: "default"\|"card:<ID>"\|"bt:<MAC>", name, ok}`; `ok` is false while a Bluetooth speaker is not connected or the chosen card is missing |
 | `sendspin` | Sendspin receiver: `{port, connected, paired, server, pairing: ""\|asked\|code\|failed, code}`. `code`: six digits to type in at the server; `asked`: after too many wrong codes the next attempt needs `POST /api/sendspin/pairing`. |

@@ -173,7 +173,7 @@ func TestMixerRampAndTrim(t *testing.T) {
 		t.Fatalf("Pegel: %v", m.ctl)
 	}
 	// Ausgleich und Durchsage addieren sich
-	x.Duck(10)
+	x.Duck(duckAnnounce, 10)
 	x.sync(false)
 	if m.ctl["Quelle bluetooth"] != softvolForDB(16) {
 		t.Fatalf("Ausgleich + Absenkung: %d", m.ctl["Quelle bluetooth"])

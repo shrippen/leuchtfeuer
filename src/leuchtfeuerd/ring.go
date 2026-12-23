@@ -32,7 +32,7 @@ func (s *scheduler) ringing() bool {
 
 func (s *scheduler) playTone(r *alarmRun) {
 	s.mu.Lock()
-	r.tone = true
+	r.tone, r.replaced = true, false
 	s.mu.Unlock()
 	s.startTone("alarm", r.Name, toneAlarm, s.ringing)
 }
@@ -70,7 +70,7 @@ func (s *scheduler) BriefingCut() {
 // dropAlarmSound: Etwas anderes hat den Ton des Weckers ersetzt; er beginnt nicht neu.
 func (s *scheduler) dropAlarmSound(r *alarmRun) {
 	s.mu.Lock()
-	r.tone, r.stream = false, false
+	r.tone, r.stream, r.replaced = false, false, true
 	s.mu.Unlock()
 }
 
