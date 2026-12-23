@@ -67,12 +67,9 @@ type quietHours struct {
 	mu  sync.Mutex
 	on  bool
 	set QuietSettings
-	// Zu Beginn von before auf lowered gesenkt; gilt auch nach dem Ende, bis jemand die Lautstärke ändert.
-	before, lowered int
 }
 
-// tick meldet, ob die Ruhezeit gerade beginnt.
-func (h *quietHours) tick(q QuietSettings, now time.Time) bool {
+func (h *quietHours) tick(q QuietSettings, now time.Time) {
 	on := q.Enabled && now.Year() >= clockSetYear && q.covers(now)
 	h.mu.Lock()
 	changed := on != h.on
@@ -81,23 +78,6 @@ func (h *quietHours) tick(q QuietSettings, now time.Time) bool {
 	if changed {
 		logf("Ruhezeit: %s", map[bool]string{true: "beginnt", false: "endet"}[on])
 	}
-	return changed && on
-}
-
-func (h *quietHours) lower(before, lowered int) {
-	h.mu.Lock()
-	h.before, h.lowered = before, lowered
-	h.mu.Unlock()
-}
-
-// undo liefert zur Lautstärke des Geräts die von vor der Ruhezeit, solange sie noch die gesenkte ist.
-func (h *quietHours) undo(vol int) int {
-	h.mu.Lock()
-	defer h.mu.Unlock()
-	if h.before > h.lowered && vol == h.lowered {
-		return h.before
-	}
-	return vol
 }
 
 // now liefert die Einstellungen, solange Ruhezeit ist.
@@ -109,15 +89,9 @@ func (h *quietHours) now() (QuietSettings, bool) {
 
 // checkQuiet hält die Ruhezeit ein: auch nach einem Wecker, der lauter war.
 func (a *app) checkQuiet(q QuietSettings, now time.Time) {
-	begins := a.quiet.tick(q, now)
-	if _, on := a.quiet.now(); !on {
-		return
-	}
-	before, _, _ := a.vol.Get()
-	a.src.EnforceMax()
-	if begins {
-		lowered, _, _ := a.vol.Get()
-		a.quiet.lower(before, lowered)
+	a.quiet.tick(q, now)
+	if _, on := a.quiet.now(); on {
+		a.src.EnforceMax()
 	}
 }
 

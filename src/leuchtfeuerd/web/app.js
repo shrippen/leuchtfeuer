@@ -7,7 +7,7 @@ function renderTabs() {
   // Die Reiter stehen fest in index.html (Kante setzt dort einen gleitenden Indikator ein): nur Auswahl umschalten.
   const t = $(`#tabs [data-r="${route}"]`);
   if (t && t.getAttribute('aria-selected') !== 'true') t.click(); // Kantes Handler verschiebt den Indikator
-  $$('#tabs button').forEach(b => { b.setAttribute('aria-selected', b.dataset.r === route); b.tabIndex = b.dataset.r === route ? 0 : -1; });
+  $$('#tabs button').forEach(b => { b.setAttribute('aria-selected', b.dataset.r === route); b.tabIndex = b.dataset.r === (t ? route : TABS[0][0]) ? 0 : -1; }); // Einrichtung: kein Reiter gewählt, der erste bleibt erreichbar
 }
 function render() {
   if (!S || !CFG) return;
@@ -26,10 +26,12 @@ function render() {
 }
 const pageTitle = () => { const t = TABS.find(([r]) => r === route); return t ? T(t[1], t[2]) : T('Setup', 'Einrichtung'); };
 // Kopfzeile und die laufende Aktualisierung der offenen Seite
+let connShown = '';
 function tick() {
   if (!S) return;
   const dev = S.device || {}, link = dev.link;
-  $('#conn').innerHTML = !link ? esc(dev.model || '') : dev.linkOK ? T('connected', 'verbunden') : T(`${link} not reachable`, `${link} nicht erreichbar`);
+  const conn = !link ? esc(dev.model || '') : dev.linkOK ? T('connected', 'verbunden') : T(`${link} not reachable`, `${link} nicht erreichbar`);
+  if (conn !== connShown) $('#conn').innerHTML = connShown = conn; // role="status": nur eine Änderung ansagen
   $$('#tabs [data-r="buttons"]').forEach(b => b.classList.toggle('hidden', !can('buttons')));
   if (route === 'buttons' && !can('buttons')) location.hash = '#/';
   $('#brand').textContent = S.name;
@@ -68,7 +70,7 @@ function connectEvents() {
   });
   es.addEventListener('settings', () => pollCfg().catch(() => {}));
   es.onerror = () => {
-    $('#conn').textContent = '…';
+    $('#conn').textContent = connShown = '…';
     es.close(); es = null;
     fetch('/api/status').then(r => { if (r.status === 401) location.reload(); }).catch(() => {});
     if (!pollTimer) pollTimer = setInterval(() => refresh().catch(() => {}), 5000);
@@ -123,7 +125,7 @@ document.addEventListener('keydown', e => {
 $('#tabs').addEventListener('keydown', e => {
   const tabs = $$('#tabs button').filter(b => !b.classList.contains('hidden')), i = tabs.indexOf(e.target), n = tabs.length;
   const to = { ArrowRight: (i + 1) % n, ArrowLeft: (i + n - 1) % n, Home: 0, End: n - 1 }[e.key];
-  if (i < 0 || to === undefined) return;
+  if (i < 0 || to === undefined || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
   e.preventDefault();
   tabs[to].focus();
   tabs[to].click();

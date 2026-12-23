@@ -158,24 +158,6 @@ func TestQuietRing(t *testing.T) {
 	}
 }
 
-// Lautstärke 0 heißt „wie das Gerät“: gemeint ist die von vor der Ruhezeit, nicht die gesenkte.
-func TestQuietAlarmUnchangedVolume(t *testing.T) {
-	for _, c := range []struct{ byHand, want int }{{0, 30}, {10, 10}} { // von Hand leiser gestellt: bleibt
-		ta := quietApp(t, "2026-10-01 21:59:59")
-		ta.st.Update(func(s *Settings) {
-			s.Alarms = []Alarm{{ID: "a", Name: "Früh", Time: "06:00", Enabled: true, Source: "tone"}}
-		})
-		ta.tickAtLocal("2026-10-01 22:00:00")
-		if c.byHand > 0 {
-			ta.vol.SetVolume(c.byHand)
-		}
-		ta.tickAtLocal("2026-10-02 06:00:00")
-		if ta.vol.level() != c.want {
-			t.Errorf("von Hand %d: klingelt mit %d %%, erwartet %d", c.byHand, ta.vol.level(), c.want)
-		}
-	}
-}
-
 // Hat ein Radio den Weckton ersetzt, klingelt nichts mehr: die Grenze gilt.
 func TestQuietAlarmReplaced(t *testing.T) {
 	ta := quietApp(t, "2026-10-01 23:00:00")

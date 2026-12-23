@@ -138,18 +138,6 @@ func (s *scheduler) overdue(r *alarmRun) bool {
 	return r.Ringing && max > 0 && r.fade == nil && s.app.clock().Sub(r.Started) > max
 }
 
-// ringUnchanged: Lautstärke 0 im Wecker heißt „wie das Gerät“, nämlich wie vor einem abgelösten Wecker und vor der Ruhezeit.
-func (s *scheduler) ringUnchanged(r *alarmRun, taken bool) {
-	vol, _, known := s.app.vol.Get()
-	level := vol
-	if taken {
-		level = r.prevVol
-	}
-	if level = s.app.quiet.undo(level); taken || known && level != vol {
-		s.app.vol.SetVolume(level)
-	}
-}
-
 func (s *scheduler) ring(a Alarm, due time.Time, resume bool) {
 	log.Printf("Wecker %q klingelt", a.Name)
 	vol, _, _ := s.app.vol.Get()
@@ -170,8 +158,8 @@ func (s *scheduler) ring(a Alarm, due time.Time, resume bool) {
 		go s.ramp(r, a.Volume, a.RampSecs)
 	case a.Volume > 0:
 		s.app.vol.SetVolume(a.Volume)
-	default:
-		s.ringUnchanged(r, taken)
+	case taken:
+		s.app.vol.SetVolume(r.prevVol)
 	}
 	s.app.vol.SetMute(false)
 	s.app.src.Update("alarm", "playing", map[string]string{"title": a.Name})

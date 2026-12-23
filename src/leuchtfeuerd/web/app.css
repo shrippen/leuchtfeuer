@@ -101,5 +101,3 @@ body:has(#savebar:not([hidden])) .app{padding-bottom:6rem}
 .grid.mason{columns:auto}
 .mrow{display:flex;gap:1.2rem;align-items:flex-start;margin-bottom:1.2rem}
 .mcol{flex:1 1 0;min-width:0;display:flex;flex-direction:column;gap:1.2rem}
-/* Reiter: Kantes --fg3 erreicht auf --bg1 nur 4,2:1, nötig sind 4,5:1 */
-.tabs button[aria-selected="false"]:not(:hover){color:var(--fg2)}

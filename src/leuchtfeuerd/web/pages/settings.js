@@ -149,7 +149,7 @@ function quietHTML() {
   const q = CFG.settings.quiet, time = (id, en, de, v) => fld(id, en, de, v, 'type="time" required').replace('class="input"', 'class="input date-field"');
   const pct = (id, en, de, v) => fld(id, en, de, v, 'type="number" min="0" max="100"');
   return `<div class="card" data-tier="cyan"><h3>${T('Quiet hours', 'Ruhezeit')}</h3>
-    <p>${T('Every day at these times the speaker stays quieter. Alarms ring as loud as set, and afterwards the volume stays where it is.', 'Jeden Tag zu dieser Zeit bleibt der Lautsprecher leiser. Wecker klingeln so laut wie eingestellt, und danach bleibt die Lautstärke, wie sie ist.')}</p>
+    <p>${T('Every day at these times the speaker stays quieter. Alarms ring as loud as set; an alarm with volume 0 takes the speaker\'s volume, so the quiet one. Afterwards the volume stays where it is.', 'Jeden Tag zu dieser Zeit bleibt der Lautsprecher leiser. Wecker klingeln so laut wie eingestellt; ein Wecker mit Lautstärke 0 nimmt die des Lautsprechers, also die leise. Danach bleibt die Lautstärke, wie sie ist.')}</p>
     ${sw('qt-on', q.enabled, 'Quiet hours on', 'Ruhezeit an')}
     <div class="alarm">${time('qt-from', 'From', 'Von', q.from)}${time('qt-to', 'To', 'Bis', q.to)}
       ${pct('qt-max', 'Highest volume % (0 = no limit)', 'Höchste Lautstärke % (0 = keine Grenze)', q.max)}

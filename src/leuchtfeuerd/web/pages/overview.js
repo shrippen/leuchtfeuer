@@ -172,7 +172,7 @@ function bindOverview() {
   ['vol', 'vol2'].forEach(id => {
     const vol = $('#' + id); if (!vol) return;
     vol.oninput = () => { dragging = true; $('#' + id + '-out').textContent = vol.value; };
-    vol.onchange = () => { dragging = false; vol.blur(); act(() => api('/api/volume', 'POST', { volume: +vol.value })); };
+    vol.onchange = () => { dragging = false; act(() => api('/api/volume', 'POST', { volume: +vol.value })); };
   });
   $$('[data-fav]').forEach(b => b.onclick = () => act(() => api('/api/radio/play', 'POST', { index: +b.dataset.fav })));
   bindSw($('#c-play'));
@@ -207,7 +207,7 @@ function bindOverview() {
 }
 function bindAnnounce() {
   bindSeg($('#c-ann'));
-  const to = $('#ann-to'); if (to) to.addEventListener('change', () => { annTo = segVal('ann-to'); });
+  const to = $('#ann-to'); if (to) to.onchange = () => { annTo = segVal('ann-to'); };
   $$('[data-ann]').forEach(b => b.onclick = () => act(() => announce(b.dataset.ann)));
 }
 // Überall: nennt die Lautsprecher, die die Durchsage nicht angenommen haben

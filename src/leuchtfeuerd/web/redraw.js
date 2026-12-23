@@ -8,25 +8,40 @@ function patch(el, html) {
   t.innerHTML = html;
   patchKids(el, t.content);
 }
-// Woran ein Element wiederzuerkennen ist; ein Listeneintrag trägt die Kennung seines Knopfs
-const KEYED = ['BUTTON', 'INPUT', 'FORM'];
-function keyOf(n) {
-  if (n.nodeType !== 1) return '';
-  if (n.id || n.dataset.tcancel) return n.id || n.dataset.tcancel;
-  return KEYED.includes(n.nodeName) ? '' : [...n.childNodes].map(keyOf).find(k => k) || '';
+// Woran ein Bedienelement wiederzuerkennen ist: id, Adresse oder data-Angaben. Es darf nie zu einem anderen werden, sonst löst
+// Enter etwas Falsches aus. data-slot fasst zusammen, was sich an derselben Stelle abwechselt (Pause und Weiter).
+const CONTROLS_KEYED = ['BUTTON', 'INPUT', 'SELECT', 'A', 'FORM'];
+function ownKey(n) {
+  if (n.id) return '#' + n.id;
+  if (n.dataset.slot) return n.dataset.src + ' ' + n.dataset.slot;
+  return [...n.attributes].filter(a => a.name === 'href' || a.name.startsWith('data-')).map(a => a.name + '=' + a.value).join(' ') || n.nodeName;
 }
-const sameNode = (a, b) => a.nodeType === b.nodeType && a.nodeName === b.nodeName && keyOf(a) === keyOf(b);
+// Ein Kasten ist derselbe, wenn er eines seiner Bedienelemente behält
+function keysOf(n) {
+  if (n.nodeType !== 1) return [];
+  if (n.id || CONTROLS_KEYED.includes(n.nodeName)) return [ownKey(n)];
+  return [...n.childNodes].flatMap(keysOf);
+}
+function sameNode(a, b) {
+  if (a.nodeType !== b.nodeType || a.nodeName !== b.nodeName) return false;
+  const have = keysOf(a), want = keysOf(b);
+  return have.length || want.length ? have.some(k => want.includes(k)) : true;
+}
 
 function patchKids(old, want) {
+  const kids = [...want.childNodes];
   let i = 0;
-  [...want.childNodes].forEach(n => {
-    // Weggefallenes vor dem gesuchten Element entfernen, statt alles dahinter umzuschreiben
-    const at = keyOf(n) ? [...old.childNodes].findIndex((o, k) => k >= i && sameNode(o, n)) : i;
-    for (let k = i; k < at; k++) old.childNodes[i].remove();
-    const o = old.childNodes[i++];
-    if (!o) old.append(n);
-    else if (sameNode(o, n)) patchNode(o, n);
-    else o.replaceWith(n);
+  kids.forEach((n, j) => {
+    // Das passende Element suchen; dabei wegfallen darf nur, was auch später nicht mehr vorkommt
+    const later = o => keysOf(o).length > 0 && kids.slice(j + 1).some(w => sameNode(o, w));
+    let at = i;
+    while (at < old.childNodes.length && !sameNode(old.childNodes[at], n)) at = later(old.childNodes[at]) ? Infinity : at + 1;
+    if (at >= old.childNodes.length) {
+      old.insertBefore(n, old.childNodes[i++] || null);
+      return;
+    }
+    while (at-- > i) old.childNodes[i].remove();
+    patchNode(old.childNodes[i++], n);
   });
   while (old.childNodes.length > i) old.childNodes[i].remove();
 }
