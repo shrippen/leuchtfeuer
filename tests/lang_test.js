@@ -35,10 +35,16 @@ ok(!/esc\(v\.title\b/.test(pages), 'Dienstnamen über errMsg');
 // Messrauschen und Hörprobe kommen deutsch vom Dienst
 ok(/x\.name !== 'measure'/.test(read('player.js')), 'Raummessung ohne deutschen Titel');
 ok(/PLAYER_NAMES/.test(read('pages/overview.js')), 'Hörprobe in der Sprache der Oberfläche');
+// Zeilen des WLAN-Protokolls: jede in der Sprache der Oberfläche
+const net = { ...{ T: en => en, tt: (en, de) => de, PAGES: {} }, errMsg: s => s.split(' / ')[0] };
+vm.createContext(net);
+vm.runInContext(read('pages/network.js') + "\nthis.lines = typeof wifiLog === 'function' ? wifiLog(['1 a / 1 b', '2 c']) : '';", net);
+ok(net.lines === '1 a\n2 c', 'WLAN-Protokoll je Zeile in einer Sprache');
+ok((read('pages/network.js').match(/wifiLog\(/g) || []).length === 2, 'beide Anzeigen des Protokolls nutzen das');
 // Verweise auf Sicherung und Diagnose nennen die Sprache
 for (const p of ['backup', 'diag']) {
   ok(read('pages/settings.js').includes(`href="/api/${p}?lang=\${tt('en', 'de')}"`), `Verweis ${p} mit Sprache`);
 }
 ok(read('pages/settings.js').includes("tt('by hand', 'von Hand')"), 'Rücknahme von Hand übersetzt');
-ok(!/placeholder="[^"$]*(rechner|lautsprecher)/.test(read('pages/system.js')), 'Platzhalter nicht nur deutsch');
+ok(!/placeholder="[^"$]*(rechner|lautsprecher|kueche)/.test(read('pages/system.js') + read('pages/devices.js')), 'Platzhalter nicht nur deutsch');
 process.exit(fails ? 1 : 0);

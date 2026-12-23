@@ -12,6 +12,8 @@ const WLEVELS = [['sensitive', 'Sensitive', 'Empfindlich', { intervalSec: 10, lo
   ['normal', 'Normal', 'Normal', { intervalSec: 20, lossPct: 20, rttMs: 150, penaltyMins: 30 }],
   ['relaxed', 'Relaxed', 'Gelassen', { intervalSec: 30, lossPct: 35, rttMs: 300, penaltyMins: 15 }]];
 const wLevel = c => (WLEVELS.find(([, , , v]) => Object.keys(v).every(k => +c[k] === v[k])) || ['custom'])[0];
+// jede Zeile steht im Protokoll in beiden Sprachen
+const wifiLog = log => (log || []).map(errMsg).join('\n') || tt('Nothing to report.', 'Nichts zu melden.');
 function viewNetwork() {
   const w = S.wifi, c = CFG.settings.wifi, d = CFG.device;
   return `<div class="grid">
@@ -26,7 +28,7 @@ function viewNetwork() {
     <div class="row"><button class="btn btn-accent btn-sm" id="w-save">${ico('save')}${T('Save', 'Speichern')}</button>
       <button class="btn btn-outline btn-sm" id="w-scan">${ico('test')}${T('Find access points', 'Access Points suchen')}</button></div>
     <div class="list" id="w-aps"></div></div>
-  <div class="card"><h3>${T('Guard log', 'Wächter-Protokoll')}</h3><div class="log" id="w-log">${esc((w.log || []).join('\n')) || tt('Nothing to report.', 'Nichts zu melden.')}</div></div>
+  <div class="card"><h3>${T('Guard log', 'Wächter-Protokoll')}</h3><div class="log" id="w-log">${esc(wifiLog(w.log))}</div></div>
   <div class="card"><h3>${T('Names & discovery', 'Namen & Erkennung')}</h3>
     ${fld('d-host', 'DHCP host name (router lists it as name.lan)', 'DHCP-Hostname (der Router führt ihn als name.lan)', d.dhcpHostname, '', 'dhcp')}
     ${fld('d-ss', 'Music Assistant for Sendspin (host:8927, empty = find automatically)', 'Music Assistant für Sendspin (host:8927, leer = automatisch finden)', d.sendspinServer, 'placeholder="192.168.1.20:8927"', 'sendspin')}
@@ -61,7 +63,7 @@ function bindNetwork() {
 
 function tickNetwork() {
   const e = $('#w-live'); if (e) e.innerHTML = wifiLiveHTML();
-  const l = $('#w-log'); if (l) l.textContent = (S.wifi.log || []).join('\n') || tt('Nothing to report.', 'Nichts zu melden.');
+  const l = $('#w-log'); if (l) l.textContent = wifiLog(S.wifi.log);
 }
 
 PAGES.network = { view: viewNetwork, bind: bindNetwork, tick: tickNetwork };
