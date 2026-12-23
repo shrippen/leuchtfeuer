@@ -5,9 +5,9 @@
 # Erwartung:
 #   - factory_setting, postbootloaderB, tz_en-B, fw_stat: Daten == Sicherung
 #   - factory_setting und tail (BBT): Daten+OOB == Sicherung (nand_raw_oob.bin)
-#   - block0, pre-/post-bootloader, tz_en, bootimgs(_B), bsl, rootfs: Anfang == Abbild
-# Rückgabe: 0 alles richtig; 10 (kein Wert, mit dem ein Hilfsprogramm scheitert) nur Teile falsch, ohne die der Flashing-Modus noch geht (neuer Anlauf nach dem Abziehen
-# möglich); 1 alles andere: Startblöcke, Zertifikate, unveränderliche Teile oder die Prüfung selbst.
+#   - block0, post-bootloader, tz_en, bootimgs(_B), bsl, rootfs: Anfang == Abbild; pre-bootloader: alle acht Kopien
+# Rückgabe: 0 alles richtig; 10 (kein Wert, mit dem ein Hilfsprogramm scheitert) nur Teile falsch, ohne die der
+# Flashing-Modus noch geht (neuer Anlauf nach dem Abziehen möglich); 1 alles andere: Startblöcke, Zertifikate, unveränderliche Teile oder die Prüfung selbst.
 # Gibt nur Prüfsummen/Ergebnisse aus, nie Inhalte (factory_setting enthält Geräteschlüssel).
 set -euo pipefail
 here=$(cd "$(dirname "$0")/.." && pwd)
