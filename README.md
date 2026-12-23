@@ -77,7 +77,7 @@ controls, the sound plugin and the visualizer tap, which ends at the device's ou
 
 ## Quick start
 
-**Any Linux** (Raspberry Pi, mini PC), see [docs/INSTALL.md](docs/INSTALL.md):
+**Any Linux** (Raspberry Pi, mini PC), see [docs/INSTALL.md](docs/INSTALL.md), also for a Raspberry Pi without screen and keyboard:
 
 ```sh
 curl -fsSL https://shrippen.github.io/leuchtfeuer/get.sh | sudo sh

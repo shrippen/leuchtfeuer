@@ -1,0 +1,13 @@
+# Einrichtung des Raspberry-Pi-Abbilds: eigenes WLAN und Seite, bis Leuchtfeuer installiert ist; später nur ohne Netz.
+[Unit]
+Description=Leuchtfeuer: Einrichtung
+Wants=NetworkManager.service
+After=NetworkManager.service avahi-daemon.service cloud-config.service
+
+[Service]
+ExecStart=/usr/bin/python3 /usr/lib/leuchtfeuer-setup/leuchtfeuer-setup.py
+Restart=on-failure
+RestartSec=30
+
+[Install]
+WantedBy=multi-user.target

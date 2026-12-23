@@ -23,6 +23,7 @@ step "apply-update.sh" sh tests/apply_update_test.sh
 step "Umzug älterer Installationen" sh tests/migrate_test.sh
 step "Module (setup.sh --module)" sh tests/module_test.sh
 step "Installationsskript (generic)" bash tests/get_test.sh
+step "Pi-Abbild: Einrichtung" python3 tests/pi_setup_test.py
 step "Sendspin-Empfänger (Ton, Bus, Bau)" sh tests/sendspin_test.sh
 step "AirPlay-Dienst (mDNS-Verfahren)" sh tests/shairport_test.sh
 step "Paketdateien für Updates erlaubt" sh tests/update_paths_test.sh

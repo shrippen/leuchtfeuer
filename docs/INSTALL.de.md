@@ -16,6 +16,29 @@ Für den **Harman Kardon Invoke** gibt es eine eigene Anleitung, weil er vorher 
 - **Empfänger** kommen aus deiner Distribution (siehe Schritt 3); Leuchtfeuer bringt seine Weboberfläche, die Empfänger für Spotify, Sendspin und Cast
   und den Bluetooth-Agenten selbst mit.
 
+## Raspberry Pi ohne Bildschirm und Tastatur
+
+Für den Raspberry Pi ab Modell 2 gibt es ein Abbild: Raspberry Pi OS Lite, das sich per Handy einrichten lässt.
+
+1. Auf einem Linux-PC bauen: `sudo tools/make-pi-image.sh arm64` (ab Raspberry Pi 3; `armhf` für den 2). Nötig sind `mtools`,
+   `xz` und rund 4 GB Platz.
+2. `dist/leuchtfeuer-pi-<version>-arm64.img.xz` auf eine Karte ab 8 GB schreiben, z. B. mit dem
+   [Raspberry Pi Imager](https://www.raspberrypi.com/software/) („Eigenes Image“), und den Raspberry Pi damit starten.
+3. Nach etwa drei Minuten das Handy mit dem WLAN **Leuchtfeuer-XXXX** verbinden, Passwort `leuchtfeuer`. Die Einrichtungsseite
+   öffnet sich von selbst, sonst `http://10.42.0.1/` aufrufen. Mit Netzwerkkabel stattdessen
+   `http://leuchtfeuer.local/` öffnen.
+4. WLAN, Namen und ein Passwort für die Weboberfläche wählen. Der Lautsprecher lädt dann das neueste Leuchtfeuer, prüft die
+   Signatur und installiert es, das dauert rund zehn Minuten. Weiter geht es unter `http://leuchtfeuer.local:8080/`; die
+   Soundkarte steht unter Einstellungen > Ausgabe.
+
+- Das Passwort des Einrichtungs-WLANs steht in dieser Anleitung, jemand in der Nähe könnte also mitlesen. Wen das stört, der
+  nimmt ein Kabel oder ändert es vor dem ersten Start in `leuchtfeuer.txt` auf der Karte.
+- Das Einrichtungs-WLAN schließt nach zehn Minuten ohne Aufruf und öffnet nach einem Versuch mit dem bekannten Netz wieder.
+  Später kommt es nur, wenn der Lautsprecher startet und kein Netz findet (neuer Router, Umzug); dann verlangt die
+  Seite das Passwort der Weboberfläche.
+- Scheitert die Installation ohne Kabel dreimal, kommt das Einrichtungs-WLAN zurück, damit du ein anderes Netz mit Internet wählen kannst.
+- Anmelden per SSH geht nicht. `user-data` und `network-config` auf der Karte (cloud-init) können Benutzer und WLAN einrichten.
+
 ## Der kurze Weg (Debian 12, Raspberry Pi OS 12 oder neuer)
 
 ```sh
