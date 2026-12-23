@@ -103,3 +103,12 @@ func (s *scheduler) fade(ctx context.Context, secs int) {
 		}
 	}
 }
+
+// audible: Der Wecker klingelt, und nichts anderes hat seinen Ton ersetzt; mit gehaltener Sperre aufrufen.
+func (r *alarmRun) audible() bool { return r != nil && r.Ringing && r.sound != soundReplaced }
+
+func (s *scheduler) ringsAlarm() bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.run.audible()
+}
