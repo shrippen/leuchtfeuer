@@ -172,7 +172,7 @@ func TestBluetoothControlAddress(t *testing.T) {
 	events := busEvents(ta)
 	post := func(action string) *httptest.ResponseRecorder {
 		body := strings.NewReader(`{"action":"` + action + `"}`)
-		return ta.apiPost((*webServer).cmdRoutes, "/api/bluetooth/control", body)
+		return ta.apiPost((*webServer).bluetoothRoutes, "/api/bluetooth/control", body)
 	}
 
 	for _, action := range []string{"play", "pause", "stop", "next", "previous"} {

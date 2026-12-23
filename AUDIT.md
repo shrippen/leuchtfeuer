@@ -100,6 +100,8 @@ Aufwand: mittel, je Punkt ein kleiner PR. Risiko: gering bis mittel; für andere
 Beleg: Kennung `src/leuchtfeuerd/mqtt.go:35`, `src/leuchtfeuerd/peers.go:74`, `src/leuchtfeuerd/group.go:94`; Suche `src/leuchtfeuerd/peers.go:353`, `src/leuchtfeuerd/options.go:132`; Soundkarten `src/leuchtfeuerd/soundcard.go:36`, `src/leuchtfeuerd/soundcard.go:57`, `src/leuchtfeuerd/options.go:39`; Bluetooth `src/btagent/sink.go:111` (Funktion), `src/btagent/main.go:112`, `src/btagent/pairing.go:47`, `src/btagent/media.go:42`.
 
 ### 7. Drei große Dateien enthalten mehrere Themen
+Behoben: #115
+
 - **Wecker und Timer** hat 633 Zeilen. Weckzeiten, Verschieben, Klingeln und Ausblenden haben inzwischen eigene Dateien. Schlummertimer und Küchentimer stehen aber noch zwischen dem Wecker und der Prüfung seiner Einstellungen, und das Klingeln des Küchentimers liegt in einer anderen Datei als der Rest des Timers.
 - **Quellen** (528 Zeilen) enthält neben der Regel, welche Quelle spielen darf, auch die Übersetzung der Meldungen von Spotify und AirPlay und die Erkennung laufender Programme.
 - **Der Rahmen der Weboberfläche** (598 Zeilen) enthält noch die Adressen für Radio, Wecker, Timer, Lautstärke, WLAN und Bluetooth. Laut `ARCHITECTURE.md` gehören sie in je eine Datei pro Thema, wie es bei anderen Themen schon ist.
@@ -166,5 +168,5 @@ Beleg: Ton beenden `src/leuchtfeuerd/sched.go:307`, `src/leuchtfeuerd/sched.go:3
   - Fund 1, Grenzen und Schritte in den Eingangswegen (7fd23ae, f24d90f): Die Grenzen liegen jetzt beim zuständigen Teil, das Briefing beendet seinen Ton selbst, und der Stopp-Knopf ruft nur noch eine Funktion auf. Der Rest ist Fund 4.
   - Fund 6, Bestandsliste (01a80cc): Start des Dienstes und Kalender sind geteilt. Übersicht und Systemseite sind noch offen und stehen in Fund 8.
 - Neu erfasst sind die Funde 1, 2, 3, 5, 6, 7, 9 und 10.
-- Vom Eigentümer vor 1.1.0 ausgewählt und behoben: die Funde 1 und 2 und aus Fund 4 der Schlummertimer. Die übrigen sind offen.
+- Vom Eigentümer vor 1.1.0 ausgewählt und behoben: die Funde 1 und 2 und aus Fund 4 der Schlummertimer. Danach für 1.2 ausgewählt: alle übrigen; bei den behobenen steht der PR am Fund.
 - Vom Eigentümer abgelehnt: keiner.

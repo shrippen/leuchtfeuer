@@ -100,5 +100,4 @@ Linux).
 
 ## Known deviations
 
-- `web.go` still holds the addresses of radio, alarms, timers, volume, Wi-Fi and
-  Bluetooth instead of `<topic>_api.go` (`AUDIT.md`, finding 7).
+None known.
