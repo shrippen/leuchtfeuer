@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 	"log"
+	"os"
 	"os/exec"
 	"regexp"
 	"sort"
@@ -16,6 +17,17 @@ import (
 // Paketverlust, lange Laufzeiten), obwohl die Signalstärke ähnlich aussieht. Der Wächter misst deshalb die
 // tatsächliche Qualität zum Router und wechselt bei anhaltend schlechten Werten zu einem anderen Access Point
 // desselben Netzes (wpa_cli roam). Als schlecht erkannte Access Points meidet er für eine Zeit.
+
+// deviceID: Kennung des Lautsprechers für Home Assistant und andere Lautsprecher, aus der WLAN-Adresse
+// ("aa:bb:cc:00:11:22" -> "aabbcc001122"). Ohne WLAN-Schnittstelle bei allen Geräten "leuchtfeuer".
+func deviceID() string {
+	b, _ := os.ReadFile("/sys/class/net/" + hw.WifiIface + "/address")
+	id := strings.ToLower(strings.ReplaceAll(strings.TrimSpace(string(b)), ":", ""))
+	if id == "" {
+		return "leuchtfeuer"
+	}
+	return id
+}
 
 type wifiStatus struct {
 	SSID       string    `json:"ssid"`
