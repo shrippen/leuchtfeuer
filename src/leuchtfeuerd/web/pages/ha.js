@@ -2,13 +2,35 @@
 // Seite „ha“ der Weboberfläche: Aufbau, Bedienung und laufende Aktualisierung; trägt sich unten in PAGES ein.
 
 const mqttHTML = () => S.mqtt ? T('Connected to the MQTT broker.', 'Mit dem MQTT-Broker verbunden.') : T('Not connected.', 'Nicht verbunden.');
+// hier angelegter Schlüssel, bis die Seite verlassen wird
+let haKey = '';
+// „Home Assistant“, bei vergebenem Namen „Home Assistant 2“ usw. (der Dienst lehnt doppelte ab)
+function freeKeyName(base, taken) {
+  const used = new Set(taken.map(n => n.toLowerCase()));
+  let name = base;
+  for (let i = 2; used.has(name.toLowerCase()); i++) { name = `${base} ${i}`; }
+  return name;
+}
+async function createHAKey() {
+  const name = freeKeyName('Home Assistant', (await api('/api/tokens')).map(k => k.name));
+  haKey = (await api('/api/tokens', 'POST', { name, scope: 'full' })).token;
+  tokensList = null; // die Seite System lädt die Liste neu
+  // nur diesen Kasten füllen: ungespeicherte Eingaben der anderen Karten bleiben
+  $('#ha-key').innerHTML = newKeyHTML(haKey);
+  bindNewKey(haKey);
+}
+function leaveHA(next) {
+  stopMic();
+  if (next !== 'ha') haKey = '';
+}
 function viewHA() {
   const m = CFG.settings.mqtt, H = CFG.settings.homeAssistant || {}, V = CFG.settings.voice || {};
   return `<div class="grid">
   <div class="card" data-tier="yellow"><h3>${T('Integration', 'Integration')}</h3>
-    <p>${T('The Leuchtfeuer integration for Home Assistant (folder custom_components/leuchtfeuer, also via HACS) finds the speaker by itself and offers a real media player, buttons and sensors. It needs an API key (System > Access, scope "full").', 'Die Leuchtfeuer-Integration für Home Assistant (Ordner custom_components/leuchtfeuer, auch über HACS) findet den Lautsprecher von selbst und bietet einen echten Mediaplayer, Knöpfe und Sensoren. Sie braucht einen API-Schlüssel (System > Zugang, Umfang „voll“).')}</p>
+    <p>${T('The Leuchtfeuer integration for Home Assistant (folder custom_components/leuchtfeuer, also via HACS) finds the speaker by itself and offers a real media player, buttons and sensors. It needs an API key with scope "full" (all keys: System > API keys).', 'Die Leuchtfeuer-Integration für Home Assistant (Ordner custom_components/leuchtfeuer, auch über HACS) findet den Lautsprecher von selbst und bietet einen echten Mediaplayer, Knöpfe und Sensoren. Sie braucht einen API-Schlüssel mit Umfang „voll“ (alle Schlüssel: System > API-Schlüssel).')}</p>
     <p>${T('MQTT (below) keeps working in addition.', 'MQTT (unten) funktioniert weiterhin zusätzlich.')}</p>
-    <div class="row"><a class="btn btn-outline btn-sm" href="#/system">${ico('key')}${T('Create API key', 'API-Schlüssel anlegen')}</a></div></div>
+    <div class="row"><button type="button" class="btn btn-outline btn-sm" id="ha-key-add" data-nodirty>${ico('key')}${T('Create API key', 'API-Schlüssel anlegen')}</button></div>
+    <div id="ha-key">${newKeyHTML(haKey)}</div></div>
   <div class="card" data-tier="cyan"><h3>${T('Voice assistant (Assist)', 'Sprachassistent (Assist)')}${hp('wyoming')}</h3>
     <p>${T('The speaker becomes a voice satellite for Home Assistant (Wyoming protocol, port 10700). Home Assistant finds it in the Wyoming integration. Wake word, speech recognition and answers come from Home Assistant.', 'Der Lautsprecher wird ein Sprach-Satellit für Home Assistant (Wyoming-Protokoll, Port 10700). Home Assistant findet ihn in der Wyoming-Integration. Aktivierungswort, Spracherkennung und Antworten kommen von Home Assistant.')}</p>
     <div id="vo-st">${voiceHTML(false)}</div>
@@ -87,6 +109,8 @@ async function loadHAOptions() {
 function bindHA() {
   bindSw($('#view')); bindSeg($('#view'));
   loadHAOptions();
+  $('#ha-key-add').onclick = () => act(createHAKey);
+  bindNewKey(haKey);
   $('#vo-mic').onchange = () => $('#vo-micf').classList.toggle('hidden', $('#vo-mic').value !== '');
   $('#mic-chk').onclick = () => { micPoll ? stopMic() : startMic(); $('#mic-chk').innerHTML = ico('mic') + (micPoll ? T('Stop', 'Stopp') : T('Check level', 'Pegel prüfen')); };
   $('#ha-find').onclick = () => discoverInto('ha', $('#ha-found'), f => { $('#ha-url').value = f.url; markDirtyIds(['ha-save']); });
@@ -117,4 +141,4 @@ function tickHA() {
   const v = $('#vo-st'); if (v) v.innerHTML = voiceHTML(false);
 }
 
-PAGES.ha = { view: viewHA, bind: bindHA, tick: tickHA, leave: stopMic };
+PAGES.ha = { view: viewHA, bind: bindHA, tick: tickHA, leave: leaveHA };

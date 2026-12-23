@@ -8,7 +8,7 @@ device/src/leuchtfeuer-eq.c	run	ccn=18
 src/castrecv/main.go	handle	ccn=26 length=97
 src/leuchtfeuerd/access_test.go	TestSSHKeys	ccn=16
 src/leuchtfeuerd/app.go	Do	ccn=28
-src/leuchtfeuerd/auth.go	anonymous__0	ccn=22
+src/leuchtfeuerd/auth.go	anonymous__0	ccn=19
 src/leuchtfeuerd/backup.go	restoreBackup	ccn=16
 src/leuchtfeuerd/briefing_test.go	TestBriefingAlarmFlow	ccn=18
 src/leuchtfeuerd/briefing_test.go	TestBriefingBuild	ccn=26

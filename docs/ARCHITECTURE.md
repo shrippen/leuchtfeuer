@@ -102,7 +102,7 @@ and every 5 s as a safety net (this replaced `volume-sync.sh`, which forked `ami
 leuchtfeuerd owns the volume itself (`volume.json`) and sets `Leuchtfeuer Music` directly.
 
 **Sound** (`device/src/leuchtfeuer-eq.c`, LADSPA `leuchtfeuer_eq`): low shelf (bass, 120 Hz), high shelf (treble, 6 kHz), preamp
-against clipping, a feed-forward compressor (night mode) and a soft limiter. leuchtfeuerd writes the effective values
+against clipping, a feed-forward compressor ("even out loud and quiet") and a soft limiter. leuchtfeuerd writes the effective values
 (including loudness, which depends on the volume) into `/dev/shm/leuchtfeuer-eq` (64 bytes, sequence counter, odd while
 writing); the plugin maps the file read-only and picks up changes at once. Without the file it passes the audio through.
 

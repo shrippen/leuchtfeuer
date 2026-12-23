@@ -48,7 +48,7 @@ aktualisiert. Beim ersten Start fragt ein **Einrichtungsassistent** nach Name, Z
 - ein **Morgen-Briefing**: Begrüßung, Wetter, Unwetterwarnungen, Pollenflug, Kalender (ICS, auch Müllabfuhr), Nachrichten
   wie die *tagesschau in 100 Sekunden*, Vorlagen aus Home Assistant; gesprochen über die Sprachausgabe von Home Assistant;
   auch als Weckton
-- **Klang** (Bass, Höhen, Loudness, Nachtmodus, wirkt sofort) und eine **Raumkorrektur**, mit dem Handy gemessen
+- **Klang** (Bass, Höhen, Loudness, Leise und laut angleichen, wirkt sofort) und eine **Raumkorrektur**, mit dem Handy gemessen
 - eine **Quellen-Regel** (die neueste Quelle spielt, die anderen blenden aus und pausieren), **Lautstärkegrenzen** und ein
   **Pegelausgleich** je Quelle
 - eine **Ruhezeit**: nachts leisere Musik und Durchsagen und ein dunklerer Leuchtring; Wecker behalten ihre eigene Lautstärke

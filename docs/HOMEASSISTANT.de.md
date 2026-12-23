@@ -15,7 +15,7 @@ Assistant neu starten.
 
 ## Einrichten
 
-1. Am Lautsprecher unter **System > Zugang** einen API-Schlüssel mit Bereich **full** erstellen (`lf_...`). Er wird nur
+1. Am Lautsprecher unter **System > API-Schlüssel** einen API-Schlüssel mit Bereich **full** erstellen (`lf_...`). Er wird nur
    einmal angezeigt. Ein Schlüssel mit Bereich `read` wird abgelehnt, weil die Integration auch steuert.
 2. Home Assistant findet den Lautsprecher per Zeroconf (`_leuchtfeuer._tcp`) und zeigt ihn unter *Einstellungen > Geräte &
    Dienste* als gefunden an. Nur noch den Schlüssel eingeben.

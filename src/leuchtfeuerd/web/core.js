@@ -38,10 +38,16 @@ const TABS = [
 ];
 
 let S = null;        // Status
-// Fähigkeiten des Zielgeräts (Status device.capabilities: buttons, ring, vendorSounds, vendorVolume, soundCards). Ohne Angabe
+// Fähigkeiten des Zielgeräts (Status device.capabilities: buttons, ring, vendorSounds, vendorVolume, soundCards, dhcpName). Ohne Angabe
 // (ältere Version) gilt alles als vorhanden.
 const can = c => !S || !S.device || (S.device.capabilities || []).includes(c);
 let CFG = null;      // Einstellungen
+
+// frisch angelegter Schlüssel mit Kopierknopf (Seiten System und Home Assistant)
+const newKeyHTML = key => key ? `<div class="callout"><b>${T('New key - shown only now:', 'Neuer Schlüssel - nur jetzt sichtbar:')}</b><div class="log" id="tk-new">${esc(key)}</div><div class="row"><button class="btn btn-outline btn-sm" id="tk-copy">${ico('copy')}${T('Copy', 'Kopieren')}</button></div></div>` : '';
+function bindNewKey(key) {
+  const cp = $('#tk-copy'); if (cp) cp.onclick = () => { navigator.clipboard ? navigator.clipboard.writeText(key).then(() => toast(tt('Copied', 'Kopiert'), 'ok')) : toast(key); };
+}
 // Soundkarten-Hilfe (Einstellungen > Ausgabe und Einrichtungsassistent): erklärte Namen, Testton, Hinweis ohne Karte.
 const CARD_TYPES = { headphones: ['Headphone jack of the Pi', 'Kopfhörerbuchse des Pi'], hdmi: ['HDMI (monitor or TV)', 'HDMI (Monitor oder Fernseher)'],
   usb: ['USB sound card', 'USB-Soundkarte'], hat: ['Sound board on the Pi (HAT)', 'Aufsteckplatine des Pi (HAT)'] };
@@ -107,7 +113,8 @@ const ERRHINTS = [
   [/failed to fetch|networkerror|load failed/i, ['The speaker is not reachable from this browser right now.', 'Der Lautsprecher ist von diesem Browser aus gerade nicht erreichbar.']],
   [/device or resource busy/i, ['The microphone is in use (voice assistant). Try again in a moment.', 'Das Mikrofon ist belegt (Sprachassistent). Gleich noch einmal versuchen.']],
 ];
-const friendly = text => { const msg = errMsg(text), h = ERRHINTS.find(([re]) => re.test(msg)); return h ? `${tt(...h[1])} (${msg})` : msg; };
+const hintOf = msg => { const h = ERRHINTS.find(([re]) => re.test(msg)); return h ? tt(...h[1]) : ''; };
+const friendly = text => { const msg = errMsg(text), h = hintOf(msg); return h ? `${h} (${msg})` : msg; };
 // okMsg: Text oder Funktion, die ihn nach fn liefert
 async function act(fn, okMsg) {
   try { await fn(); const msg = typeof okMsg === 'function' ? okMsg() : okMsg; if (msg) toast(msg, 'ok'); await refresh(); }
@@ -169,7 +176,7 @@ const GLOSS = {
   rtt: ['Round trip: how long a packet takes to the router and back. Under 30 ms is good in Wi-Fi.', 'Laufzeit: wie lange ein Paket zum Router und zurück braucht. Unter 30 ms ist im WLAN gut.'],
   loss: ['Share of packets that never arrive. Above a few percent music starts to drop out.', 'Anteil der Pakete, die nie ankommen. Ab wenigen Prozent setzt Musik aus.'],
   loudness: ['Loudness adds bass and treble the quieter the speaker plays, as our hearing loses them at low volume.', 'Loudness hebt Bass und Höhen an, je leiser der Lautsprecher spielt, weil das Gehör sie leise schlechter wahrnimmt.'],
-  night: ['Night mode evens out loud and quiet passages (compressor), so dialogue stays understandable without waking anyone.', 'Der Nachtmodus gleicht laute und leise Stellen an (Kompressor), damit Sprache verständlich bleibt, ohne jemanden zu wecken.'],
+  night: ['A compressor: brings loud and quiet passages closer together, so dialogue stays understandable at low volume. It sets no times and no volume limit: that is what quiet hours do.', 'Ein Kompressor: bringt laute und leise Stellen näher zusammen, damit Sprache auch leise verständlich bleibt. Er stellt keine Zeiten und keine Höchstlautstärke ein: Das macht die Ruhezeit.'],
   apikey: ['A key for programs (Home Assistant, scripts, other speakers): "full" may change settings, "read" only read.', 'Ein Schlüssel für Programme (Home Assistant, Skripte, andere Lautsprecher): „voll“ darf Einstellungen ändern, „lesen“ nur lesen.'],
 };
 const hp = (k, right) => GLOSS[k] ? `<details class="help${right ? ' is-right' : ''}"><summary aria-label="${tt('Explain', 'Erklären')}">?</summary><div class="help-text">${T(...GLOSS[k])}</div></details>` : '';

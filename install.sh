@@ -530,7 +530,7 @@ else WEBPW=$(t "the password you set, or the existing one (reset: scripts/set-we
 info "What now:
   - Web interface: http://$IP/  (login page, $WEBPW):
     status and now playing, web radio, alarms (sunrise light, holidays), timers, sleep timer, sound (bass, treble,
-    loudness, night mode), source rules and volume limits, button mapping, Wi-Fi guard, Home Assistant, light ring,
+    loudness, evening out loud and quiet), source rules and volume limits, button mapping, Wi-Fi guard, Home Assistant, light ring,
     services on/off, backup and restore, updates.
   - Light ring visualizer: off by default; switch it on in Settings > Light ring (needs the restart of the speaker).
   - Bluetooth: press the speaker's Bluetooth button briefly, then pair it on your phone within 2 minutes (no PIN).
@@ -544,7 +544,7 @@ info "What now:
 "Wie weiter:
   - Weboberfläche: http://$IP/  (Anmeldeseite, $WEBPW):
     Status und „Läuft gerade“, Webradio, Wecker (Lichtwecker, Feiertage), Timer, Schlummertimer, Klang (Bass, Höhen,
-    Loudness, Nachtmodus), Quellen-Regel und Lautstärkegrenzen, Tastenbelegung, WLAN-Wächter, Home Assistant, Leuchtring,
+    Loudness, Leise und laut angleichen), Quellen-Regel und Lautstärkegrenzen, Tastenbelegung, WLAN-Wächter, Home Assistant, Leuchtring,
     Dienste an/aus, Sichern und Wiederherstellen, Updates.
   - Leuchtring-Visualizer: anfangs aus; einschalten unter Einstellungen > Leuchtring (braucht den Neustart des Lautsprechers).
   - Bluetooth: den Bluetooth-Knopf am Lautsprecher kurz drücken und ihn innerhalb von 2 Minuten am Handy koppeln

@@ -55,6 +55,7 @@ step "Weckzeiten in Worten" node tests/alarmtext_test.js
 step "Löschen, Rückgängig, Verschieben" node tests/lists_test.js
 step "Reihenfolge der Wecker beim Speichern" node tests/alarmorder_test.js
 if python3 -c "import numpy" 2>/dev/null; then step "Versuche: Auswertung des Versatzes" python3 tools/experiments/measure.py selftest; else echo "-- Versuche: übersprungen, numpy fehlt"; fi
+step "Beschriftungen und Hinweise der Seiten" node tests/webpages_test.js
 step "Home-Assistant-Integration" sh tests/homeassistant/run.sh
 # HACS liest die Version aus manifest.json: sie muss die neueste Version in CHANGELOG.md sein.
 step "manifest.json-Version = CHANGELOG" sh -c 'm=$(sed -n "s/.*\"version\": *\"\([^\"]*\)\".*/\1/p" custom_components/leuchtfeuer/manifest.json); c=$(sed -n "s/^## \[\([0-9][0-9.]*\)\].*/\1/p" CHANGELOG.md | head -n1); [ -n "$m" ] && [ "$m" = "$c" ] || { echo "manifest.json $m, CHANGELOG.md $c"; exit 1; }'

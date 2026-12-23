@@ -4,7 +4,7 @@
     "step": {
       "user": {
         "title": "Leuchtfeuer",
-        "description": "Connect a speaker running Leuchtfeuer. Create an API key on the speaker under System > Access (scope \"full\").",
+        "description": "Connect a speaker running Leuchtfeuer. Create an API key on the speaker under System > API keys (scope \"full\").",
         "data": {
           "host": "Host",
           "api_key": "API key"
@@ -16,7 +16,7 @@
       },
       "zeroconf_confirm": {
         "title": "Leuchtfeuer found",
-        "description": "Set up {name} at {host}? Enter an API key from System > Access on the speaker.",
+        "description": "Set up {name} at {host}? Enter an API key from System > API keys on the speaker.",
         "data": {
           "api_key": "API key"
         },

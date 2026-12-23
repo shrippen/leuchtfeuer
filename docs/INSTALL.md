@@ -109,7 +109,7 @@ sudo systemctl disable --now shairport-sync gmediarender snapclient
 | Spotify Connect | `librespot`, part of the package | needs Spotify Premium |
 | AirPlay 1 | `shairport-sync` | AirPlay 2 as a module, see below |
 | UPnP / DLNA | `gmediarender` (gmrender-resurrect) | |
-| Snapcast | `snapclient` | off by default; set `SNAPCAST_SERVER` |
+| Snapcast | `snapclient` | off by default; enter the server under Network (`SNAPCAST_SERVER`) |
 | Sendspin (Music Assistant) | `sendspin-player`, part of the package | Music Assistant finds the speaker by itself; if not, set `SENDSPIN_SERVER` |
 | Cast (for Music Assistant, Home Assistant, VLC) | `castrecv`, part of the package | |
 | Bluetooth A2DP | the system's `bluetoothd` and bluez-alsa (`sudo apt install bluez bluez-alsa-utils`) | switch off its own playback (`sudo systemctl disable --now bluealsa-aplay`), then switch Bluetooth on in Settings > Services; Leuchtfeuer adds its agent |

@@ -1,6 +1,8 @@
 package main
 
 import (
+	"bytes"
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -293,5 +295,46 @@ func TestPutDevice(t *testing.T) {
 	}
 	if got := w.device().BluetoothPairing; got != "always" {
 		t.Fatalf("Kopplung %q", got)
+	}
+}
+
+// Snapcast braucht einen Server: gespeichert wie SENDSPIN_SERVER, geprüft auf Name oder IP mit Port (Q1-09).
+func TestPutDeviceSnapcast(t *testing.T) {
+	ta := newTestApp(t, "2026-01-05 08:00:00")
+	w := &webServer{app: ta.app}
+	put := func(server string) error {
+		b, _ := json.Marshal(map[string]string{"snapcastServer": server})
+		return w.putSettings("device", httptest.NewRequest(http.MethodPut, "/", bytes.NewReader(b)))
+	}
+	for _, ok := range []string{"192.168.1.20", "nas", "snap.fritz.box:1704", ""} {
+		if err := put(ok); err != nil {
+			t.Fatalf("%q: %v", ok, err)
+		}
+		if got := ta.app.cfg.Get("SNAPCAST_SERVER", "-"); got != ok {
+			t.Fatalf("%q gespeichert als %q", ok, got)
+		}
+	}
+	for _, bad := range []string{"a b", "nas;reboot", "$(id)", "`id`", "http://nas", "-x", "nas:0", "nas:70000", "fe80::1"} {
+		if err := put(bad); err == nil {
+			t.Errorf("%q angenommen", bad)
+		}
+	}
+	if got := ta.app.cfg.Get("SNAPCAST_SERVER", "-"); got != "" {
+		t.Fatalf("nach Fehlern %q", got)
+	}
+
+	// ein von Hand eingetragener Wert, der unverändert mitkommt, verhindert das Speichern nicht
+	if err := ta.app.cfg.Set(map[string]string{"SNAPCAST_SERVER": "fe80::1"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := put("fe80::1"); err != nil {
+		t.Fatal(err)
+	}
+	// eine vor dem Update geöffnete Seite schickt das Feld nicht: der Server bleibt
+	if err := w.putSettings("device", httptest.NewRequest(http.MethodPut, "/", strings.NewReader(`{"name":"Bad"}`))); err != nil {
+		t.Fatal(err)
+	}
+	if b, _ := json.Marshal(w.device()); !bytes.Contains(b, []byte(`"snapcastServer":"fe80::1"`)) {
+		t.Fatalf("gelesen %s", b)
 	}
 }

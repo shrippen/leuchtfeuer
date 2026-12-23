@@ -49,6 +49,7 @@ func init() {
 		start:       startInvoke,
 		linkOK:      func(a *app) bool { return invokeHub().Connected() },
 		buttons:     true,
+		dhcpName:    true,
 		ring: &ringSpec{
 			writer: func() ringWriter { return &ringI2C{} },
 			led:    func(a *app) ledAPI { return &ledHW{h: invokeHub()} },

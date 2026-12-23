@@ -15,7 +15,7 @@ Home Assistant.
 
 ## Set up
 
-1. On the speaker, create an API key with scope **full** under **System > Access** (`lf_...`). It is shown only once. A
+1. On the speaker, create an API key with scope **full** under **System > API keys** (`lf_...`). It is shown only once. A
    key with scope `read` is rejected, because the integration also controls.
 2. Home Assistant finds the speaker by Zeroconf (`_leuchtfeuer._tcp`) and shows it under *Settings > Devices &
    services* as discovered. Just enter the key.

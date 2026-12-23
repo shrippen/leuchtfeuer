@@ -9,7 +9,7 @@ and Prometheus can do through it as well.
 | Way | How | Allowed |
 |---|---|---|
 | Session | `POST /api/login {"password": "..."}` sets the cookie `leuchtfeuer_session` (HttpOnly, SameSite=Strict, 30 days) | everything |
-| API key | header `Authorization: Bearer lf_<64 hex>`; create one in the web interface under **System > Access** | `/api/*` and `/metrics`, except access management |
+| API key | header `Authorization: Bearer lf_<64 hex>`; create one in the web interface under **System > API keys** | `/api/*` and `/metrics`, except access management |
 | API key, scope `read` | as above | only `GET`/`HEAD` (status, settings, events, logs, metrics) |
 
 - Keys are shown once when they are created. The speaker stores only their SHA-256 (`/data/leuchtfeuer/tokens.json`).
@@ -42,7 +42,7 @@ curl -H "Authorization: Bearer $KEY" -H 'Content-Type: application/json' -d '{"v
 |---|---|
 | `name`, `version` | device name, installed version |
 | `volume`, `muted`, `volumeKnown` | volume 0-100, mute; on the Invoke from the vendor `audio-ui` (`volumeKnown` is false until it has answered) |
-| `device` | the target: `{id, manufacturer, model, capabilities[], link, linkOK}`. `capabilities` lists the extensions this device has: `buttons`, `ring` (light ring), `vendorSounds`, `vendorVolume`, `soundCards` (sound card help: explained cards and test tone, target `generic`); `link` names the vendor software leuchtfeuerd talks to (`""` = none). Clients should hide what is missing. |
+| `device` | the target: `{id, manufacturer, model, capabilities[], link, linkOK}`. `capabilities` lists the extensions this device has: `buttons`, `ring` (light ring), `vendorSounds`, `vendorVolume`, `soundCards` (sound card help: explained cards and test tone, target `generic`), `dhcpName` (gives the router its own DHCP host name); `link` names the vendor software leuchtfeuerd talks to (`""` = none). Clients should hide what is missing. |
 | `wamp` | same as `device.linkOK` (deprecated, goes away with 2.0) |
 | `output` | chosen output of the sound chain: `{id: "default"\|"card:<ID>"\|"bt:<MAC>", name, ok}`; `ok` is false while a Bluetooth speaker is not connected or the chosen card is missing |
 | `sendspin` | Sendspin receiver: `{port, connected, paired, server, pairing: ""\|asked\|code\|failed, code}`. `code`: six digits to type in at the server; `asked`: after too many wrong codes the next attempt needs `POST /api/sendspin/pairing`. |
@@ -215,7 +215,7 @@ speakers.
 | `timezone` | `{timezone: "Europe/Berlin"}` (any IANA zone; the time zone database is built in) |
 | `setup` | `{done: true}`: the setup assistant is finished or skipped |
 | `update` | `{url, noCheck}` (release page, https; `noCheck: true` switches the update hint off) |
-| `device` | `{name, dhcpHostname, sendspinServer, bluetoothPairing, webPassword?}`. Session only. |
+| `device` | `{name, dhcpHostname, sendspinServer, snapcastServer, bluetoothPairing, webPassword?}`. `snapcastServer`: name or IPv4 address, port optional; left out = unchanged. Session only. |
 | `https` | `{mode ""\|"on"\|"acme", port 443, domain, email, dns "cloudflare"\|"hetzner"\|"desec"\|"netcup"\|"gandi"\|"porkbun"\|"namecheap"\|"acmedns", alias (CNAME target for the challenge, optional), staging, token?, netcupCustomer, netcupPassword?, user (Namecheap, ACME-DNS), server and subdomain (ACME-DNS), secret? (Porkbun)}`. `GET /api/settings` returns it as `https` (secrets only as `tokenSet`, `netcupPasswordSet`, `secretSet`) together with `dnsProviders` (a list of `{id, name, fields: [{id, secret}]}`: the providers and the extra fields each one requires). Saving restarts the web interface. Session only. |
 
 Further helpers for the settings:
@@ -258,7 +258,7 @@ Further helpers for the settings:
 | Request | |
 |---|---|
 | `GET /api/tokens` | `[{id, name, scope, created, lastUsed}]` |
-| `POST /api/tokens {name, scope "read"\|"full"}` | `{token, info}`: the key is shown only now |
+| `POST /api/tokens {name, scope "read"\|"full"}` | `{token, info}`: the key is shown only now; a name already in use (ignoring case) is refused |
 | `POST /api/tokens/delete {id}` | |
 | `GET /api/ssh-keys` | `[{type, comment, fingerprint, options}]` |
 | `POST /api/ssh-keys {key}` | adds one key (ed25519, ECDSA or RSA ≥ 2048 bit); active within 30 s |
