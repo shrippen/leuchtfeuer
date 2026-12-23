@@ -2,13 +2,36 @@
 // Seite „ha“ der Weboberfläche: Aufbau, Bedienung und laufende Aktualisierung; trägt sich unten in PAGES ein.
 
 const mqttHTML = () => S.mqtt ? T('Connected to the MQTT broker.', 'Mit dem MQTT-Broker verbunden.') : T('Not connected.', 'Nicht verbunden.');
+// hier angelegter Schlüssel, bis die Seite verlassen wird
+let haKey = '';
+// „Home Assistant“, bei vergebenem Namen „Home Assistant 2“ usw. (der Dienst lehnt doppelte ab)
+function freeKeyName(base, taken) {
+  const used = new Set(taken.map(n => n.toLowerCase()));
+  let name = base;
+  for (let i = 2; used.has(name.toLowerCase()); i++) { name = `${base} ${i}`; }
+  return name;
+}
+async function createHAKey() {
+  const name = freeKeyName('Home Assistant', (await api('/api/tokens')).map(k => k.name));
+  haKey = (await api('/api/tokens', 'POST', { name, scope: 'full' })).token;
+  tokensList = null; // die Seite System lädt die Liste neu
+  // nur diesen Kasten füllen: ungespeicherte Eingaben der anderen Karten bleiben
+  $('#ha-key').innerHTML = newKeyHTML(haKey);
+  bindNewKey(haKey);
+}
+function leaveHA(next) {
+  stopMic();
+  if (next !== 'ha') haKey = '';
+}
+const peerFieldHTML = V => fld('vo-peer', 'Address of Home Assistant', 'Adresse von Home Assistant', V.peer || '', 'autocomplete="off" placeholder="192.168.1.10"', 'peer');
 function viewHA() {
   const m = CFG.settings.mqtt, H = CFG.settings.homeAssistant || {}, V = CFG.settings.voice || {};
   return `<div class="grid">
   <div class="card" data-tier="yellow"><h3>${T('Integration', 'Integration')}</h3>
-    <p>${T('The Leuchtfeuer integration for Home Assistant (folder custom_components/leuchtfeuer, also via HACS) finds the speaker by itself and offers a real media player, buttons and sensors. It needs an API key (System > Access, scope "full").', 'Die Leuchtfeuer-Integration für Home Assistant (Ordner custom_components/leuchtfeuer, auch über HACS) findet den Lautsprecher von selbst und bietet einen echten Mediaplayer, Knöpfe und Sensoren. Sie braucht einen API-Schlüssel (System > Zugang, Umfang „voll“).')}</p>
+    <p>${T('The Leuchtfeuer integration for Home Assistant (folder custom_components/leuchtfeuer, also via HACS) finds the speaker by itself and offers a real media player, buttons and sensors. It needs an API key with scope "full" (all keys: System > API keys).', 'Die Leuchtfeuer-Integration für Home Assistant (Ordner custom_components/leuchtfeuer, auch über HACS) findet den Lautsprecher von selbst und bietet einen echten Mediaplayer, Knöpfe und Sensoren. Sie braucht einen API-Schlüssel mit Umfang „voll“ (alle Schlüssel: System > API-Schlüssel).')}</p>
     <p>${T('MQTT (below) keeps working in addition.', 'MQTT (unten) funktioniert weiterhin zusätzlich.')}</p>
-    <div class="row"><a class="btn btn-outline btn-sm" href="#/system">${ico('key')}${T('Create API key', 'API-Schlüssel anlegen')}</a></div></div>
+    <div class="row"><button type="button" class="btn btn-outline btn-sm" id="ha-key-add" data-nodirty>${ico('key')}${T('Create API key', 'API-Schlüssel anlegen')}</button></div>
+    <div id="ha-key">${newKeyHTML(haKey)}</div></div>
   <div class="card" data-tier="cyan"><h3>${T('Voice assistant (Assist)', 'Sprachassistent (Assist)')}${hp('wyoming')}</h3>
     <p>${T('The speaker becomes a voice satellite for Home Assistant (Wyoming protocol, port 10700). Home Assistant finds it in the Wyoming integration. Wake word, speech recognition and answers come from Home Assistant.', 'Der Lautsprecher wird ein Sprach-Satellit für Home Assistant (Wyoming-Protokoll, Port 10700). Home Assistant findet ihn in der Wyoming-Integration. Aktivierungswort, Spracherkennung und Antworten kommen von Home Assistant.')}</p>
     <div id="vo-st">${voiceHTML(false)}</div>
@@ -16,6 +39,7 @@ function viewHA() {
     <div class="field"><span class="field-label">${T('Listening', 'Zuhören')}</span>${seg('vo-mode', [['wake', 'Wake word (Home Assistant)', 'Aktivierungswort (Home Assistant)'], ['button', 'Only after a button press', 'Nur nach Tastendruck']], V.mode || 'wake')}</div>
     <div class="alarm">${micFieldHTML(V.mic || '')}
       ${fld('vo-area', 'Area (Home Assistant)', 'Bereich (Home Assistant)', V.area || '', 'list="ha-areas" autocomplete="off"', 'area')}
+      ${peerFieldHTML(V)}
       ${fld('vo-duck', 'Lower music meanwhile (dB)', 'Musik solange absenken (dB)', V.duckDB ?? 20, 'type="number" min="0" max="40"', 'duck')}
       <div class="field wide" data-nodirty><span class="field-label">${T('Microphone level', 'Mikrofonpegel')}</span><div class="row"><div class="progress-bar" style="flex:1 1 6rem" aria-hidden="true"><i id="mic-bar" style="width:0%"></i></div><span class="mono small" id="mic-db">${T('not measured', 'nicht gemessen')}</span>
         <button type="button" class="btn btn-outline btn-sm" id="mic-chk">${ico('mic')}${micPoll ? T('Stop', 'Stopp') : T('Check level', 'Pegel prüfen')}</button></div></div>
@@ -82,11 +106,13 @@ async function loadHAOptions() {
     try { haOpts = await api('/api/ha/options'); } catch (e) { haOptsErr = e.message; }
     ch = true;
   }
-  if (ch && (route === 'ha' || route === 'briefing') && !inFormFocus()) { if (route === 'briefing') collectBriefing(); render(); }
+  if (ch && (route === 'ha' || route === 'briefing') && !inFormFocus()) { if (route === 'briefing') collectBriefing(); render(CHANGED.OUTSIDE); }
 }
 function bindHA() {
   bindSw($('#view')); bindSeg($('#view'));
   loadHAOptions();
+  $('#ha-key-add').onclick = () => act(createHAKey);
+  bindNewKey(haKey);
   $('#vo-mic').onchange = () => $('#vo-micf').classList.toggle('hidden', $('#vo-mic').value !== '');
   $('#mic-chk').onclick = () => { micPoll ? stopMic() : startMic(); $('#mic-chk').innerHTML = ico('mic') + (micPoll ? T('Stop', 'Stopp') : T('Check level', 'Pegel prüfen')); };
   $('#ha-find').onclick = () => discoverInto('ha', $('#ha-found'), f => { $('#ha-url').value = f.url; markDirtyIds(['ha-save']); });
@@ -106,7 +132,7 @@ function bindHA() {
   }, tt('Saved', 'Gespeichert'));
   saver('ha-save', async () => { await api('/api/settings/homeAssistant', 'PUT', { url: $('#ha-url').value.trim(), token: $('#ha-tok').value.trim(), ttsEngine: $('#ha-tts').value.trim() }); $('#ha-tok').value = ''; await loadCfg(); haOpts = null; haOptsErr = ''; dirty = false; loadHAOptions(); }, tt('Saved', 'Gespeichert'));
   saver('vo-save', async () => {
-    await api('/api/settings/voice', 'PUT', { enabled: swVal('vo-en'), muted: swVal('vo-mute'), mode: segVal('vo-mode'), mic: $('#vo-mic').value || $('#vo-mic-x').value.trim(), area: $('#vo-area').value.trim(), duckDB: +$('#vo-duck').value || 0, port: +$('#vo-port').value || 10700 });
+    await api('/api/settings/voice', 'PUT', { enabled: swVal('vo-en'), muted: swVal('vo-mute'), mode: segVal('vo-mode'), mic: $('#vo-mic').value || $('#vo-mic-x').value.trim(), area: $('#vo-area').value.trim(), peer: $('#vo-peer').value.trim(), duckDB: +$('#vo-duck').value || 0, port: +$('#vo-port').value || 10700 });
     await loadCfg();
   }, tt('Saved', 'Gespeichert'));
   $('#vo-listen').onclick = () => act(() => api('/api/voice/listen', 'POST', {}));
@@ -114,7 +140,7 @@ function bindHA() {
 
 function tickHA() {
   const m = $('#mq-st'); if (m) m.innerHTML = mqttHTML();
-  const v = $('#vo-st'); if (v) v.innerHTML = voiceHTML(false);
+  const v = $('#vo-st'); if (v) patch(v, voiceHTML(false));
 }
 
-PAGES.ha = { view: viewHA, bind: bindHA, tick: tickHA, leave: stopMic };
+PAGES.ha = { view: viewHA, bind: bindHA, tick: tickHA, leave: leaveHA };

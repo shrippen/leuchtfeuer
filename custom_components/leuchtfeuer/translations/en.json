@@ -4,7 +4,7 @@
     "step": {
       "user": {
         "title": "Leuchtfeuer",
-        "description": "Connect a speaker running Leuchtfeuer. Create an API key on the speaker under System > Access (scope \"full\").",
+        "description": "Connect a speaker running Leuchtfeuer. Create an API key on the speaker under System > API keys (scope \"full\").",
         "data": {
           "host": "Host",
           "api_key": "API key"
@@ -16,7 +16,7 @@
       },
       "zeroconf_confirm": {
         "title": "Leuchtfeuer found",
-        "description": "Set up {name} at {host}? Enter an API key from System > Access on the speaker.",
+        "description": "Set up {name} at {host}? Enter an API key from System > API keys on the speaker.",
         "data": {
           "api_key": "API key"
         },
@@ -60,6 +60,9 @@
       },
       "chime": {
         "name": "Chime"
+      },
+      "leave_group": {
+        "name": "Leave group"
       }
     },
     "sensor": {
@@ -119,11 +122,73 @@
             "name": "Answer"
           }
         }
+      },
+      "timers": {
+        "name": "Timers",
+        "state_attributes": {
+          "names": {
+            "name": "Names"
+          }
+        }
+      },
+      "group": {
+        "name": "Group",
+        "state": {
+          "none": "None",
+          "lead": "Leader",
+          "member": "Member"
+        },
+        "state_attributes": {
+          "leader": {
+            "name": "Leader"
+          },
+          "members": {
+            "name": "Members"
+          }
+        }
       }
     },
     "switch": {
       "voice_microphone": {
         "name": "Voice microphone"
+      },
+      "quiet_hours": {
+        "name": "Quiet hours",
+        "state_attributes": {
+          "from": {
+            "name": "From"
+          },
+          "to": {
+            "name": "To"
+          },
+          "active": {
+            "name": "Active"
+          }
+        }
+      },
+      "alarm": {
+        "name": "Alarm {name}",
+        "state_attributes": {
+          "time": {
+            "name": "Time"
+          },
+          "days": {
+            "name": "Days"
+          },
+          "date": {
+            "name": "Date"
+          }
+        }
+      }
+    },
+    "number": {
+      "sleep_timer": {
+        "name": "Sleep timer"
+      }
+    },
+    "update": {
+      "firmware": {
+        "name": "Software"
       }
     }
   },
@@ -199,11 +264,42 @@
     "briefing": {
       "name": "Briefing",
       "description": "Start the briefing."
+    },
+    "start_timer": {
+      "name": "Start timer",
+      "description": "Start a timer on the speaker.",
+      "fields": {
+        "minutes": {
+          "name": "Minutes",
+          "description": "Duration, 1 to 1440 minutes."
+        },
+        "name": {
+          "name": "Name",
+          "description": "Name of the timer."
+        }
+      }
+    },
+    "cancel_timers": {
+      "name": "Cancel timers",
+      "description": "Cancel all timers."
+    },
+    "move_alarm": {
+      "name": "Move alarm",
+      "description": "Move this alarm once; the weekly plan stays.",
+      "fields": {
+        "minutes": {
+          "name": "Minutes",
+          "description": "Later (positive) or earlier (negative); 0 undoes it."
+        }
+      }
     }
   },
   "exceptions": {
     "station_gone": {
       "message": "This station is no longer in the speaker's list."
+    },
+    "not_an_alarm": {
+      "message": "This switch is not an alarm."
     }
   }
 }

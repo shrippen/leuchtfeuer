@@ -27,7 +27,9 @@ const (
 	sessionLife  = 30 * 24 * time.Hour
 	minPassLen   = 6
 	maxFailures  = 5
-	lockDuration = time.Minute
+	lockDuration = time.Minute    // erste Sperre; jede weitere dauert doppelt so lange
+	maxLock      = time.Hour      // längste Sperre
+	forgetAfter  = 24 * time.Hour // so lange zählen frühere Sperren mit
 )
 
 func pbkdf2SHA256(pw, salt []byte, rounds, n int) []byte {
@@ -83,6 +85,12 @@ func checkNewPassword(pw string) error {
 	return nil
 }
 
+// errNoPassword nennt den Befehl, der auf diesem Gerät ein Passwort setzt.
+func errNoPassword() error {
+	cmd := strings.ReplaceAll(hw.PasswordCmd, "{dir}", dataDir)
+	return errText("Kein Passwort gesetzt, die Anmeldung ist gesperrt. Setzen: %s", "No password set, sign-in is locked. Set one: %s", cmd)
+}
+
 // storePassword hasht und schreibt WEB_PASSWORD_HASH; ein altes Klartext-Passwort wird entfernt.
 func storePassword(cfg *shellConfig, pw string) (string, error) {
 	h := hashPassword(pw)
@@ -109,24 +117,26 @@ func setPasswordFromStdin(cfgPath string) error {
 // ---- Anmeldung mit Sitzung ----
 
 // Sitzungen: im Speicher und (nur als SHA-256 des Schlüssels) in /data/leuchtfeuer/sessions.json, damit ein Neustart von
-// leuchtfeuerd niemanden abmeldet. Abgelaufene Sitzungen und alte Fehlversuche räumt ein Hintergrundlauf alle 10 Minuten weg.
+// leuchtfeuerd niemanden abmeldet. Abgelaufene Sitzungen und Fehlversuche, die einen Tag zurückliegen, räumt ein Hintergrundlauf alle 10 Minuten weg.
 type loginState struct {
 	mu       sync.Mutex
 	hash     string
 	sessions map[string]time.Time // SHA-256 (hex) des Sitzungsschlüssels -> Ablauf
 	fails    map[string]*failure
-	path     string // Ablage der Sitzungen ("" = nicht speichern)
-	secure   bool   // nur über HTTPS: Cookie mit Secure
+	path     string              // Ablage der Sitzungen ("" = nicht speichern)
+	secure   bool                // nur über HTTPS: Cookie mit Secure
+	wait     func(time.Duration) // Pause nach einem falschen Passwort; für Tests austauschbar
 }
 
 type failure struct {
-	n     int
+	n     int // Fehlversuche seit der letzten Sperre
+	locks int // Sperren hintereinander
 	until time.Time
 	last  time.Time
 }
 
 func newLoginState(hash string) *loginState {
-	return &loginState{hash: hash, sessions: map[string]time.Time{}, fails: map[string]*failure{}}
+	return &loginState{hash: hash, sessions: map[string]time.Time{}, fails: map[string]*failure{}, wait: time.Sleep}
 }
 
 func tokenKey(t string) string {
@@ -163,7 +173,7 @@ func (l *loginState) saveLocked() {
 	logSave("Anmeldungen", writeFileAtomic(l.path, b, permPrivate))
 }
 
-// cleanup entfernt abgelaufene Sitzungen und Fehlversuche, die älter als 10 Minuten sind.
+// cleanup entfernt abgelaufene Sitzungen und Fehlversuche, die älter als forgetAfter sind.
 func (l *loginState) cleanup() {
 	l.mu.Lock()
 	defer l.mu.Unlock()
@@ -175,7 +185,7 @@ func (l *loginState) cleanup() {
 		}
 	}
 	for ip, f := range l.fails {
-		if now.After(f.until) && now.Sub(f.last) > 10*time.Minute {
+		if now.After(f.until) && now.Sub(f.last) > forgetAfter {
 			delete(l.fails, ip)
 		}
 	}
@@ -222,27 +232,45 @@ func clientIP(r *http.Request) string {
 	return h
 }
 
+// lockKey: wofür eine Sperre gilt. Bei IPv6 das Netz (/64), denn darin wechselt ein Gerät seine Adresse nach Belieben.
+func lockKey(r *http.Request) string {
+	host, _, _ := strings.Cut(clientIP(r), "%")
+	ip := net.ParseIP(host)
+	if ip == nil || ip.To4() != nil {
+		return host
+	}
+	return ip.Mask(net.CIDRMask(64, 128)).String()
+}
+
+// attempt zählt einen Versuch, bevor das Passwort geprüft wird, sonst gingen gleichzeitige an der Sperre vorbei. Die Antwort
+// ist die Zeit bis zum Ende einer laufenden Sperre, 0 ohne.
+//
+//	5 falsche -> 1 min gesperrt, 5 falsche -> 2 min, 4 min ... höchstens maxLock; ein richtiges Passwort löscht alles
+func (l *loginState) attempt(key string) time.Duration {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	f := l.fails[key]
+	if f == nil {
+		f = &failure{}
+		l.fails[key] = f
+	}
+	now := time.Now()
+	if now.Before(f.until) {
+		return f.until.Sub(now)
+	}
+	f.last = now
+	if f.n++; f.n >= maxFailures {
+		f.n, f.until = 0, now.Add(min(lockDuration<<min(f.locks, 6), maxLock))
+		f.locks++
+	}
+	return 0
+}
+
 func (l *loginState) login(rw http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
 		http.Error(rw, "POST nötig", http.StatusMethodNotAllowed)
 		return
 	}
-	ip := clientIP(r)
-	l.mu.Lock()
-	f := l.fails[ip]
-	if f == nil {
-		f = &failure{}
-		l.fails[ip] = f
-	}
-	if time.Now().Before(f.until) {
-		wait := int(time.Until(f.until).Seconds()) + 1
-		l.mu.Unlock()
-		fail(rw, http.StatusTooManyRequests, errText("zu viele Versuche, bitte %d s warten", "too many attempts, wait %d s", wait))
-		return
-	}
-	hash := l.hash
-	l.mu.Unlock()
-
 	var v struct {
 		Password string `json:"password"`
 	}
@@ -250,14 +278,21 @@ func (l *loginState) login(rw http.ResponseWriter, r *http.Request) {
 		fail(rw, 400, err)
 		return
 	}
+	l.mu.Lock()
+	hash := l.hash
+	l.mu.Unlock()
+	if hash == "" { // nichts zu erraten, also auch kein Versuch
+		fail(rw, http.StatusForbidden, errNoPassword())
+		return
+	}
+	key := lockKey(r)
+	if left := l.attempt(key); left > 0 {
+		wait := int(left.Seconds()) + 1
+		fail(rw, http.StatusTooManyRequests, errText("zu viele Versuche, bitte %d s warten", "too many attempts, wait %d s", wait))
+		return
+	}
 	if !verifyPassword(v.Password, hash) {
-		l.mu.Lock()
-		f.last = time.Now()
-		if f.n++; f.n >= maxFailures {
-			f.n, f.until = 0, time.Now().Add(lockDuration)
-		}
-		l.mu.Unlock()
-		time.Sleep(time.Second)
+		l.wait(time.Second)
 		fail(rw, http.StatusUnauthorized, errText("falsches Passwort", "wrong password"))
 		return
 	}
@@ -265,7 +300,7 @@ func (l *loginState) login(rw http.ResponseWriter, r *http.Request) {
 	rand.Read(tok)
 	t := hex.EncodeToString(tok)
 	l.mu.Lock()
-	f.n = 0
+	delete(l.fails, key)
 	l.sessions[tokenKey(t)] = time.Now().Add(sessionLife)
 	for k, exp := range l.sessions { // abgelaufene aufräumen
 		if time.Now().After(exp) {
@@ -324,6 +359,9 @@ func securityHeaders(h http.Header) {
 	h.Set("Permissions-Policy", "microphone=(self), geolocation=(self), camera=()")
 }
 
+// publicFiles: die Dateien der Anmeldeseite, ohne Sitzung abrufbar (dazu kante/).
+var publicFiles = map[string]bool{"/login.html": true, "/login.js": true, "/lang.js": true, "/favicon.svg": true, "/app.css": true}
+
 // auth lässt nur die Anmeldeseite samt Gestaltung ohne Sitzung durch; die API antwortet mit 401, Seiten leiten um.
 // API-Schlüssel (Authorization: Bearer) gelten nur für /api/ und /metrics, nicht für die Zugangsverwaltung.
 func (w *webServer) auth(next http.Handler) http.Handler {
@@ -360,7 +398,7 @@ func (w *webServer) auth(next http.Handler) http.Handler {
 		case p == "/api/logout":
 			w.login.logout(rw, r)
 			return
-		case p == "/login.html" || p == "/login.js" || p == "/favicon.svg" || p == "/app.css" || strings.HasPrefix(p, "/kante/"):
+		case publicFiles[p] || strings.HasPrefix(p, "/kante/"):
 			next.ServeHTTP(rw, r)
 			return
 		case w.login.valid(r):

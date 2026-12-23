@@ -27,13 +27,14 @@ function httpsStatusHTML() {
   if (!h.notAfter) return `<p class="mono small">${T('Fetching the certificate from Let\'s Encrypt …', 'Zertifikat wird bei Let\'s Encrypt abgeholt …')}</p>`;
   return ok;
 }
+const deleteKeyQuestion = name => tt(`Delete the key “${name}”? Programs using it lose access.`, `Den Schlüssel „${name}“ löschen? Programme damit verlieren den Zugang.`);
 function apiKeysHTML() {
   return `<div class="card" data-tier="yellow"><h3>${T('API keys', 'API-Schlüssel')}${hp('apikey')}</h3>
-    <p>${T('For Home Assistant, scripts, other speakers and Prometheus: header "Authorization: Bearer <key>". "read" may only read (status, metrics). Keys cannot manage access. See docs/API.md.', 'Für Home Assistant, Skripte, andere Lautsprecher und Prometheus: Kopfzeile „Authorization: Bearer <Schlüssel>“. „lesen“ darf nur lesen (Status, Metriken). Schlüssel können den Zugang nicht verwalten. Siehe docs/API.md.')}</p>
-    ${newToken ? `<div class="callout"><b>${T('New key - shown only now:', 'Neuer Schlüssel - nur jetzt sichtbar:')}</b><div class="log" id="tk-new">${esc(newToken)}</div><div class="row"><button class="btn btn-outline btn-sm" id="tk-copy">${ico('copy')}${T('Copy', 'Kopieren')}</button></div></div>` : ''}
+    <p>${T('For Home Assistant, scripts, other speakers and Prometheus: header "Authorization: Bearer &lt;key&gt;". "read" may only read (status, metrics). Keys cannot manage access. See docs/API.md.', 'Für Home Assistant, Skripte, andere Lautsprecher und Prometheus: Kopfzeile „Authorization: Bearer &lt;Schlüssel&gt;“. „lesen“ darf nur lesen (Status, Metriken). Schlüssel können den Zugang nicht verwalten. Siehe docs/API.md.')}</p>
+    ${newKeyHTML(newToken)}
     <div class="list" id="tk-list">${tokensList ? tokensList.map(k => `<div class="item"><div><div class="t">${esc(k.name)} <span class="pill" data-state="${k.scope === 'full' ? 'pending' : 'applied'}">${k.scope === 'full' ? T('full', 'voll') : T('read', 'lesen')}</span></div>
       <div class="s">${T('created', 'angelegt')} ${new Date(k.created).toLocaleDateString()} · ${k.lastUsed && k.lastUsed > '0001-01-02' ? T('last used', 'zuletzt benutzt') + ' ' + new Date(k.lastUsed).toLocaleString() : T('never used', 'nie benutzt')}</div></div>
-      <button class="btn btn-outline btn-sm" data-tkdel="${esc(k.id)}" aria-label="${tt('Delete', 'Löschen')}">${ico('trash')}</button></div>`).join('') || `<p class="small">${T('No keys.', 'Keine Schlüssel.')}</p>` : `<p>${T('Loading …', 'Lädt …')}</p>`}</div>
+      <button class="btn btn-outline btn-sm" data-tkdel="${esc(k.id)}"${named(tt('Delete', 'Löschen'), k.name)}>${ico('trash')}</button></div>`).join('') || `<p class="small">${T('No keys.', 'Keine Schlüssel.')}</p>` : `<p>${T('Loading …', 'Lädt …')}</p>`}</div>
     <div class="row"><label class="sr-only" for="tk-name">${tt('Name of the key', 'Name des Schlüssels')}</label><input class="input" id="tk-name" placeholder="${tt('Name, e.g. Home Assistant', 'Name, z. B. Home Assistant')}" style="flex:1 1 100%">
       ${seg('tk-scope', [['full', 'full', 'voll'], ['read', 'read', 'lesen']], 'full')}
       <button class="btn btn-accent btn-sm" id="tk-add">${ico('key')}${T('Create', 'Anlegen')}</button></div></div>`;
@@ -42,8 +43,8 @@ function sshKeysHTML() {
   return `<div class="card" data-tier="yellow"><h3>${T('SSH keys', 'SSH-Schlüssel')}</h3>
     <p>${T('Public keys that may log in as root (ed25519, ECDSA or RSA). Active within 30 seconds. The last key stays, so access is never lost.', 'Öffentliche Schlüssel, die sich als root anmelden dürfen (ed25519, ECDSA oder RSA). Gilt binnen 30 Sekunden. Der letzte Schlüssel bleibt, damit der Zugang nie verloren geht.')}</p>
     <div class="list" id="ssh-list">${sshKeys ? sshKeys.map(k => `<div class="item"><div><div class="t">${esc(k.comment || k.type)}</div><div class="s">${esc(k.type)} · ${esc(k.fingerprint)}</div></div>
-      <button class="btn btn-outline btn-sm" data-sshdel="${esc(k.fingerprint)}" ${sshKeys.length > 1 ? '' : 'disabled'} aria-label="${tt('Delete', 'Löschen')}">${ico('trash')}</button></div>`).join('') : `<p>${T('Loading …', 'Lädt …')}</p>`}</div>
-    <div class="field"><label for="ssh-new">${T('Add public key (one line from .pub)', 'Öffentlichen Schlüssel hinzufügen (eine Zeile aus der .pub)')}</label><textarea class="input mono" id="ssh-new" rows="2" placeholder="ssh-ed25519 AAAA… name@rechner"></textarea></div>
+      <button class="btn btn-outline btn-sm" data-sshdel="${esc(k.fingerprint)}" ${sshKeys.length > 1 ? '' : 'disabled'}${named(tt('Delete', 'Löschen'), k.comment || k.fingerprint)}>${ico('trash')}</button></div>`).join('') : `<p>${T('Loading …', 'Lädt …')}</p>`}</div>
+    <div class="field"><label for="ssh-new">${T('Add public key (one line from .pub)', 'Öffentlichen Schlüssel hinzufügen (eine Zeile aus der .pub)')}</label><textarea class="input mono" id="ssh-new" rows="2" placeholder="ssh-ed25519 AAAA… name@${tt('computer', 'rechner')}"></textarea></div>
     <div class="row"><button class="btn btn-accent btn-sm" id="ssh-add">${ico('plus')}${T('Add', 'Hinzufügen')}</button></div></div>`;
 }
 function passwordHTML() {
@@ -58,14 +59,14 @@ function httpsCardHTML(HS) {
     ${seg('hs-mode', [['', 'Off', 'Aus'], ['on', 'Own certificate', 'Eigenes Zertifikat'], ['acme', 'Let\'s Encrypt', 'Let\'s Encrypt']], HS.mode || '')}
     <div id="hs-on" class="stack ${HS.mode ? '' : 'hidden'}">${fld('hs-port', 'HTTPS port', 'HTTPS-Port', HS.port || 443, 'type="number" min="1" max="65535"')}</div>
     <div id="hs-acme" class="stack ${HS.mode === 'acme' ? '' : 'hidden'}">
-      ${fld('hs-domain', 'Domain name', 'Domainname', HS.domain || '', 'placeholder="lautsprecher.example.de" autocomplete="off"', 'acmedomain')}
+      ${fld('hs-domain', 'Domain name', 'Domainname', HS.domain || '', `placeholder="${tt('speaker.example.com', 'lautsprecher.example.de')}" autocomplete="off"`, 'acmedomain')}
       ${fld('hs-email', 'E-mail for Let\'s Encrypt (optional)', 'E-Mail für Let\'s Encrypt (optional)', HS.email || '', 'type="email" autocomplete="off"')}
       <div class="field"><label for="hs-dns">${T('DNS provider', 'DNS-Anbieter')}</label><select class="select" id="hs-dns"><option value="">${tt('Choose …', 'Wählen …')}</option>${(CFG.dnsProviders || []).map(d => `<option value="${d.id}" ${d.id === HS.dns ? 'selected' : ''}>${esc(d.name)}</option>`).join('')}</select></div>
       <p class="small" id="hs-dns-hint">${dnsHint(HS.dns)}</p>
       ${DNSFields.render(DNS_UI, CFG.dnsProviders, HS, false)}
       <div class="field"><label for="hs-token" id="hs-token-l">${dnsTokenLabel(HS.dns)}</label><input class="input" id="hs-token" type="password" autocomplete="off" placeholder="${HS.tokenSet ? tt('empty = keep', 'leer = behalten') : ''}"></div>
       ${DNSFields.render(DNS_UI, CFG.dnsProviders, HS, true)}
-      ${fld('hs-alias', 'Challenge domain (CNAME target, optional)', 'Challenge-Domain (CNAME-Ziel, optional)', HS.alias || '', 'placeholder="lautsprecher.acme.dedyn.io" autocomplete="off"', 'acmealias')}
+      ${fld('hs-alias', 'Challenge domain (CNAME target, optional)', 'Challenge-Domain (CNAME-Ziel, optional)', HS.alias || '', `placeholder="${tt('speaker', 'lautsprecher')}.acme.dedyn.io" autocomplete="off"`, 'acmealias')}
       <p class="small mono" id="hs-cname">${cnameHint(HS.domain, HS.alias)}</p>
       <div class="row">${sw('hs-staging', HS.staging, 'Test certificate (staging)', 'Test-Zertifikat (Staging)')}${hp('staging')}</div></div>
     <p class="small">${T('Saving restarts the web interface; the page then opens at the new address.', 'Speichern startet die Weboberfläche neu; die Seite öffnet sich danach unter der neuen Adresse.')}</p>
@@ -74,7 +75,7 @@ function httpsCardHTML(HS) {
 function monitorHTML(sl) {
   return `<div class="card" data-tier="cyan"><h3>${T('Monitoring', 'Überwachung')}</h3>
     <p>${T('Prometheus metrics at /metrics (temperature, Wi-Fi, CPU, services, restarts, audio dropouts, volume …), with a "read" key:', 'Prometheus-Metriken unter /metrics (Temperatur, WLAN, CPU, Dienste, Neustarts, Tonaussetzer, Lautstärke …), mit einem Schlüssel „lesen“:')}</p>
-    <div class="log log-code">scrape_configs:
+    <div class="log log-code" tabindex="0">scrape_configs:
   - job_name: leuchtfeuer
     authorization: { credentials: lf_… }
     static_configs: [{ targets: ["${esc(location.host)}"] }]</div>
@@ -119,15 +120,15 @@ function startLog() {
 function stopLog() { if (logES) { logES.close(); logES = null; } }
 async function loadSystem() {
   try { [tokensList, sshKeys, logNames] = await Promise.all([api('/api/tokens'), api('/api/ssh-keys'), api('/api/logs/names')]); } catch (e) { toast(e.message, 'error'); }
-  if (route === 'system' && !inFormFocus()) { const box = $('#lg-box'), keep = box && box.scrollTop; render(); if (box && $('#lg-box')) $('#lg-box').scrollTop = keep; }
+  if (route === 'system' && !inFormFocus()) { const box = $('#lg-box'), keep = box && box.scrollTop; render(CHANGED.OUTSIDE); if (box && $('#lg-box')) $('#lg-box').scrollTop = keep; }
 }
 function bindSystem() {
   bindSw($('#view')); bindSeg($('#view'));
   if (!tokensList) loadSystem();
   if (!logES) startLog();
   $('#tk-add').onclick = () => act(async () => { const r = await api('/api/tokens', 'POST', { name: $('#tk-name').value, scope: segVal('tk-scope') }); newToken = r.token; await loadSystem(); });
-  const cp = $('#tk-copy'); if (cp) cp.onclick = () => { navigator.clipboard ? navigator.clipboard.writeText(newToken).then(() => toast(tt('Copied', 'Kopiert'), 'ok')) : toast(newToken); };
-  $$('[data-tkdel]').forEach(b => b.onclick = () => { if (confirm(tt('Delete this key? Programs using it lose access.', 'Diesen Schlüssel löschen? Programme damit verlieren den Zugang.'))) act(async () => { await api('/api/tokens/delete', 'POST', { id: b.dataset.tkdel }); newToken = ''; await loadSystem(); }); });
+  bindNewKey(newToken);
+  $$('[data-tkdel]').forEach(b => b.onclick = () => { if (confirm(deleteKeyQuestion((tokensList.find(k => k.id === b.dataset.tkdel) || {}).name))) act(async () => { await api('/api/tokens/delete', 'POST', { id: b.dataset.tkdel }); newToken = ''; await loadSystem(); }); });
   $('#ssh-add').onclick = () => act(async () => { await api('/api/ssh-keys', 'POST', { key: $('#ssh-new').value }); $('#ssh-new').value = ''; await loadSystem(); }, tt('Key added, active within 30 s', 'Schlüssel eingetragen, gilt binnen 30 s'));
   $$('[data-sshdel]').forEach(b => b.onclick = () => { if (confirm(tt('Remove this SSH key?', 'Diesen SSH-Schlüssel entfernen?'))) act(async () => { await api('/api/ssh-keys/delete', 'POST', { fingerprint: b.dataset.sshdel }); await loadSystem(); }); });
   $('#pw-save').onclick = () => act(async () => { await api('/api/settings/device', 'PUT', { ...CFG.device, webPassword: $('#pw').value }); $('#pw').value = ''; }, tt('Password changed - sign in again', 'Passwort geändert - bitte neu anmelden'));

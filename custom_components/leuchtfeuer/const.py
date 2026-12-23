@@ -64,16 +64,30 @@ SOURCES: Final = [
     "measure",
 ]
 VOICE_STATES: Final = ["off", "idle", "listening", "thinking", "speaking"]
+# status.group.role; "" heißt ohne Gruppe
+ROLE_NONE: Final = "none"
+GROUP_ROLES: Final = [ROLE_NONE, "lead", "member"]
+
+# Grenzen (docs/API.md)
+SLEEP_MAX_MINUTES: Final = 600
+TIMER_MIN_MINUTES: Final = 1
+TIMER_MAX_MINUTES: Final = 24 * 60
+MOVE_MAX_MINUTES: Final = 12 * 60
 
 SERVICE_ANNOUNCE: Final = "announce"
 SERVICE_ACTION: Final = "action"
 SERVICE_BRIEFING: Final = "briefing"
+SERVICE_START_TIMER: Final = "start_timer"
+SERVICE_CANCEL_TIMERS: Final = "cancel_timers"
+SERVICE_MOVE_ALARM: Final = "move_alarm"
 
 ATTR_URL: Final = "url"
 ATTR_TONE: Final = "tone"
 ATTR_VOLUME: Final = "volume"
 ATTR_ACTION: Final = "action"
 ATTR_EVERYWHERE: Final = "everywhere"
+ATTR_MINUTES: Final = "minutes"
+ATTR_NAME: Final = "name"
 
 # Medienbrowser: Ordner der Sender; Kennung eines Senders = Präfix + id aus settings.radio
 BROWSE_STATIONS: Final = "leuchtfeuer-stations"

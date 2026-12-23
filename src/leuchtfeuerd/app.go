@@ -60,6 +60,7 @@ type app struct {
 	meas    *measurer     // Raum einmessen (measure.go)
 	sounds  *soundStore   // Klänge austauschen (sounds.go)
 	voice   *voiceSat     // Sprachassistent (voice.go)
+	quiet   quietHours    // Ruhezeit (quiet.go)
 	peers   *peerHub      // andere Leuchtfeuer (peers.go)
 	notice  *updateNotice // Update-Hinweis (notice.go), nil im Demo-Modus und in Tests
 	grp     *groupHub     // mehrere Lautsprecher spielen gemeinsam (group.go)

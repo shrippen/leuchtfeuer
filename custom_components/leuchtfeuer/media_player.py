@@ -29,6 +29,8 @@ from .const import (
     ACTIONS,
     ATTR_ACTION,
     ATTR_EVERYWHERE,
+    ATTR_MINUTES,
+    ATTR_NAME,
     ATTR_TONE,
     ATTR_URL,
     ATTR_VOLUME,
@@ -40,6 +42,10 @@ from .const import (
     SERVICE_ACTION,
     SERVICE_ANNOUNCE,
     SERVICE_BRIEFING,
+    SERVICE_CANCEL_TIMERS,
+    SERVICE_START_TIMER,
+    TIMER_MAX_MINUTES,
+    TIMER_MIN_MINUTES,
     TONES,
 )
 from .coordinator import LeuchtfeuerConfigEntry, LeuchtfeuerCoordinator, Station
@@ -156,6 +162,17 @@ async def async_setup_entry(
         "async_leuchtfeuer_action",
     )
     platform.async_register_entity_service(SERVICE_BRIEFING, None, "async_leuchtfeuer_briefing")
+    platform.async_register_entity_service(
+        SERVICE_START_TIMER,
+        {
+            vol.Required(ATTR_MINUTES): vol.All(
+                vol.Coerce(float), vol.Range(min=TIMER_MIN_MINUTES, max=TIMER_MAX_MINUTES)
+            ),
+            vol.Optional(ATTR_NAME): cv.string,
+        },
+        "async_leuchtfeuer_start_timer",
+    )
+    platform.async_register_entity_service(SERVICE_CANCEL_TIMERS, None, "async_leuchtfeuer_cancel_timers")
 
 
 class LeuchtfeuerMediaPlayer(LeuchtfeuerEntity, MediaPlayerEntity):
@@ -367,3 +384,11 @@ class LeuchtfeuerMediaPlayer(LeuchtfeuerEntity, MediaPlayerEntity):
     async def async_leuchtfeuer_briefing(self) -> None:
         """leuchtfeuer.briefing."""
         await self._call(self.coordinator.client.briefing_start())
+
+    async def async_leuchtfeuer_start_timer(self, minutes: float, name: str | None = None) -> None:
+        """leuchtfeuer.start_timer."""
+        await self._call(self.coordinator.client.start_timer(round(minutes * 60), name))
+
+    async def async_leuchtfeuer_cancel_timers(self) -> None:
+        """leuchtfeuer.cancel_timers."""
+        await self._call(self.coordinator.client.cancel_timers())

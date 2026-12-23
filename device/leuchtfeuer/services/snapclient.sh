@@ -5,6 +5,7 @@
 # ports:
 # requires: snapclient aplay
 # default: off
+# uses: SNAPCAST_SERVER
 # Snapcast-Client (Multiroom, synchron mit anderen Lautsprechern): verbindet sich mit dem snapserver SNAPCAST_SERVER
 # (Adresse oder Name; ohne avahi keine automatische Suche). Der Datei-Player schreibt den Ton (Format des Servers,
 # erwartet wird 48000:16:2) in eine Pipe, aplay spielt ihn über "leuchtfeuer_snapcast" (Quellen-Regler) ab.

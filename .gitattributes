@@ -7,3 +7,10 @@
 /AUDIT.md export-ignore
 /structure.baseline export-ignore
 /tools/structure-check.py export-ignore
+/scripts/qa-session.sh export-ignore
+/scripts/qactl.js export-ignore
+/planung/PERSONAS.md export-ignore
+/planung/QA.md export-ignore
+/planung/qa/ export-ignore
+/tools/experiments export-ignore
+/planung/VERSUCHE.md export-ignore

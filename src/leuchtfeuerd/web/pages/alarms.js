@@ -1,10 +1,16 @@
 'use strict';
 // Seite „alarms“ der Weboberfläche: Aufbau, Bedienung und laufende Aktualisierung; trägt sich unten in PAGES ein.
 
-const timersHTML = () => S.timers.map(t => `<div class="item"><div><div class="t">${esc(t.name)}</div><div class="s">${fmtDur(t.remaining)}${t.paused ? ' · ' + T('paused', 'angehalten') : ''}</div></div><button class="btn btn-outline btn-sm" data-tcancel="${t.id}">${ico('trash')}</button></div>`).join('');
+const timersHTML = () => S.timers.map(t => `<div class="item"><div><div class="t">${esc(timerName(t))}</div><div class="s">${fmtDur(t.remaining)}${t.paused ? ' · ' + T('paused', 'angehalten') : ''}</div></div><button class="btn btn-outline btn-sm" data-tcancel="${t.id}" ${named(tt('Cancel timer', 'Timer abbrechen'), timerName(t))}>${ico('trash')}</button></div>`).join('');
 // was nur für den nächsten Termin gilt und kein Feld hat, bleibt beim Speichern erhalten
-const keepOnce = (a = {}) => ({ skipDate: a.skipDate || '', move: a.move });
-const movedBtn = a => isMoved(a) ? `<button class="btn btn-outline btn-sm" data-amove="0" data-id="${esc(a.id)}">${T('Once at', 'Einmal um')} ${fmtTime(a.move.to)} ${T('— undo', '— zurücknehmen')}</button>` : '';
+// Ein neues Datum ist ein neuer Termin: Aussetzen und Verschieben früherer Termine enden. Beim Wiedereinschalten endet eine
+// vergangene Verschiebung, sonst klingelte er nie.
+const keepOnce = (a = {}, onDate = '', enabled = false) => {
+  if (onDate && onDate !== a.onDate) return { skipDate: '' };
+  const again = onDate && enabled && !a.enabled, moveOver = a.move && Date.parse(a.move.to) <= Date.parse(S.now);
+  return { skipDate: a.skipDate || '', move: again && moveOver ? undefined : a.move };
+};
+const movedBtn = a => isMoved(a) ? `<button class="btn btn-outline btn-sm" data-amove="0" data-id="${esc(a.id)}"${named(tt('Undo the one-time move', 'Einmaliges Verschieben zurücknehmen'), a.name)}>${T('Once at', 'Einmal um')} ${fmtTime(ringTime(a) && isMoved(a, ringTime(a)) ? ringTime(a) : a.move.to)} ${T('— undo', '— zurücknehmen')}</button>` : '';
 // Einmaliger Wecker (onDate): der nächste Tag, an dem es am Lautsprecher so spät wird: heute oder morgen
 function nextDay(time) {
   const day = S.now.slice(0, 10), next = new Date(day + 'T12:00:00Z');
@@ -20,12 +26,33 @@ function onceDate(date, time, enabled, id) {
   const past = !date || date + 'T' + time <= S.now.slice(0, 16);
   return past && (enabled || !date) ? nextDay(time) : date;
 }
-const skipBtn = a => a.id && !a.onDate ? (a.skipDate ? `<button class="btn btn-outline btn-sm" data-askip="${a.id}" data-v="0">${T('Skipped on', 'Aussetzen am')} ${esc(a.skipDate)} ${T('— undo', '— zurücknehmen')}</button>` : `<button class="btn btn-outline btn-sm" data-askip="${a.id}" data-v="1">${ico('skip')}${T('Skip next', 'Nächstes Mal aussetzen')}</button>`) : '';
+const skipBtn = a => {
+  if (!a.id || !a.enabled || (a.onDate && !a.skipDate)) return '';
+  const btn = (v, html, label) => `<button class="btn btn-outline btn-sm" data-askip="${esc(a.id)}" data-v="${v}"${named(label, a.name)}>${html}</button>`;
+  return a.skipDate ? btn(0, T('Ring after all', 'Doch klingeln'), tt('Ring after all', 'Doch klingeln'))
+    : btn(1, ico('skip') + T('Skip next', 'Nächstes Mal aussetzen'), tt('Skip next', 'Nächstes Mal aussetzen'));
+};
+// Was gespeichert ist, klingelt so; ungespeicherte Änderungen kennt der Dienst noch nicht
+const ringLine = a => dirtySavers.has('a-save') ? T('After saving, this line says when it rings.', 'Nach dem Speichern steht hier, wann er klingelt.') : ringHTML(a);
+const alarmTitle = (name, time) => `${name || tt('Alarm', 'Wecker')}, ${time}`;
+// selten Gebrauchtes; aufgeklappt bleibt aufgeklappt, auch nach dem Neuzeichnen (Kennung, neue Wecker ohne: Nummer)
+const moreOpen = new Set();
+const moreKey = (a, i) => a.id || 'neu' + i;
+function moreHTML(a, i) {
+  return `<details class="fold wide" data-more="${esc(moreKey(a, i))}" ${moreOpen.has(moreKey(a, i)) ? 'open' : ''}><summary>${can('ring') ? T('Fade-in, snooze, sunrise light', 'Anstieg, Schlummern, Lichtwecker') : T('Fade-in, snooze, stop', 'Anstieg, Schlummern, Stoppen')}</summary>
+      <div class="alarm">
+      <div>${fld('a-ramp-' + i, 'Fade-in (seconds)', 'Anstieg (Sekunden)', a.rampSecs, 'type="number" min="0" max="1800"')}${presets('a-ramp-' + i, [0, 30, 60, 120], ' s', a.rampSecs)}</div>
+      <div>${fld('a-snz-' + i, 'Snooze (minutes)', 'Schlummern (Minuten)', a.snoozeMin, 'type="number" min="0" max="60"')}${presets('a-snz-' + i, [5, 9, 10, 15], ' min', a.snoozeMin)}</div>
+      <div>${fld('a-max-' + i, 'Stop after (minutes)', 'Stoppen nach (Minuten)', a.maxMins, 'type="number" min="0" max="240"')}${presets('a-max-' + i, [15, 30, 60], ' min', a.maxMins)}</div>
+      ${can('ring') ? fld('a-sun-' + i, 'Sunrise light before (minutes, 0 = off)', 'Lichtwecker vorher (Minuten, 0 = aus)', a.sunriseMin || 0, 'type="number" min="0" max="60"') : ''}
+      <div>${fld('a-fade-' + i, 'Fade out when stopped (seconds)', 'Beim Stoppen ausblenden (Sekunden)', a.fadeOutSecs || 0, 'type="number" min="0" max="120"')}${presets('a-fade-' + i, [0, 10, 30], ' s', a.fadeOutSecs || 0)}</div>
+      </div></details>`;
+}
 // Wann der Wecker klingelt: nach Wochentagen oder einmal an einem Datum
 function whenHTML(a, i) {
   const once = !!a.onDate, only = rep => (rep === 'once') === once ? '' : 'hidden';
   return `<div class="field wide"><span class="field-label">${T('Rings', 'Klingelt')}</span>${seg('a-rep-' + i, [['days', 'On weekdays', 'Nach Wochentagen'], ['once', 'Once', 'Einmal']], once ? 'once' : 'days')}</div>
-      <div class="field wide ${only('once')}" data-rep="once"><label for="a-date-${i}">${T('Date (the alarm switches itself off afterwards)', 'Datum (danach schaltet sich der Wecker aus)')}</label><input class="input" id="a-date-${i}" type="date" min="${S.now.slice(0, 10)}" value="${esc(a.onDate || '')}"></div>
+      <div class="field wide ${only('once')}" data-rep="once"><label for="a-date-${i}">${T('Date (the alarm switches itself off afterwards)', 'Datum (danach schaltet sich der Wecker aus)')}</label><input class="input date-field" id="a-date-${i}" type="date" min="${S.now.slice(0, 10)}" value="${esc(a.onDate || '')}"></div>
       <div class="field wide ${only('days')}" data-rep="days"><span class="field-label">${T('Days (none = every day)', 'Tage (keine = täglich)')}</span>
         <div class="chips">${DAYS.map(([d, en, de]) => `<button type="button" class="chip is-filter a-day" data-d="${d}" aria-pressed="${(a.days || []).includes(d)}">${T(en, de)}</button>`).join('')}</div></div>
       <div class="wide ${only('days')}" data-rep="days">${sw('a-hol-' + i, a.skipHolidays, 'Not on public holidays', 'Nicht an Feiertagen')}</div>`;
@@ -33,8 +60,10 @@ function whenHTML(a, i) {
 function viewAlarms() {
   const A = draft.alarms || (draft.alarms = JSON.parse(JSON.stringify(CFG.settings.alarms)));
   const radios = CFG.settings.radio;
-  const alarmCard = (a, i) => `<div class="card" data-tier="${a.enabled ? 'yellow' : ''}" data-ai="${i}">
-    <div class="row between"><input class="input time-in a-time" type="time" aria-label="${tt('Time', 'Uhrzeit')}" value="${esc(a.time)}">${sw('a-en-' + i, a.enabled, 'Enabled', 'Aktiv')}</div>
+  const alarmCard = (a, i) => `<div class="card" data-tier="${a.enabled ? 'yellow' : ''}" data-ai="${i}" data-key="${esc(a.id)}" role="group" aria-labelledby="a-h-${i}">
+    <h4 class="sr-only" id="a-h-${i}">${esc(alarmTitle(a.name, a.time))}</h4>
+    <div class="row between"><input class="input date-field time-in a-time" type="time"${named(tt('Time', 'Uhrzeit'), a.name)} value="${esc(a.time)}">${sw('a-en-' + i, a.enabled, 'Enabled', 'Aktiv', a.name)}</div>
+    ${a.id ? `<p class="small" data-ring="${esc(a.id)}">${ringLine(a)}</p>` : ''}
     <div class="alarm">
       ${fld('a-name-' + i, 'Name', 'Name', a.name)}
       <div class="field"><label for="a-src-${i}">${T('Sound', 'Ton')}</label><select class="select a-src" id="a-src-${i}"><option value="tone">${tt('Beeps', 'Signalton')}</option>
@@ -45,13 +74,9 @@ function viewAlarms() {
       ${goneHint(a.source, 'The chosen station was deleted. The alarm rings with the beeps until you choose another sound.', 'Der gewählte Sender wurde gelöscht. Der Wecker klingelt mit dem Signalton, bis ein anderer Ton gewählt ist.')}
       ${whenHTML(a, i)}
       <div>${fld('a-vol-' + i, 'Volume % (0 = unchanged)', 'Lautstärke % (0 = unverändert)', a.volume, 'type="number" min="0" max="100"')}${presets('a-vol-' + i, [20, 30, 40, 60], ' %', a.volume)}</div>
-      <div>${fld('a-ramp-' + i, 'Fade-in (seconds)', 'Anstieg (Sekunden)', a.rampSecs, 'type="number" min="0" max="1800"')}${presets('a-ramp-' + i, [0, 30, 60, 120], ' s', a.rampSecs)}</div>
-      <div>${fld('a-snz-' + i, 'Snooze (minutes)', 'Schlummern (Minuten)', a.snoozeMin, 'type="number" min="0" max="60"')}${presets('a-snz-' + i, [5, 9, 10, 15], ' min', a.snoozeMin)}</div>
-      <div>${fld('a-max-' + i, 'Stop after (minutes)', 'Stoppen nach (Minuten)', a.maxMins, 'type="number" min="0" max="240"')}${presets('a-max-' + i, [15, 30, 60], ' min', a.maxMins)}</div>
-      ${can('ring') ? fld('a-sun-' + i, 'Sunrise light before (minutes, 0 = off)', 'Lichtwecker vorher (Minuten, 0 = aus)', a.sunriseMin || 0, 'type="number" min="0" max="60"') : ''}
-      <div>${fld('a-fade-' + i, 'Fade out when stopped (seconds)', 'Beim Stoppen ausblenden (Sekunden)', a.fadeOutSecs || 0, 'type="number" min="0" max="120"')}${presets('a-fade-' + i, [0, 10, 30], ' s', a.fadeOutSecs || 0)}</div>
+      ${moreHTML(a, i)}
     </div>
-    <div class="row"><button class="btn btn-outline btn-sm" data-adel="${i}">${ico('trash')}${T('Delete', 'Löschen')}</button>
+    <div class="row"><button class="btn btn-outline btn-sm" data-adel="${i}"${named(tt('Delete', 'Löschen'), a.name)}>${ico('trash')}${T('Delete', 'Löschen')}</button>
       ${skipBtn(a)}${movedBtn(a)}</div></div>`;
   return `
   <div class="grid">
@@ -73,26 +98,58 @@ function viewAlarms() {
   <h3 class="mono muted small" style="margin:1.6rem 0 .6rem">${T('ALARMS', 'WECKER')}</h3>
   <p class="hint">${T('If a station does not start within 15 s or stops early, the built-in alarm tone rings instead.', 'Startet ein Sender nicht binnen 15 s oder bricht er ab, klingelt stattdessen der eingebaute Weckton.')}</p>
   ${A.length ? '' : `<div class="empty"><p>${T('No alarm yet.', 'Noch kein Wecker.')}</p><button class="btn btn-accent btn-sm" id="a-first" data-for="a-save">${ico('plus')}${T('Alarm at 7:00 on weekdays', 'Wecker um 7:00 an Werktagen')}</button></div>`}
-  <div class="grid">${A.map(alarmCard).join('')}</div>
+  <div class="grid" id="a-list">${A.map(alarmCard).join('')}</div>
   <div class="row" style="margin-top:1.2rem"><button class="btn btn-outline btn-sm" id="a-add" data-for="a-save">${ico('plus')}${T('Add alarm', 'Wecker hinzufügen')}</button>
     <button class="btn btn-accent btn-sm" id="a-save" data-scope="[data-ai]">${ico('save')}${T('Save alarms', 'Wecker speichern')}</button></div>`;
 }
+// Die Karten in der Reihenfolge der Liste: Bei mehreren Spalten stehen sie anders im Dokument (layoutGrids).
+const alarmCards = () => $$('#view [data-ai]').sort((a, b) => a.dataset.ai - b.dataset.ai);
 function collectAlarms() {
   const date = (i, time) => segVal('a-rep-' + i) === 'once' ? onceDate($(`#a-date-${i}`).value, time, swVal('a-en-' + i), (draft.alarms[i] || {}).id) : '';
-  return $$('#view [data-ai]').map((c, i) => ({
-    id: (draft.alarms[i] || {}).id || '', time: $('.a-time', c).value || '07:00',
+  return alarmCards().map((c, i) => ({ c, i, time: $('.a-time', c).value || '07:00' })).map(({ c, i, time }) => ({
+    id: (draft.alarms[i] || {}).id || '', time,
     name: $(`#a-name-${i}`).value, enabled: swVal('a-en-' + i), source: $(`#a-src-${i}`).value,
-    onDate: date(i, $('.a-time', c).value || '07:00'),
+    onDate: date(i, time),
     days: $$('.a-day[aria-pressed="true"]', c).map(b => +b.dataset.d),
     volume: +$(`#a-vol-${i}`).value || 0, rampSecs: +$(`#a-ramp-${i}`).value || 0, snoozeMin: +$(`#a-snz-${i}`).value || 0, maxMins: +$(`#a-max-${i}`).value || 0,
     sunriseMin: $(`#a-sun-${i}`) ? +$(`#a-sun-${i}`).value || 0 : (draft.alarms[i] || {}).sunriseMin || 0, fadeOutSecs: +$(`#a-fade-${i}`).value || 0, skipHolidays: swVal('a-hol-' + i),
-    ...keepOnce(draft.alarms[i]),
+    ...keepOnce(draft.alarms[i], date(i, time), swVal('a-en-' + i)),
   })).map((a, i) => a.source === 'url' ? { ...a, source: 'url:' + $(`#a-url-${i}`).value.trim() } : a);
+}
+// Aussetzen und Verschieben sind sofort gespeichert. Der Entwurf übernimmt nur sie: Ungespeichertes bleibt stehen
+function takeOnce() {
+  draft.alarms.forEach(a => {
+    const now = CFG.settings.alarms.find(x => a.id && x.id === a.id);
+    if (now) { Object.assign(a, { skipDate: now.skipDate, move: now.move }); }
+  });
+}
+// der neue Wecker steht über dem Knopf, der ihn anlegt, am Handy außerhalb des Bilds
+function showNewAlarm() {
+  const card = alarmCards().pop(), time = $('.a-time', card);
+  card.scrollIntoView({ block: 'center' });
+  time.focus({ preventScroll: true });
+  toast(tt('New alarm: set the time, then save.', 'Neuer Wecker: Uhrzeit stellen, dann speichern.'), 'ok');
+}
+// nach dem Speichern: wann klingelt, was gerade geändert wurde?
+async function saveAlarms() {
+  const old = CFG.settings.alarms, open = (draft.alarms || []).map((a, i) => moreOpen.delete('neu' + i));
+  await api('/api/settings/alarms', 'PUT', draft.alarms); delete draft.alarms;
+  await loadCfg(); await refresh();
+  CFG.settings.alarms.forEach((a, i) => { if (open[i]) { moreOpen.add(a.id); } }); // neue haben jetzt eine Kennung
+  const changed = CFG.settings.alarms.filter(a => a.enabled && JSON.stringify(a) !== JSON.stringify(old.find(o => o.id === a.id)));
+  if (changed.length !== 1) return null;
+  // erst fragen, wenn alles gespeichert ist: Eine neue Zeitzone verschiebt auch den Wecker
+  return () => { const text = ringText(changed[0], tt('en', 'de')); return text && tt(`Saved. ${text}`, `Gespeichert. ${text}`); };
+}
+async function skipAlarm(id, skip) {
+  await api('/api/alarms/skip', 'POST', { id, skip });
+  await loadCfg(); await refresh();
+  draft.alarms = collectAlarms(); takeOnce(); render();
 }
 function bindAlarms() {
   bindSw($('#view'));
   $$('.a-day').forEach(b => b.onclick = () => b.setAttribute('aria-pressed', b.getAttribute('aria-pressed') !== 'true'));
-  $$('#view [data-ai]').forEach((c, i) => {
+  alarmCards().forEach((c, i) => {
     bindSeg(c);
     $('#a-rep-' + i).addEventListener('change', () => {
       const rep = segVal('a-rep-' + i), date = $('#a-date-' + i);
@@ -101,28 +158,31 @@ function bindAlarms() {
     });
   });
   const keep = () => { draft.alarms = collectAlarms(); };
-  const addAlarm = () => { keep(); draft.alarms.push({ id: '', time: '07:00', name: tt('Alarm', 'Wecker'), days: [1, 2, 3, 4, 5], enabled: true, source: 'tone', volume: 40, rampSecs: 60, snoozeMin: 9, maxMins: 30 }); markDirtyIds(['a-save']); render(); };
+  const addAlarm = () => { keep(); draft.alarms.push({ id: '', time: '07:00', name: tt('Alarm', 'Wecker'), days: [1, 2, 3, 4, 5], enabled: true, source: 'tone', volume: 40, rampSecs: 60, snoozeMin: 9, maxMins: 30 }); markDirtyIds(['a-save']); render(); showNewAlarm(); };
   $('#a-add').onclick = addAlarm;
   const af = $('#a-first'); if (af) af.onclick = addAlarm;
   bindPresets($('#view'));
-  saver('a-save', async () => { keep(); await api('/api/settings/alarms', 'PUT', draft.alarms); delete draft.alarms; await loadCfg(); }, tt('Saved', 'Gespeichert'));
-  $$('[data-adel]').forEach(b => b.onclick = () => { keep(); removeWithUndo(draft.alarms, +b.dataset.adel, tt('Alarm', 'Wecker'), 'a-save'); });
+  saver('a-save', () => { keep(); return saveAlarms(); }, tt('Saved', 'Gespeichert'));
+  const list = { get: () => draft.alarms, keep, box: '#a-list', entry: 'data-ai', saver: 'a-save' };
+  $$('[data-adel]').forEach(b => b.onclick = () => removeEntry(list, +b.dataset.adel, tt('Alarm', 'Wecker')));
   $$('[data-quick]').forEach(b => b.onclick = () => act(() => api('/api/timers', 'POST', { seconds: b.dataset.quick * 60 }), tt('Timer started', 'Timer gestartet')));
-  $$('[data-tcancel]').forEach(b => b.onclick = () => act(() => api('/api/timers/cancel', 'POST', { id: b.dataset.tcancel })));
+  bindTimerCancel();
   $('#t-start').onclick = () => act(() => api('/api/timers', 'POST', { name: $('#t-name').value, seconds: Math.round($('#t-min').value * 60) }), tt('Timer started', 'Timer gestartet'));
   const tm = $('#tz-mine'); if (tm) tm.onclick = () => { $('#tz').value = browserTZ(); dirty = true; };
   saver('tz-save', async () => { await api('/api/settings/timezone', 'PUT', { timezone: $('#tz').value }); await loadCfg(); }, tt('Saved', 'Gespeichert'));
   saver('hol-save', async () => { await api('/api/settings/holidays', 'PUT', { region: $('#hol').value }); await loadCfg(); }, tt('Saved', 'Gespeichert'));
   $$('.a-src').forEach(sel => sel.onchange = () => $('#a-urlf-' + sel.id.split('-').pop()).classList.toggle('hidden', sel.value !== 'url'));
-  bindMove(() => { delete draft.alarms; render(); });
-  $$('[data-askip]').forEach(b => b.onclick = () => act(async () => { await api('/api/alarms/skip', 'POST', { id: b.dataset.askip, skip: b.dataset.v === '1' }); delete draft.alarms; await loadCfg(); render(); }));
+  bindMove(() => { keep(); takeOnce(); render(); });
+  $$('[data-askip]').forEach(b => b.onclick = () => act(() => skipAlarm(b.dataset.askip, b.dataset.v === '1'), () => ringText(CFG.settings.alarms.find(a => a.id === b.dataset.askip) || {}, tt('en', 'de'))));
+  $$('[data-more]').forEach(d => d.ontoggle = () => { moreOpen[d.open ? 'add' : 'delete'](d.dataset.more); });
 }
 
 function tickAlarms() {
+  $$('[data-ring]').forEach(e => { const a = CFG.settings.alarms.find(x => x.id === e.dataset.ring), h = a ? ringLine(a) : ''; if (e.dataset.sig !== h) { e.dataset.sig = h; e.innerHTML = h; } });
   const l = $('#t-list'), sig = JSON.stringify(S.timers);
   if (l && l.dataset.sig !== sig) {
-    l.dataset.sig = sig; l.innerHTML = timersHTML();
-    $$('[data-tcancel]', l).forEach(b => b.onclick = () => act(() => api('/api/timers/cancel', 'POST', { id: b.dataset.tcancel })));
+    l.dataset.sig = sig; patch(l, timersHTML());
+    bindTimerCancel(l);
   }
   const t = $('#spk-time'); if (t) t.textContent = fmtTime(S.now);
 }

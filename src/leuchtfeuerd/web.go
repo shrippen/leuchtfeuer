@@ -2,14 +2,14 @@ package main
 
 import (
 	"context"
-	"crypto/rand"
 	"embed"
-	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"io/fs"
 	"log"
 	"net/http"
+	"regexp"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -25,12 +25,6 @@ type webServer struct {
 	login  *loginState
 	tokens *tokenStore
 	https  *httpsMgr // nil: nur HTTP
-}
-
-func randomPassword() string {
-	b := make([]byte, 8)
-	rand.Read(b)
-	return hex.EncodeToString(b)
 }
 
 func writeJSON(rw http.ResponseWriter, v any) {
@@ -66,6 +60,7 @@ type statusResp struct {
 	NextAlarm  string          `json:"nextAlarm"`
 	NextName   string          `json:"nextAlarmName"`
 	NextID     string          `json:"nextAlarmId"`
+	AlarmTimes ringTimes       `json:"alarmTimes"` // nächster Weckzeitpunkt je Wecker
 	Timers     []timerView     `json:"timers"`
 	Wifi       wifiStatus      `json:"wifi"`
 	Sys        sysStatus       `json:"sys"`
@@ -81,6 +76,8 @@ type statusResp struct {
 	Sources    []sourceInfo    `json:"sources"`
 	Active     string          `json:"activeSource"`
 	SleepSecs  int             `json:"sleepSecs"`
+	Quiet      bool            `json:"quiet"` // gerade Ruhezeit
+	Group      groupBrief      `json:"group"`
 	Clock      clockStatus     `json:"clock"`
 	Update     updateInfo      `json:"update"`
 	Holiday    string          `json:"holiday"` // heute Feiertag (Name) in der eingestellten Region
@@ -114,6 +111,8 @@ func (w *webServer) status() statusResp {
 		Sources: a.src.List(), Active: a.src.Active(), SleepSecs: a.sch.SleepRemaining(), Clock: a.clkFn(),
 		Update: a.updateStatus(), Holiday: holidayName(set.Holidays, a.sch.Now()), Output: a.out.Status(), Sendspin: a.spin.Status(),
 	}
+	_, s.Quiet = a.quiet.now()
+	s.Group = a.grp.Brief()
 	s.Sys.Services = a.svcFn()
 	s.HTTPS = w.https.Status()
 	if a.voice != nil {
@@ -133,6 +132,7 @@ func (w *webServer) status() statusResp {
 	if t, n := a.sch.NextAlarm(); !t.IsZero() {
 		s.NextAlarm, s.NextName, s.NextID = t.Format(time.RFC3339), n.Name, n.ID
 	}
+	s.AlarmTimes = a.sch.AlarmTimes()
 	s.Timers = []timerView{} // nie null ausliefern: die Oberfläche geht von Listen aus
 	for _, t := range set.Timers {
 		rem := int(t.End.Sub(a.clock()).Seconds())
@@ -152,16 +152,37 @@ func (w *webServer) status() statusResp {
 type deviceSettings struct {
 	Name             string `json:"name"`
 	SendspinServer   string `json:"sendspinServer"`
+	SnapcastServer   string `json:"snapcastServer"`
 	DHCPHostname     string `json:"dhcpHostname"`
 	BluetoothPairing string `json:"bluetoothPairing"`
 	AirPlay          string `json:"airplay"` // on | off (nur lesend; geschaltet wird über die Dienstgruppe airplay)
 	WebPassword      string `json:"webPassword,omitempty"`
 }
 
+// Name oder IPv4, Port wahlweise: snapclient.sh trennt am letzten Doppelpunkt, IPv6 geht damit nicht.
+var snapServerRe = regexp.MustCompile(`^[A-Za-z0-9_](?:[A-Za-z0-9_-]*[A-Za-z0-9_])?(?:\.[A-Za-z0-9_](?:[A-Za-z0-9_-]*[A-Za-z0-9_])?)*\.?(?::([0-9]{1,5}))?$`)
+
+func checkSnapcastServer(v string) error {
+	m := snapServerRe.FindStringSubmatch(v)
+	if v == "" || m != nil && validPort(m[1]) {
+		return nil
+	}
+	return errText("Snapcast-Server: Name oder IP-Adresse, Port wahlweise (z. B. nas:1704)", "Snapcast server: name or IP address, port optional (e.g. nas:1704)")
+}
+
+// validPort: leer (Standardport) oder 1 bis 65535.
+func validPort(p string) bool {
+	if p == "" {
+		return true
+	}
+	n, err := strconv.Atoi(p)
+	return err == nil && n >= 1 && n <= 65535
+}
+
 func (w *webServer) device() deviceSettings {
 	c := w.app.cfg
 	return deviceSettings{
-		Name: c.Get("DEVICE_NAME", hw.DefaultName), SendspinServer: c.Get("SENDSPIN_SERVER", ""),
+		Name: c.Get("DEVICE_NAME", hw.DefaultName), SendspinServer: c.Get("SENDSPIN_SERVER", ""), SnapcastServer: c.Get("SNAPCAST_SERVER", ""),
 		DHCPHostname: hostName(c), BluetoothPairing: c.Get("BLUETOOTH_PAIRING", "button"),
 		AirPlay: c.Get("AIRPLAY", "on"),
 	}
@@ -306,6 +327,18 @@ func (w *webServer) optionRoutes(mux *http.ServeMux) {
 			return errText("Sprachassistent nicht verfügbar", "voice assistant not available")
 		}
 		return a.voice.PushToTalk()
+	})
+	post("/api/voice/allow", func(r *http.Request) error {
+		var v struct {
+			Address string `json:"address"`
+		}
+		if err := decode(r, &v); err != nil {
+			return err
+		}
+		if a.voice == nil {
+			return errText("Sprachassistent nicht verfügbar", "voice assistant not available")
+		}
+		return a.voice.Allow(v.Address)
 	})
 }
 

@@ -7,24 +7,32 @@ function renderTabs() {
   // Die Reiter stehen fest in index.html (Kante setzt dort einen gleitenden Indikator ein): nur Auswahl umschalten.
   const t = $(`#tabs [data-r="${route}"]`);
   if (t && t.getAttribute('aria-selected') !== 'true') t.click(); // Kantes Handler verschiebt den Indikator
-  $$('#tabs button').forEach(b => b.setAttribute('aria-selected', b.dataset.r === route));
+  $$('#tabs button').forEach(b => { b.setAttribute('aria-selected', b.dataset.r === route); b.tabIndex = b.dataset.r === (t ? route : TABS[0][0]) ? 0 : -1; }); // Einrichtung: kein Reiter gewählt, der erste bleibt erreichbar
 }
-function render() {
+function render(changed = CHANGED.HERE) {
   if (!S || !CFG) return;
   renderTabs();
   const page = PAGES[route];
   SAVERS = [];
   renderRestart();
-  $('#view').innerHTML = page.view();
+  const view = $('#view'), held = heldFocus(view, changed);
+  view.style.minHeight = view.offsetHeight + 'px'; // bis layoutGrids die Kacheln verteilt hat, sonst springt die Seite
+  view.innerHTML = page.view();
   page.bind();
+  $('#page-title').innerHTML = pageTitle();
   showSavebar();
   renderBottomNav();
+  layoutGrids(); // vor dem Fokus: Das Verteilen hängt die Kacheln um
+  holdFocus(view, held);
 }
+const pageTitle = () => { const t = TABS.find(([r]) => r === route); return t ? T(t[1], t[2]) : T('Setup', 'Einrichtung'); };
 // Kopfzeile und die laufende Aktualisierung der offenen Seite
+let connShown = '';
 function tick() {
   if (!S) return;
   const dev = S.device || {}, link = dev.link;
-  $('#conn').innerHTML = !link ? esc(dev.model || '') : dev.linkOK ? T('connected', 'verbunden') : T(`${link} not reachable`, `${link} nicht erreichbar`);
+  const conn = !link ? esc(dev.model || '') : dev.linkOK ? T('connected', 'verbunden') : T(`${link} not reachable`, `${link} nicht erreichbar`);
+  if (conn !== connShown) $('#conn').innerHTML = connShown = conn; // role="status": nur eine Änderung ansagen
   $$('#tabs [data-r="buttons"]').forEach(b => b.classList.toggle('hidden', !can('buttons')));
   if (route === 'buttons' && !can('buttons')) location.hash = '#/';
   $('#brand').textContent = S.name;
@@ -40,13 +48,32 @@ async function loadCfg() { CFG = await api('/api/settings'); cfgSig = cfgSigOf(C
 async function pollCfg() {
   const c = await api('/api/settings'), sig = cfgSigOf(c);
   if (sig === cfgSig) return;
-  if (route !== 'overview' && (dirty || inFormFocus())) return; // später erneut versuchen
+  if (route !== 'overview' && (hasDraft() || inFormFocus())) return; // später erneut versuchen
   cfgSig = sig; CFG = c;
-  if (route !== 'overview') { draft = {}; render(); }
+  if (route !== 'overview') { draft = {}; render(CHANGED.OUTSIDE); }
 }
 $('#view').addEventListener('input', e => { if (e.target.id !== 'vol' && e.target.id !== 'vol2') { dirty = true; markDirty(e.target); } });
 $('#view').addEventListener('change', e => { if (e.target.id !== 'vol' && e.target.id !== 'vol2') { dirty = true; markDirty(e.target); } });
-$('#view').addEventListener('click', e => { const t = e.target.closest('.switch, .seg button, .a-day, .chip[data-set], [data-del], [data-adel], [data-bdel], #r-add, #a-add, #b-add, [data-bdel2], [data-bmv], #bi-add, [data-mv], #rq-add, [data-rbdel], [data-rsadd], [data-geo], .ring-pick [data-led]'); if (t) markDirty(t); }, true);
+$('#view').addEventListener('click', e => { const t = e.target.closest('.switch, .seg button, .a-day, .chip[data-set], #r-add, #a-add, #b-add, #bi-add, #rq-add, [data-rsadd], [data-geo], .ring-pick [data-led]'); if (t) markDirty(t); }, true);
+// Mit den Änderungen verschwindet die Leiste und mit ihr der Fokus: zurück in das Feld, aus dem er kam
+const LEFT = { SAVE: 'save', DISCARD: 'discard' };
+let beforeSavebar = {}, byKey = false;
+$('#savebar').addEventListener('focusin', e => {
+  const from = e.relatedTarget;
+  if ($('#view').contains(from)) {
+    // Verwerfen kann Einträge zurückbringen: Hinter derselben Nummer steckt dann der Knopf eines anderen
+    const back = from.tagName === 'BUTTON' ? CHANGED.OUTSIDE : CHANGED.HERE;
+    beforeSavebar = { [LEFT.SAVE]: heldFocus($('#view'), CHANGED.HERE, from), [LEFT.DISCARD]: heldFocus($('#view'), back, from) };
+  }
+  byKey = e.target.matches(':focus-visible');
+});
+function leaveSavebar(how) {
+  // nur mit der Tastatur: Nach einem Tipp aufs Handy klappte sonst dessen Tastatur auf
+  if (!byKey || dirtySavers.size) return;
+  holdFocus($('#view'), beforeSavebar[how]);
+  if (!$('#view').contains(document.activeElement)) $('#page-title').focus();
+  beforeSavebar = {};
+}
 $('#sb-save').onclick = saveAll;
 $('#sb-discard').onclick = discardAll;
 async function refresh() { S = await api('/api/status'); tick(); }
@@ -63,7 +90,7 @@ function connectEvents() {
   });
   es.addEventListener('settings', () => pollCfg().catch(() => {}));
   es.onerror = () => {
-    $('#conn').textContent = '…';
+    $('#conn').textContent = connShown = '…';
     es.close(); es = null;
     fetch('/api/status').then(r => { if (r.status === 401) location.reload(); }).catch(() => {});
     if (!pollTimer) pollTimer = setInterval(() => refresh().catch(() => {}), 5000);
@@ -84,18 +111,20 @@ async function start() {
   onHash(); connectEvents();
 }
 let lastHash = location.hash;
-function onHash() {
+function onHash(ev) {
   const [r, sub] = (location.hash.replace(/^#\/?/, '') || 'overview').split('/');
   const nr = PAGES[r] ? r : 'overview';
   if (unsaved() && (nr !== route || (sub || '') !== (setSub || '')) && !confirm(tt('There are unsaved changes. Leave without saving?', 'Es gibt ungespeicherte Änderungen. Ohne Speichern verlassen?'))) {
     history.replaceState(null, '', lastHash || '#/'); return;
   }
   lastHash = location.hash;
-  dirtySavers.clear();
+  dirtySavers.clear(); dropUndo();
   Object.values(PAGES).forEach(p => p.leave && p.leave(nr));
   if (PAGES[nr].enter) PAGES[nr].enter(sub);
   route = nr; draft = {}; dirty = false; render();
   window.scrollTo(0, 0);
+  // Der angeklickte Verweis ist mit der alten Seite verschwunden: Bildschirmleser lesen ab der Überschrift weiter
+  if (ev && document.activeElement === document.body) $('#page-title').focus();
 }
 $$('#tabs button').forEach(b => b.addEventListener('click', () => { const h = '#/' + (b.dataset.r === 'overview' ? '' : b.dataset.r); if (location.hash.split('/').slice(0, 2).join('/') !== h) location.hash = h; }));
 // Handy: Leiste unten mit den täglichen Seiten, der Rest unter „Mehr“ (Kante .bottom-nav, nur unter 640 px sichtbar)
@@ -108,39 +137,22 @@ function renderBottomNav() {
 }
 // offene Hilfen schließen, wenn woanders geklickt wird
 document.addEventListener('click', e => $$('details.help[open], #bnav details[open]').forEach(d => { if (!d.contains(e.target)) d.removeAttribute('open'); }));
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Escape') return;
+  $$('details.help[open], #bnav details[open]').forEach(d => { d.removeAttribute('open'); if (d.contains(document.activeElement)) $('summary', d).focus(); });
+});
+// Reiter: Pfeiltasten, Pos1 und Ende wechseln die Seite, Tab springt zum gewählten und dann in den Inhalt
+$('#tabs').addEventListener('keydown', e => {
+  const tabs = $$('#tabs button').filter(b => !b.classList.contains('hidden')), i = tabs.indexOf(e.target), n = tabs.length;
+  const to = { ArrowRight: (i + 1) % n, ArrowLeft: (i + n - 1) % n, Home: 0, End: n - 1 }[e.key];
+  if (i < 0 || to === undefined || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+  e.preventDefault();
+  tabs[to].focus();
+  tabs[to].click();
+});
 window.addEventListener('hashchange', onHash);
 new MutationObserver(() => render()).observe(document.documentElement, { attributes: true, attributeFilter: ['lang'] });
-// Kachel-Seiten: jede Kachel in die jeweils kürzeste Spalte. CSS-Spalten balancieren nur die Höhen und lassen eine Spalte
-// leer, sobald eine Kachel so hoch ist wie die übrigen zusammen (Briefing, Einstellungen). Spaltenzahl nach Breite (je 300 px).
-let laying = false, laidWidth = 0;
-function layoutGrids() {
-  const view = $('#view'); if (!view) return;
-  laying = true;
-  laidWidth = view.clientWidth;
-  const gap = 1.2 * parseFloat(getComputedStyle(document.documentElement).fontSize);
-  $$('.grid:not(.kpis)', view).forEach(g => {
-    const fit = Math.max(1, Math.floor((g.clientWidth + gap) / (300 + gap)));
-    const items = [];
-    [...g.children].forEach(c => c.classList.contains('mrow') ? c.querySelectorAll(':scope > .mcol > *').forEach(x => items.push(x)) : items.push(c));
-    const n = Math.min(fit, items.filter(x => !x.classList.contains('wide-card')).length || 1); // nie mehr Spalten als Kacheln
-    items.forEach((x, i) => { if (x.dataset.mi === undefined) x.dataset.mi = i; });
-    items.sort((a, b) => a.dataset.mi - b.dataset.mi);
-    g.replaceChildren();
-    g.classList.toggle('mason', n > 1);
-    if (n === 1) { g.append(...items); return; }
-    let cols = null;
-    items.forEach(x => {
-      if (x.classList.contains('wide-card')) { cols = null; g.append(x); return; }
-      if (!cols) {
-        const row = document.createElement('div'); row.className = 'mrow';
-        cols = Array.from({ length: n }, () => { const c = document.createElement('div'); c.className = 'mcol'; row.append(c); return c; });
-        g.append(row);
-      }
-      cols.reduce((a, b) => b.offsetHeight < a.offsetHeight ? b : a).append(x);
-    });
-  });
-  laying = false;
-}
+// Kacheln neu verteilen (grid.js), wenn sich die Seite oder ihre Breite ändert
 const gridObs = new MutationObserver(() => { if (laying) return; layoutGrids(); gridObs.takeRecords(); });
 if ($('#view')) {
   gridObs.observe($('#view'), { childList: true, subtree: true });

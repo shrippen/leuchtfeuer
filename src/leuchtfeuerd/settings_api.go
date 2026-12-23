@@ -3,6 +3,7 @@ package main
 import (
 	"log"
 	"net/http"
+	"strings"
 	"time"
 )
 
@@ -35,29 +36,20 @@ var sections = map[string]sectionFn{
 	}),
 	"alarms":  section(checkAlarms, func(s *Settings, v []Alarm) { s.Alarms = v }),
 	"buttons": section(checkButtons, func(s *Settings, v map[string]map[string]string) { s.Buttons = v }),
-	"mqtt": section((*MQTTSettings).check, func(s *Settings, v MQTTSettings) {
-		if v.Pass == "" { // leer = unverändert
-			v.Pass = s.MQTT.Pass
-		}
-		s.MQTT = v
-	}),
+	"mqtt":    putMQTT,
 	"wifi":    section((*WifiSettings).check, func(s *Settings, v WifiSettings) { s.Wifi = v }),
 	"viz":     section((*VizSettings).check, func(s *Settings, v VizSettings) { s.Viz = v }),
 	"sources": section((*SourceSettings).check, func(s *Settings, v SourceSettings) { s.Sources = v }),
+	"quiet":   putQuiet,
 	"eq":      section((*EqSettings).check, func(s *Settings, v EqSettings) { s.Eq = v }),
 	"briefing": section((*BriefingSettings).check, func(s *Settings, v BriefingSettings) {
 		s.Briefing = v
 	}),
-	"homeAssistant": section((*HASettings).check, func(s *Settings, v HASettings) {
-		if v.Token == "" { // leer = unverändert
-			v.Token = s.HA.Token
-		}
-		s.HA = v
-	}),
-	"voice":    putVoice,
-	"holidays": section((*holidayReq).check, func(s *Settings, v holidayReq) { s.Holidays = v.Region }),
-	"update":   section((*UpdateSettings).check, func(s *Settings, v UpdateSettings) { s.Update = v }),
-	"syslog":   section((*SyslogSettings).check, func(s *Settings, v SyslogSettings) { s.Syslog = v }),
+	"homeAssistant": putHA,
+	"voice":         putVoice,
+	"holidays":      section((*holidayReq).check, func(s *Settings, v holidayReq) { s.Holidays = v.Region }),
+	"update":        section((*UpdateSettings).check, func(s *Settings, v UpdateSettings) { s.Update = v }),
+	"syslog":        section((*SyslogSettings).check, func(s *Settings, v SyslogSettings) { s.Syslog = v }),
 	"setup": section(nil, func(s *Settings, v struct {
 		Done bool `json:"done"`
 	}) {
@@ -76,7 +68,24 @@ func (w *webServer) putSettings(name string, r *http.Request) error {
 	return put(w, r)
 }
 
-var putVoiceSettings = section((*VoiceSettings).check, func(s *Settings, v VoiceSettings) { s.Voice = v })
+type voiceReq struct {
+	VoiceSettings
+	Peer *string `json:"peer"` // fehlt = unverändert, sonst sperrte eine Anfrage ohne das Feld Home Assistant aus
+}
+
+func (v *voiceReq) check() error {
+	if v.Peer != nil {
+		v.VoiceSettings.Peer = *v.Peer
+	}
+	return v.VoiceSettings.check()
+}
+
+var putVoiceSettings = section((*voiceReq).check, func(s *Settings, v voiceReq) {
+	if v.Peer == nil {
+		v.VoiceSettings.Peer = s.Voice.Peer
+	}
+	s.Voice = v.VoiceSettings
+})
 
 // putVoice speichert und wendet die Einstellung an (Sprachassistent neu starten).
 func putVoice(w *webServer, r *http.Request) error {
@@ -89,9 +98,20 @@ func putVoice(w *webServer, r *http.Request) error {
 	return nil
 }
 
+var putQuietSettings = section((*QuietSettings).check, func(s *Settings, v QuietSettings) { s.Quiet = v })
+
+// putQuiet speichert und wendet die Ruhezeit gleich an.
+func putQuiet(w *webServer, r *http.Request) error {
+	if err := putQuietSettings(w, r); err != nil {
+		return err
+	}
+	w.app.checkQuiet(w.app.st.Snapshot().Quiet, w.app.sch.Now())
+	return nil
+}
+
 func (w *webServer) putDevice(r *http.Request) error {
 	a := w.app
-	var v deviceSettings
+	v := deviceSettings{SnapcastServer: a.cfg.Get("SNAPCAST_SERVER", "")} // fehlt das Feld, bleibt der Server
 	if err := decode(r, &v); err != nil {
 		return err
 	}
@@ -100,6 +120,14 @@ func (w *webServer) putDevice(r *http.Request) error {
 		kv["DEVICE_NAME"] = v.Name
 	}
 	kv["SENDSPIN_SERVER"] = v.SendspinServer
+	v.SnapcastServer = strings.TrimSpace(v.SnapcastServer)
+	// nur Geändertes prüfen: ein von Hand eingetragener Wert darf die übrigen Felder nicht sperren
+	if v.SnapcastServer != a.cfg.Get("SNAPCAST_SERVER", "") {
+		if err := checkSnapcastServer(v.SnapcastServer); err != nil {
+			return err
+		}
+	}
+	kv["SNAPCAST_SERVER"] = v.SnapcastServer
 	if v.DHCPHostname != "" {
 		kv["DHCP_HOSTNAME"] = v.DHCPHostname
 	}

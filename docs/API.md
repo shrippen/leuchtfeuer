@@ -9,19 +9,26 @@ and Prometheus can do through it as well.
 | Way | How | Allowed |
 |---|---|---|
 | Session | `POST /api/login {"password": "..."}` sets the cookie `leuchtfeuer_session` (HttpOnly, SameSite=Strict, 30 days) | everything |
-| API key | header `Authorization: Bearer lf_<64 hex>`; create one in the web interface under **System > Access** | `/api/*` and `/metrics`, except access management |
+| API key | header `Authorization: Bearer lf_<64 hex>`; create one in the web interface under **System > API keys** | `/api/*` and `/metrics`, except access management |
 | API key, scope `read` | as above | only `GET`/`HEAD` (status, settings, events, logs, metrics) |
 
 - Keys are shown once when they are created. The speaker stores only their SHA-256 (`/data/leuchtfeuer/tokens.json`).
 - Access management needs a session and never works with a key. This covers API keys (`/api/tokens*`), SSH keys
   (`/api/ssh-keys*`), other speakers (`/api/peers*`), creating a group (`/api/group/create`), the device section with the web password
-  (`PUT /api/settings/device`), backup and restore, trusting the update key (`/api/update/trust-key`).
+  (`PUT /api/settings/device`), backup and restore, the diagnostics package, trusting the update key (`/api/update/trust-key`).
 - **Cross-origin protection:** a request with a session cookie that changes something (`POST`, `PUT`) must come from
   the speaker's own page. The `Origin` (or `Referer`) host must match `Host`; otherwise the answer is `403`. Requests
   with an API key carry no cookie and are not checked.
 - **Security headers:** every response carries a strict `Content-Security-Policy`, `X-Frame-Options: DENY`,
   `X-Content-Type-Options: nosniff`, `Referrer-Policy: same-origin` and a `Permissions-Policy` that grants the
   microphone only to the page itself (for room measurement).
+
+- **Addresses you enter:** the speaker fetches calendars, podcasts, stations and Home Assistant from the address given
+  to it, also inside your network; that is what they are for. Whoever may change settings (session or a key with scope
+  `full`) can therefore make it call any address it reaches. It can read answers that way too: the briefing preview
+  shows the whole text a Home Assistant template returns, also if another device answers there. Of an error only the
+  field `message` of a JSON answer is shown. A stored Home Assistant token or MQTT password only goes to the host it was
+  entered for: a request that changes the host has to send it again. Give `full` keys only to programs you trust.
 
 **Errors:** status `400`, `401`, `403` or `5xx` with `{"error": "message"}`. Messages are bilingual in one string,
 German first: `"Dauer 1 s bis 24 h / duration 1 s to 24 h"`. Split at `" / "`; if that does not give exactly two parts,
@@ -42,7 +49,7 @@ curl -H "Authorization: Bearer $KEY" -H 'Content-Type: application/json' -d '{"v
 |---|---|
 | `name`, `version` | device name, installed version |
 | `volume`, `muted`, `volumeKnown` | volume 0-100, mute; on the Invoke from the vendor `audio-ui` (`volumeKnown` is false until it has answered) |
-| `device` | the target: `{id, manufacturer, model, capabilities[], link, linkOK}`. `capabilities` lists the extensions this device has: `buttons`, `ring` (light ring), `vendorSounds`, `vendorVolume`, `soundCards` (sound card help: explained cards and test tone, target `generic`); `link` names the vendor software leuchtfeuerd talks to (`""` = none). Clients should hide what is missing. |
+| `device` | the target: `{id, manufacturer, model, capabilities[], link, linkOK}`. `capabilities` lists the extensions this device has: `buttons`, `ring` (light ring), `vendorSounds`, `vendorVolume`, `soundCards` (sound card help: explained cards and test tone, target `generic`), `dhcpName` (gives the router its own DHCP host name); `link` names the vendor software leuchtfeuerd talks to (`""` = none). Clients should hide what is missing. |
 | `wamp` | same as `device.linkOK` (deprecated, goes away with 2.0) |
 | `output` | chosen output of the sound chain: `{id: "default"\|"card:<ID>"\|"bt:<MAC>", name, ok}`; `ok` is false while a Bluetooth speaker is not connected or the chosen card is missing |
 | `sendspin` | Sendspin receiver: `{port, connected, paired, server, pairing: ""\|asked\|code\|failed, code}`. `code`: six digits to type in at the server; `asked`: after too many wrong codes the next attempt needs `POST /api/sendspin/pairing`. |
@@ -52,14 +59,17 @@ curl -H "Authorization: Bearer $KEY" -H 'Content-Type: application/json' -d '{"v
 | `activeSource` | the source in front (`""` = none) |
 | `alarm` | `{active, name, state: ringing\|snoozed\|idle, snoozeUntil, reason?}`. `reason`: why the built-in tone rings instead of the chosen sound: `station_gone`, `stream_failed`, `briefing_empty` |
 | `nextAlarm`, `nextAlarmName`, `nextAlarmId` | next alarm (RFC 3339), with a one-time move applied |
+| `alarmTimes` | next ring of every enabled alarm: `{<alarm id>: <RFC 3339>}`; a one-time alarm at any distance; one that repeats is missing when it does not ring within two weeks |
 | `timers` | `[{id, name, remaining, total, paused?}]` (seconds); `paused` only for a paused voice timer (Home Assistant) |
 | `sleepSecs` | time left on the sleep timer, 0 = off |
-| `wifi` | `{ssid, bssid, freq, rssi, linkMbps, gateway, lossPct, rttMs, good, log[]}` |
-| `sys` | `{tempC, uptimeSecs, load1, memTotalMB, memFreeMB, dataFreeMB, dataSizeMB, services[]}`; each service is `{name, title, group, process, ports, requires, running, enabled, missing, fails, restarts, waitSecs, failing}`; `missing`: a program from `requires` is not installed |
+| `quiet` | quiet hours apply right now |
+| `group` | group of this speaker `{role ""\|"lead"\|"member", leader, members [name]}`; `members` only on the leading speaker |
+| `wifi` | `{ssid, bssid, freq, rssi, linkMbps, gateway, lossPct, rttMs, good, log[]}`; each `log` entry is `"hh:mm:ss German / hh:mm:ss English"` |
+| `sys` | `{tempC, uptimeSecs, load1, memTotalMB, memFreeMB, dataFreeMB, dataSizeMB, services[]}`; each service is `{name, title, group, process, ports, requires, running, enabled, missing, fails, restarts, waitSecs, failing}`; `missing`: a program from `requires` is not installed; `title` may be `"German / English"` |
 | `bluetooth`, `btMode` | pairing window `{open, until}`; `button` or `always` |
 | `clock` | `{offsetMs, checked, server, lastSync, synced, error, noNtpTool}` |
 | `update` | `{current, latest, available, keySet, busy, pending, rolledBack, message, newVersion, newUrl, noticeLocked, offerKey, offerKeyId}`; `newVersion`/`newUrl`: update hint, empty when none, dismissed or off; `noticeLocked`: switched off by `LEUCHTFEUER_UPDATE_CHECK=0`; `offerKey`/`offerKeyId`: key of the installed package and its fingerprint, only while no `UPDATE_PUBKEY` is set |
-| `voice` | voice assistant: `{enabled, connected, state: off\|idle\|listening\|thinking\|speaking, streaming, lastHeard, lastAnswer, error, muted}` |
+| `voice` | voice assistant: `{enabled, connected, state: off\|idle\|listening\|thinking\|speaking, streaming, lastHeard, lastAnswer, error, muted, waiting}`. `waiting`: list of refused addresses, one of which may be Home Assistant, see `POST /api/voice/allow` |
 | `briefing` | a briefing is playing |
 | `https` | `{mode, domain, state: obtaining\|ok\|error, error, issuer, notAfter, staging}` (Let's Encrypt: state of the certificate) |
 | `holiday` | name of today's public holiday in the configured region |
@@ -123,6 +133,7 @@ The metrics, all prefixed `leuchtfeuer_`:
 | `POST /api/sleep` | `{"minutes": 30}` (0 = off) | |
 | `POST /api/alarm/stop`, `/api/alarm/snooze` | `{}` | |
 | `POST /api/alarms/skip` | `{"id": "...", "skip": true}` | skip an alarm's next date once (or undo the skip) |
+| `POST /api/alarms/enable` | `{"id": "...", "enabled": true}` | switch an alarm on or off. A one-time alarm whose time has passed gets the next day |
 | `POST /api/alarms/move` | `{"id": "...", "minutes": 60}` | move an alarm's next date once by that many minutes (negative: earlier; at most 12 h from its usual time; repeated calls add up; `0` undoes it). The weekly plan stays |
 | `POST /api/timers` | `{"name": "Tea", "seconds": 240}` | 1 s to 24 h, at most 50 timers; names are cut at 100 characters |
 | `POST /api/timers/cancel` | `{"id": "..."}` (`"*"` = all) | |
@@ -133,6 +144,7 @@ The metrics, all prefixed `leuchtfeuer_`:
 | `POST /api/briefing/start`, `/api/briefing/stop` | `{}` | |
 | `GET /api/briefing/preview` | | the texts and audio addresses of the briefing right now: `[{type, text, audio, error}]` |
 | `POST /api/voice/listen` | `{}` | voice assistant: listen now (push-to-talk) |
+| `POST /api/voice/allow` | `{address}` | voice assistant: accept a refused address from `voice.waiting` as Home Assistant |
 | `POST /api/measure/start` | `{"seconds": 12}` (3-40) | pink noise for room measurement, sound neutral, other sources paused |
 | `POST /api/measure/stop` | `{}` | |
 
@@ -198,11 +210,12 @@ speakers.
 | `alarms` | `[{id, name, time "07:30", days [0-6], onDate? "2026-12-24", enabled, source "tone"\|"radio:<station id>"\|"url:<address>"\|"briefing", volume, rampSecs, snoozeMin, maxMins, sunriseMin, fadeOutSecs, skipHolidays, skipDate, move? {day, from, to, prev?}}]` (`onDate` makes the alarm ring only on that day and then disables it; `days` is then set to its weekday. `move` is set by `/api/alarms/move`; send it back unchanged). If a stream does not start within 15 s or ends early, the built-in alarm tone rings; also if the station was deleted. `radio:<n>` (position in the list, up to 1.0.4) is still accepted and stored as the station's id |
 | `buttons` | `{"<button>": {"short\|long\|double\|triple\|<value>": "<action>"}}` |
 | `sources` | `{policy "last"\|"mix", max, duckDB, limits {"<source>": {max, start, trimDB}}}`. `trimDB` (0-20) permanently lowers a source to even out loudness. |
+| `quiet` | quiet hours `{enabled, from "22:00", to "07:00", max, announce, ring}`: every day between `from` and `to`, also over midnight, the volume stays at or below `max` % and announcements at or below `announce` % (0 = no limit); `ring` is the brightness of the light ring in % of the set one (0 = off). A ringing alarm and its sunrise light are not limited; an alarm with volume 0 rings as loud as the speaker is at that moment, so in the quiet hours usually at most with `max` (it can be louder when an alarm is already ringing as they begin) |
 | `eq` | `{bass, treble, loudness, night, roomOn, room [{hz, db, q}]}`, room filters: up to 6, -15…+6 dB, Q 0.3…10 |
 | `viz` | light ring `{mode, color, rgb, brightness, rotate, timerRing}` (only meaningful with capability `ring`) |
 | `briefing` | `{lang "de"\|"en", place, lat, lon, items [{type, on, name, url, days, text, region}], then ""\|"radio:<station id>" (or `radio:<n>` as in `alarms`), tts ""\|"ha"\|"url", ttsUrl}`. Item types: `greeting weather warnings pollen calendar podcast ha text` |
 | `homeAssistant` | `{url, token, ttsEngine}`. Used by the briefing for speech (`/api/tts_get_url`) and templates (`/api/template`, admin token). |
-| `voice` | `{enabled, port 10700, mic "leuchtfeuer_mic" (or "plughw:X,Y"), mode "wake"\|"button", area, duckDB, muted}` |
+| `voice` | `{enabled, port 10700, mic "leuchtfeuer_mic" (or "plughw:X,Y"), mode "wake"\|"button", area, duckDB, muted, peer}`. `peer`: address of Home Assistant; only it and the host of `homeAssistant.url` may connect. Without the field it stays as it is. |
 | `mqtt` | `{enabled, host, port, user, pass, discovery, tls, insecure}` |
 | `wifi` | Wi-Fi guard `{enabled, intervalSec, lossPct, rttMs, prefer5GHz, penaltyMins, dryRun}` |
 | `syslog` | `{enabled, host, port 514, proto "udp"\|"tcp"}` (RFC 5424, facility local0) |
@@ -210,7 +223,7 @@ speakers.
 | `timezone` | `{timezone: "Europe/Berlin"}` (any IANA zone; the time zone database is built in) |
 | `setup` | `{done: true}`: the setup assistant is finished or skipped |
 | `update` | `{url, noCheck}` (release page, https; `noCheck: true` switches the update hint off) |
-| `device` | `{name, dhcpHostname, sendspinServer, bluetoothPairing, webPassword?}`. Session only. |
+| `device` | `{name, dhcpHostname, sendspinServer, snapcastServer, bluetoothPairing, webPassword?}`. `snapcastServer`: name or IPv4 address, port optional; left out = unchanged. Session only. |
 | `https` | `{mode ""\|"on"\|"acme", port 443, domain, email, dns "cloudflare"\|"hetzner"\|"desec"\|"netcup"\|"gandi"\|"porkbun"\|"namecheap"\|"acmedns", alias (CNAME target for the challenge, optional), staging, token?, netcupCustomer, netcupPassword?, user (Namecheap, ACME-DNS), server and subdomain (ACME-DNS), secret? (Porkbun)}`. `GET /api/settings` returns it as `https` (secrets only as `tokenSet`, `netcupPasswordSet`, `secretSet`) together with `dnsProviders` (a list of `{id, name, fields: [{id, secret}]}`: the providers and the extra fields each one requires). Saving restarts the web interface. Session only. |
 
 Further helpers for the settings:
@@ -253,7 +266,7 @@ Further helpers for the settings:
 | Request | |
 |---|---|
 | `GET /api/tokens` | `[{id, name, scope, created, lastUsed}]` |
-| `POST /api/tokens {name, scope "read"\|"full"}` | `{token, info}`: the key is shown only now |
+| `POST /api/tokens {name, scope "read"\|"full"}` | `{token, info}`: the key is shown only now; a name already in use (ignoring case) is refused |
 | `POST /api/tokens/delete {id}` | |
 | `GET /api/ssh-keys` | `[{type, comment, fingerprint, options}]` |
 | `POST /api/ssh-keys {key}` | adds one key (ed25519, ECDSA or RSA ≥ 2048 bit); active within 30 s |
@@ -273,8 +286,8 @@ Further helpers for the settings:
 
 ## Backup, update
 
-- `GET /api/backup`: download the backup, tar.gz with secrets. Session only.
-- `GET /api/diag`: diagnostics package without secrets.
+- `GET /api/backup`: download the backup, tar.gz with secrets. Session only. `?lang=en` gives the file an English name.
+- `GET /api/diag`: diagnostics package without secrets. Session only. `?lang=en` as above.
 - `POST /api/restore`: upload a backup (tar.gz body). Session only.
 - `GET /api/update`: check for a new version.
 - `POST /api/update/install`: install it.

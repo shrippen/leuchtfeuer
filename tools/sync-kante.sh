@@ -11,11 +11,12 @@ src=${1:-$here/../Kante}/docs/v1
 mkdir -p "$out/fonts"
 if [ -f "$src/shrippen.css" ]; then
   cp "$src/shrippen.css" "$src/shrippen.js" "$src/fonts.css" "$out/"
-  cp "$src"/fonts/*.ttf "$src/fonts/OFL.txt" "$out/fonts/"
+  cp "$src"/fonts/*.ttf "$src"/fonts/{JetBrainsMono,Rajdhani}-*.woff2 "$src/fonts/OFL.txt" "$out/fonts/"
 else
   base=https://shrippen.github.io/v1
   for f in shrippen.css shrippen.js fonts.css; do curl -fsSL "$base/$f" -o "$out/$f"; done
-  for f in JetBrainsMono-400.ttf JetBrainsMono-500.ttf Rajdhani-500.ttf Rajdhani-600.ttf Rajdhani-700.ttf OFL.txt; do
+  for f in JetBrainsMono-400.ttf JetBrainsMono-500.ttf Rajdhani-500.ttf Rajdhani-600.ttf Rajdhani-700.ttf \
+    JetBrainsMono-400.woff2 JetBrainsMono-500.woff2 Rajdhani-600.woff2 Rajdhani-700.woff2 OFL.txt; do
     curl -fsSL "$base/fonts/$f" -o "$out/fonts/$f"; done
 fi
 du -sh "$out"; head -c 80 "$out/shrippen.css"; echo

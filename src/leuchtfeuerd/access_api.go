@@ -18,7 +18,7 @@ func (w *webServer) accessRoutes(mux *http.ServeMux) {
 				fail(rw, 400, err)
 				return
 			}
-			tok, t, err := w.tokens.Create(v.Name, v.Scope)
+			tok, t, err := w.tokens.CreateUnique(v.Name, v.Scope)
 			if err != nil {
 				fail(rw, 400, err)
 				return

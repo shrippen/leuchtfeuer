@@ -235,7 +235,7 @@ After the reboot the services come up within about 90 s.
 | AirPlay | "HK Invoke" appears in the AirPlay menu of iPhone, iPad and Mac (AirPlay 1, audio only) |
 | Web interface | `http://<speaker-ip>/` (port 80): login page, password set by `install.sh` (or a random one shown once at the end of a first install). The speaker stores only a salted PBKDF2 hash. Change it in Settings, or later with `scripts/set-web-password.sh` |
 | Tidal | "HK Invoke" appears in the Tidal app's Tidal Connect list |
-| Snapcast | off by default. Settings > Services > Snapcast on, and `SNAPCAST_SERVER="host"` in `/data/leuchtfeuer/config`; the speaker then joins your snapserver as a client (multiroom, in sync with the other rooms). The server should send 48000:16:2 (FLAC or PCM); set about 100 ms latency for this client in snapweb |
+| Snapcast | off by default. Settings > Services > Snapcast on, and the server under Network > Names & discovery (or `SNAPCAST_SERVER="host"` in `/data/leuchtfeuer/config`); the speaker then joins your snapserver as a client (multiroom, in sync with the other rooms). The server should send 48000:16:2 (FLAC or PCM); set about 100 ms latency for this client in snapweb |
 
 The volume knob sets all sources; the volume slider in Spotify, AirPlay, Cast and Bluetooth moves the same volume (UPnP
 keeps its own software volume on top). Logs are in `/data/leuchtfeuer/log/` on the speaker
@@ -271,8 +271,11 @@ keeps its own software volume on top). Logs are in `/data/leuchtfeuer/log/` on t
   Cast really pause, web radio stops, the rest are muted until they start again, and come back 5 s after the newest one
   ends). *All play together* restores the old behaviour. A highest volume overall and per source, and a start volume per
   source (e.g. Bluetooth always starts at 25 %).
-- **Sound** (Settings): bass and treble (±12 dB), *loudness* (more bass and treble the quieter it plays) and *night mode*
+- **Sound** (Settings): bass and treble (±12 dB), *loudness* (more bass and treble the quieter it plays) and *even out loud and quiet*
   (evens out loud and quiet passages). Works for every source, changes apply at once.
+- **Quiet hours** (Settings > Sound): between two times of day the volume stays below a limit, announcements are quieter
+  and the light ring is dimmer. Alarms keep their volume, the sunrise light its brightness. The animations of the original
+  software (volume knob, buttons) are not dimmed.
 - **Announcements:** Home Assistant sends an audio address (text-to-speech, door bell) or `chime` / `bell` / `beep` to the
   *Announcement* text entity; the music is lowered meanwhile (Settings > Sources: by how many dB). The Overview has test
   buttons, a button can be mapped to the chime.

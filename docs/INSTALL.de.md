@@ -86,7 +86,8 @@ sudo sh lf/setup.sh --name Küche --password 'dein Web-Passwort'
 
 `setup.sh` installiert nach `/opt/leuchtfeuer` (`--dir` ändert das), schreibt die Einstellungsdatei `config`
 (Weboberfläche auf Port 8080, `--port` ändert das; Zeitzone vom System) und aktiviert `leuchtfeuer.service`. Ohne
-`--password` erzeugt es ein Passwort und schreibt es nach `/opt/leuchtfeuer/log/leuchtfeuerd.log`.
+`--password` erzeugt es ein Passwort und zeigt es einmal im Terminal. Vergessen, oder lief `setup.sh` ohne
+Terminal: `sudo sh /opt/leuchtfeuer/setup.sh --password 'neues Passwort'` (mindestens 6 Zeichen).
 
 ## 3. Empfänger
 
@@ -110,7 +111,7 @@ sudo systemctl disable --now shairport-sync gmediarender snapclient
 | Spotify Connect | `librespot`, im Paket enthalten | braucht Spotify Premium |
 | AirPlay 1 | `shairport-sync` | AirPlay 2 als Modul, siehe unten |
 | UPnP / DLNA | `gmediarender` (gmrender-resurrect) | |
-| Snapcast | `snapclient` | anfangs aus; `SNAPCAST_SERVER` setzen |
+| Snapcast | `snapclient` | anfangs aus; Server unter Netzwerk eintragen (`SNAPCAST_SERVER`) |
 | Sendspin (Music Assistant) | `sendspin-player`, im Paket enthalten | Music Assistant findet den Lautsprecher von selbst; sonst `SENDSPIN_SERVER` setzen |
 | Cast (für Music Assistant, Home Assistant, VLC) | `castrecv`, im Paket enthalten | |
 | Bluetooth A2DP | `bluetoothd` und bluez-alsa des Systems (`sudo apt install bluez bluez-alsa-utils`) | dessen eigene Wiedergabe abschalten (`sudo systemctl disable --now bluealsa-aplay`), dann Bluetooth unter Einstellungen > Dienste einschalten; Leuchtfeuer ergänzt seinen Agenten |

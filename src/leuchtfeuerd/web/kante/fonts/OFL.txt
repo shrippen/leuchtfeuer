@@ -1,9 +1,9 @@
 Fonts of Kante (headings: Rajdhani, figures and labels: JetBrains Mono, Kante Gold titles: Spectral).
 
-Rajdhani (Rajdhani-600.ttf, Rajdhani-700.ttf)
+Rajdhani (Rajdhani-600.ttf, Rajdhani-700.ttf; Rajdhani-600.woff2, Rajdhani-700.woff2: subset without Devanagari)
 Copyright 2014 Indian Type Foundry (info@indiantypefoundry.com)
 
-JetBrains Mono (JetBrainsMono-400.ttf, JetBrainsMono-500.ttf)
+JetBrains Mono (JetBrainsMono-400.ttf, JetBrainsMono-500.ttf, JetBrainsMono-400.woff2, JetBrainsMono-500.woff2)
 Copyright 2020 The JetBrains Mono Project Authors (https://github.com/JetBrains/JetBrainsMono)
 
 Spectral (Spectral-400-normal.woff2, Spectral-500-normal.woff2, Spectral-600-normal.woff2, Spectral-400-italic.woff2; Latin subset from @fontsource/spectral)

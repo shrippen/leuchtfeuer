@@ -22,20 +22,11 @@ function nowHTML() {
   const list = S.sources || [];
   if (!list.length) return `<h3>${T('Now playing', 'Läuft gerade')}</h3><p>${T('Nothing is playing.', 'Es spielt nichts.')}</p>`;
   return `<h3>${T('Now playing', 'Läuft gerade')}</h3><div class="list">${list.map(x => `<div class="item${x.cover ? ' has-cover' : ''}">${coverHTML(x)}<div>
-      <div class="t">${x.title ? esc(x.title) : srcName(x.name)}</div>
+      <div class="t">${x.title && x.name !== 'measure' ? esc(x.title) : srcName(x.name)}</div>
       <div class="s">${srcName(x.name)}${x.artist ? ' · ' + esc(x.artist) : ''}${x.album ? ' · ' + esc(x.album) : ''} · ${stateLabel(x.state)}</div></div>
       <div class="row">${x.muted ? `<span class="pill" data-state="pending">${T('paused (other source)', 'pausiert (andere Quelle)')}</span>` : ''}
       ${controlsHTML(x)}</div></div>`).join('')}</div>`;
 }
 function bindNow() {
   $$('[data-ctl]').forEach(b => b.onclick = () => act(() => api('/api/source/control', 'POST', { source: b.dataset.src, action: b.dataset.ctl })));
-}
-// Die Übersicht wird bei jeder Änderung neu gezeichnet; der Fokus einer Player-Taste bleibt erhalten
-function heldControl() {
-  const d = document.activeElement ? document.activeElement.dataset : {};
-  return d.ctl ? `[data-src="${d.src}"][data-slot="${d.slot}"]` : '';
-}
-function holdControl(selector) {
-  const b = selector && $(selector);
-  if (b) b.focus();
 }

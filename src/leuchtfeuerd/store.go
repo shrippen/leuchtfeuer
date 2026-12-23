@@ -89,6 +89,7 @@ type Settings struct {
 	Wifi      WifiSettings                 `json:"wifi"`
 	Viz       VizSettings                  `json:"viz"`      // Leuchtring als Visualizer (viz.go)
 	Sources   SourceSettings               `json:"sources"`  // Quellen-Regel und Lautstärkegrenzen (sources.go)
+	Quiet     QuietSettings                `json:"quiet"`    // Ruhezeit (quiet.go)
 	Eq        EqSettings                   `json:"eq"`       // Klang (eq.go)
 	Holidays  string                       `json:"holidays"` // Feiertage für Wecker: "" = aus, "DE" oder "DE-<Land>" (holidays.go)
 	Update    UpdateSettings               `json:"update"`   // Updates aus der Oberfläche (update.go)
@@ -115,6 +116,7 @@ func defaultSettings() Settings {
 		Wifi:     WifiSettings{Enabled: true, IntervalSec: 20, LossPct: 20, RttMs: 150, Prefer5GHz: false, PenaltyMins: 30},
 		Viz:      VizSettings{Mode: "off", Color: "rainbow", Brightness: 60, TimerRing: true},
 		Sources:  SourceSettings{Policy: "last", Limits: map[string]SourceLimit{}, DuckDB: 15},
+		Quiet:    defaultQuietHours(),
 		Eq:       defaultEq(),
 		Briefing: defaultBriefing(),
 		Voice:    defaultVoice(),
@@ -172,6 +174,9 @@ func mergeDefaults(s Settings) Settings {
 	}
 	if s.Sources.Limits == nil {
 		s.Sources.Limits = map[string]SourceLimit{}
+	}
+	if s.Quiet.From == "" {
+		s.Quiet = d.Quiet
 	}
 	if s.Eq.Version == 0 {
 		s.Eq = d.Eq

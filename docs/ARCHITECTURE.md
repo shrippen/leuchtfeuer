@@ -69,13 +69,13 @@ calls the script once with `init` at start and never hands out leases. `boot.sh`
 - watches the services for 10 minutes after an update (`update-pending`) and rolls the update back when one keeps
   failing (see *Updates*).
 
-**Service header lines.** Each `services/<name>.sh` starts with `# title:`, `# group:` (spotify, upnp, cast, airplay,
-sendspin, bluetooth, tidal, snapcast, core), `# process:`, `# ports:` (`tcp 8009, udp 6001:6011`), `# requires:`
-(programs) and `# default: on|off`. Services inherit `LEUCHTFEUER_DIR`, `LEUCHTFEUER_RUN`, `LEUCHTFEUER_TARGET`,
-`LEUCHTFEUER_NAME` (default device name), `WIFI_IFACE`, `ALSA_CONFIG` and, on `generic`, `ALSA_CONFIG_PATH`.
-They are the one source for the hook (start, firewall), leuchtfeuerd (service list, switches, logs, source detection) and
-`scripts/verify-install.sh`. A group is switched with `SERVICE_<GROUP>="on|off"` in `config` (the web interface writes it;
-the old `AIRPLAY="off"` still works).
+**Service header lines.** Each `services/<name>.sh` starts with `# title:` (`German / English` where the names differ),
+`# group:` (spotify, upnp, cast, airplay, sendspin, bluetooth, tidal, snapcast, core), `# process:`, `# ports:` (`tcp
+8009, udp 6001:6011`), `# requires:` (programs) and `# default: on|off`. Services inherit `LEUCHTFEUER_DIR`,
+`LEUCHTFEUER_RUN`, `LEUCHTFEUER_TARGET`, `LEUCHTFEUER_NAME` (default device name), `WIFI_IFACE`, `ALSA_CONFIG` and, on
+`generic`, `ALSA_CONFIG_PATH`. They are the one source for the hook (start, firewall), leuchtfeuerd (service list,
+switches, logs, source detection) and `scripts/verify-install.sh`. A group is switched with `SERVICE_<GROUP>="on|off"`
+in `config` (the web interface writes it; the old `AIRPLAY="off"` still works).
 
 Emergency brake: a file `/data/leuchtfeuer/disable-hook` makes the hook do nothing.
 
@@ -102,7 +102,7 @@ and every 5 s as a safety net (this replaced `volume-sync.sh`, which forked `ami
 leuchtfeuerd owns the volume itself (`volume.json`) and sets `Leuchtfeuer Music` directly.
 
 **Sound** (`device/src/leuchtfeuer-eq.c`, LADSPA `leuchtfeuer_eq`): low shelf (bass, 120 Hz), high shelf (treble, 6 kHz), preamp
-against clipping, a feed-forward compressor (night mode) and a soft limiter. leuchtfeuerd writes the effective values
+against clipping, a feed-forward compressor ("even out loud and quiet") and a soft limiter. leuchtfeuerd writes the effective values
 (including loudness, which depends on the volume) into `/dev/shm/leuchtfeuer-eq` (64 bytes, sequence counter, odd while
 writing); the plugin maps the file read-only and picks up changes at once. Without the file it passes the audio through.
 
@@ -204,7 +204,7 @@ change (knob, web) updates the sender's volume slider at once (`RECEIVER_STATUS`
 | Web radio, alarm and timer tones | `gst-launch-1.0` (streams) or generated beeps piped to `aplay`, always on ALSA `leuchtfeuer_music`. Web radio reconnects after an error or the end of a live stream (2, 4, 8, 16, 30 s; gives up after 8 tries in a row, state `reconnecting`). An alarm whose stream does not play within 15 s or ends while it rings switches to the built-in alarm tone. |
 | Station search | `radiosearch.go`: radio-browser.info through leuchtfeuerd (server list from `all.api.radio-browser.info`, failover); `POST /api/radio/url` plays any stream without saving it |
 | Briefing | `briefing.go` (assembly, speech, playback), `briefing_fetch.go` (sources), `ical.go`. Sources: Open-Meteo (weather, place search), Bright Sky (DWD warnings), DWD pollen JSON, ICS calendars (own parser: RRULE, EXDATE, RECURRENCE-ID, TZID incl. Windows names), podcast RSS (newest enclosure), Home Assistant `/api/template`. All are fetched in parallel, at most 8 s each. Consecutive texts are merged and spoken through HA `/api/tts_get_url` or an own TTS address, then played one after the other as player kind `briefing`. As an alarm sound: chime, briefing, then a station (with the alarm fallback). It is prepared 4 min ahead. |
-| Voice assistant | `voice.go`, `wyoming.go`: Wyoming satellite on TCP 10700, announced as `_wyoming._tcp`. Microphone `arecord` 16 kHz/16 bit/mono, 1024 samples per chunk. Mode `wake`: streams continuously, wake word on HA. Mode `button`: pipeline from `asr`. The answer goes to `leuchtfeuer_announce` while the music is lowered; the microphone sends silence meanwhile (no echo cancellation). Voice timers (`sched_voice.go`) become ordinary timers, matched by the Wyoming id; the speaker's own clock rings them. Ring scene in Cortana blue. The port goes to `/data/leuchtfeuer/ports.leuchtfeuerd` for the hook's firewall. |
+| Voice assistant | `voice.go`, `wyoming.go`: Wyoming satellite on TCP 10700, announced as `_wyoming._tcp`. `voice_peer.go`: Wyoming has no login, so only the address of Home Assistant (`voice.peer` or the host of `homeAssistant.url`) gets more than `describe` and `ping`; another one is refused and offered for approval in the web interface. Microphone `arecord` 16 kHz/16 bit/mono, 1024 samples per chunk. Mode `wake`: streams continuously, wake word on HA. Mode `button`: pipeline from `asr`. The answer goes to `leuchtfeuer_announce` while the music is lowered; the microphone sends silence meanwhile (no echo cancellation). Voice timers (`sched_voice.go`) become ordinary timers, matched by the Wyoming id; the speaker's own clock rings them. Ring scene in Cortana blue. The port goes to `/data/leuchtfeuer/ports.leuchtfeuerd` for the hook's firewall. |
 | Other speakers | `peers.go`: mDNS `_leuchtfeuer._tcp` (announce and browse, grandcat/zeroconf as in castrecv). `mdns.go` holds all announcements of leuchtfeuerd (also `_wyoming._tcp`, `_sendspin._tcp`), compares the addresses every 10 s and announces all of them again when they change. Peers are added with their API key; https peers get their certificate fingerprint pinned (TOFU). leuchtfeuerd itself fetches status, copies settings sections (`PUT /api/settings/<section>` on the peer), starts updates, runs actions and forwards announcements. |
 | Groups | `group*.go`: one speaker leads. There, `output.conf` sends every source into its own pipe (ALSA plug-in `leuchtfeuer-pipe.c`, paced by the clock) instead of the sound card; snapserver (TCP 1714, one stream per source) hands the sound to snapclient on every speaker, the leading one included, which plays it as source `group`. leuchtfeuerd starts both programs and chooses the stream by the source rule over snapserver's control port, which listens on 127.0.0.1 only (1715). The others ask the leading speaker for title and state every 2 s with the key of the group, which is kept in memory only. Alarms, announcements and volume bypass the pipes, so they stay per room. |
 | Access, logs, metrics | `tokens.go` (API keys `lf_…`, SHA-256 stored, scopes `read`/`full`, access management session-only), `sshkeys.go` (`authorized_keys` list/add/delete, never the last key), `auth.go` (origin check for cookie requests, CSP and other headers), `logs.go` (tails all service logs every second, copytruncate-aware; SSE live log; syslog RFC 5424 over UDP/TCP; counts `underrun` lines; hands the librespot lines to `spotify.go`, which recognises a refused account or a disrupted service), `metrics.go` (Prometheus text format). See [API.md](API.md). |
@@ -222,7 +222,7 @@ change (knob, web) updates the sender's volume slider at once (`RECEIVER_STATUS`
 | Light ring scenes | before the visualizer: sunrise light (an alarm's `sunriseMin`), remaining time of the next timer; lamp mode (`static`) and own colour; Home Assistant light |
 | Clock | SNTP query to `NTP_SERVER` every 30 min, deviation shown in the web interface |
 | Backup, diagnostics | `backup.go`: tar.gz of `config`, `leuchtfeuerd.json`, keys, Bluetooth pairings, Spotify login (restore writes only these, then restarts the services); diagnostics with secrets removed |
-| Web interface | embedded static files + JSON API behind a login page; live state over Server-Sent Events (`/api/events`, status on every change and every 10 s); sessions survive restarts (`sessions.json`, only SHA-256 of the cookie); optional HTTPS with an own certificate (`WEB_TLS`) (session cookie, HttpOnly/SameSite=Strict; password stored as salted PBKDF2-HMAC-SHA256 hash in `WEB_PASSWORD_HASH`, set with `leuchtfeuerd -set-password` reading stdin; 5 wrong tries lock an address for a minute); design from Kante (`web/kante/`, vendored with `tools/sync-kante.sh`, never edited by hand) |
+| Web interface | embedded static files + JSON API behind a login page; live state over Server-Sent Events (`/api/events`, status on every change and every 10 s); sessions survive restarts (`sessions.json`, only SHA-256 of the cookie); optional HTTPS with an own certificate (`WEB_TLS`) (session cookie, HttpOnly/SameSite=Strict; password stored as salted PBKDF2-HMAC-SHA256 hash in `WEB_PASSWORD_HASH`, set with `leuchtfeuerd -set-password` reading stdin; 5 wrong tries lock an address (IPv6: its /64 net) for a minute, each further 5 twice as long, up to an hour); design from Kante (`web/kante/`, vendored with `tools/sync-kante.sh`, never edited by hand) |
 
 The core works against small interfaces (volume, player, LED) and an injectable clock, so the logic runs without a speaker.
 

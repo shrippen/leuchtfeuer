@@ -38,10 +38,16 @@ const TABS = [
 ];
 
 let S = null;        // Status
-// Fähigkeiten des Zielgeräts (Status device.capabilities: buttons, ring, vendorSounds, vendorVolume, soundCards). Ohne Angabe
+// Fähigkeiten des Zielgeräts (Status device.capabilities: buttons, ring, vendorSounds, vendorVolume, soundCards, dhcpName). Ohne Angabe
 // (ältere Version) gilt alles als vorhanden.
 const can = c => !S || !S.device || (S.device.capabilities || []).includes(c);
 let CFG = null;      // Einstellungen
+
+// frisch angelegter Schlüssel mit Kopierknopf (Seiten System und Home Assistant)
+const newKeyHTML = key => key ? `<div class="callout"><b>${T('New key - shown only now:', 'Neuer Schlüssel - nur jetzt sichtbar:')}</b><div class="log" id="tk-new">${esc(key)}</div><div class="row"><button class="btn btn-outline btn-sm" id="tk-copy">${ico('copy')}${T('Copy', 'Kopieren')}</button></div></div>` : '';
+function bindNewKey(key) {
+  const cp = $('#tk-copy'); if (cp) cp.onclick = () => { navigator.clipboard ? navigator.clipboard.writeText(key).then(() => toast(tt('Copied', 'Kopiert'), 'ok')) : toast(key); };
+}
 // Soundkarten-Hilfe (Einstellungen > Ausgabe und Einrichtungsassistent): erklärte Namen, Testton, Hinweis ohne Karte.
 const CARD_TYPES = { headphones: ['Headphone jack of the Pi', 'Kopfhörerbuchse des Pi'], hdmi: ['HDMI (monitor or TV)', 'HDMI (Monitor oder Fernseher)'],
   usb: ['USB sound card', 'USB-Soundkarte'], hat: ['Sound board on the Pi (HAT)', 'Aufsteckplatine des Pi (HAT)'] };
@@ -87,6 +93,7 @@ function toast(msg, kind, action) {
     const b = document.createElement('button');
     b.type = 'button'; b.className = 'toast-action'; b.textContent = action.label;
     b.onclick = () => { d.remove(); action.fn(); };
+    if (action.draft) { b.dataset.draft = ''; }
     d.appendChild(b);
   }
   $('#toasts').appendChild(d);
@@ -106,17 +113,12 @@ const ERRHINTS = [
   [/failed to fetch|networkerror|load failed/i, ['The speaker is not reachable from this browser right now.', 'Der Lautsprecher ist von diesem Browser aus gerade nicht erreichbar.']],
   [/device or resource busy/i, ['The microphone is in use (voice assistant). Try again in a moment.', 'Das Mikrofon ist belegt (Sprachassistent). Gleich noch einmal versuchen.']],
 ];
-const friendly = text => { const msg = errMsg(text), h = ERRHINTS.find(([re]) => re.test(msg)); return h ? `${tt(...h[1])} (${msg})` : msg; };
+const hintOf = msg => { const h = ERRHINTS.find(([re]) => re.test(msg)); return h ? tt(...h[1]) : ''; };
+const friendly = text => { const msg = errMsg(text), h = hintOf(msg); return h ? `${h} (${msg})` : msg; };
+// okMsg: Text oder Funktion, die ihn nach fn liefert
 async function act(fn, okMsg) {
-  try { await fn(); if (okMsg) toast(okMsg, 'ok'); await refresh(); }
+  try { await fn(); const msg = typeof okMsg === 'function' ? okMsg() : okMsg; if (msg) toast(msg, 'ok'); await refresh(); }
   catch (e) { toast(friendly(e.message), 'error'); }
-}
-// Löschen mit Rückgängig: list.splice(i, 1), Hinweis mit Knopf, der den Eintrag zurücklegt
-function removeWithUndo(list, i, what, sid) {
-  const [item] = list.splice(i, 1);
-  markDirtyIds(sid ? [sid] : currentSavers());
-  render();
-  toast(tt(`${what} removed`, `${what} entfernt`), 'ok', { label: tt('Undo', 'Rückgängig'), fn: () => { list.splice(i, 0, item); render(); } });
 }
 // Ziehen zum Sortieren (Kante .is-picked / .drop-gap): Griff [data-grip] in einem Eintrag [data-di]; die Pfeile bleiben
 // für Tastatur und Touch. before() sammelt die Eingaben ein, getList() liefert die Liste, after() zeichnet neu.
@@ -150,7 +152,8 @@ function bindPresets(root = document) {
 // ---------------------------------------------------------------- Bausteine
 const STATES = { playing: ['playing', 'spielt'], paused: ['paused', 'pausiert'], stopped: ['stopped', 'gestoppt'], idle: ['idle', 'bereit'], buffering: ['buffering', 'lädt'], reconnecting: ['reconnecting …', 'verbindet neu …'] };
 const stateLabel = st => (STATES[st] ? T(...STATES[st]) : esc(st));
-const sw = (id, on, en, de) => `<button class="switch" role="switch" id="${id}" aria-checked="${!!on}" type="button"><span class="switch-track"></span><span class="switch-label">${T(en, de)}</span></button>`;
+// of: wozu der Schalter gehört, wenn es mehrere gleiche gibt (für den Vorleser)
+const sw = (id, on, en, de, of = '') => `<button class="switch" role="switch" id="${id}" aria-checked="${!!on}"${of ? named(tt(en, de), of) : ''} type="button"><span class="switch-track"></span><span class="switch-label">${T(en, de)}</span></button>`;
 const GLOSS = {
   https: ['Own certificate: encrypted at once, the browser warns on the first visit. Let\'s Encrypt: a trusted certificate for a domain of yours, fetched over the DNS challenge - the speaker does not have to be reachable from the internet.', 'Eigenes Zertifikat: sofort verschlüsselt, der Browser warnt beim ersten Besuch. Let\'s Encrypt: ein vertrauenswürdiges Zertifikat für eine eigene Domain, abgeholt über die DNS-Challenge - der Lautsprecher muss dafür nicht aus dem Internet erreichbar sein.'],
   acmedomain: ['A name in a domain you manage at the DNS provider, e.g. speaker.example.com. In your own network it must point to the speaker (router, Pi-hole or local DNS); a public entry is not needed.', 'Ein Name in einer Domain, die du beim DNS-Anbieter verwaltest, z. B. lautsprecher.example.de. Im eigenen Netz muss er auf den Lautsprecher zeigen (Router, Pi-hole oder eigener DNS); ein öffentlicher Eintrag ist nicht nötig.'],
@@ -169,14 +172,17 @@ const GLOSS = {
   token: ['A long-lived access token: in Home Assistant click your profile > Security > Long-lived access tokens > Create. For templates and lists it must belong to an administrator.', 'Ein langlebiges Zugriffstoken: in Home Assistant aufs Profil klicken > Sicherheit > Langlebige Zugriffstoken > Erstellen. Für Vorlagen und Auswahllisten muss es einem Administrator gehören.'],
   template: ['A Home Assistant template: text with {{ states(\'sensor.name\') }} for current values. Pick a sensor to insert it.', 'Eine Home-Assistant-Vorlage: Text mit {{ states(\'sensor.name\') }} für aktuelle Werte. Sensor auswählen, dann wird er eingefügt.'],
   ics: ['The address of a calendar in iCalendar format (.ics or webcal://). Most calendars offer a "secret address" or "subscribe" link.', 'Die Adresse eines Kalenders im iCalendar-Format (.ics oder webcal://). Die meisten Kalender bieten eine „geheime Adresse“ oder einen Abo-Link.'],
+  peer: ['Only this address may hear the microphone and answer. Leave it empty if Home Assistant is entered under "Home Assistant for the speaker" or if you want to confirm its first connection here.', 'Nur diese Adresse darf das Mikrofon hören und antworten. Leer lassen, wenn Home Assistant unter „Home Assistant für den Lautsprecher“ eingetragen ist oder du die erste Verbindung hier bestätigen willst.'],
   area: ['Suggested room when Home Assistant adds the voice satellite.', 'Vorgeschlagener Raum, wenn Home Assistant den Sprach-Satelliten hinzufügt.'],
   rtt: ['Round trip: how long a packet takes to the router and back. Under 30 ms is good in Wi-Fi.', 'Laufzeit: wie lange ein Paket zum Router und zurück braucht. Unter 30 ms ist im WLAN gut.'],
   loss: ['Share of packets that never arrive. Above a few percent music starts to drop out.', 'Anteil der Pakete, die nie ankommen. Ab wenigen Prozent setzt Musik aus.'],
   loudness: ['Loudness adds bass and treble the quieter the speaker plays, as our hearing loses them at low volume.', 'Loudness hebt Bass und Höhen an, je leiser der Lautsprecher spielt, weil das Gehör sie leise schlechter wahrnimmt.'],
-  night: ['Night mode evens out loud and quiet passages (compressor), so dialogue stays understandable without waking anyone.', 'Der Nachtmodus gleicht laute und leise Stellen an (Kompressor), damit Sprache verständlich bleibt, ohne jemanden zu wecken.'],
+  night: ['A compressor: brings loud and quiet passages closer together, so dialogue stays understandable at low volume. It sets no times and no volume limit: that is what quiet hours do.', 'Ein Kompressor: bringt laute und leise Stellen näher zusammen, damit Sprache auch leise verständlich bleibt. Er stellt keine Zeiten und keine Höchstlautstärke ein: Das macht die Ruhezeit.'],
   apikey: ['A key for programs (Home Assistant, scripts, other speakers): "full" may change settings, "read" only read.', 'Ein Schlüssel für Programme (Home Assistant, Skripte, andere Lautsprecher): „voll“ darf Einstellungen ändern, „lesen“ nur lesen.'],
 };
 const hp = (k, right) => GLOSS[k] ? `<details class="help${right ? ' is-right' : ''}"><summary aria-label="${tt('Explain', 'Erklären')}">?</summary><div class="help-text">${T(...GLOSS[k])}</div></details>` : '';
+// Knöpfe in Listen: „Löschen: Frühschicht“ statt lauter gleicher „Löschen“
+const named = (what, of) => ` aria-label="${esc(what)}: ${esc(of)}"`;
 const fld = (id, en, de, val, extra = '', help = '') => `<div class="field"><label for="${id}">${T(en, de)}${hp(help)}</label><input class="input" id="${id}" value="${esc(val)}" ${extra}></div>`;
 const kpi = (v, en, de) => `<div class="kpi"><b>${v}</b><span>${T(en, de)}</span></div>`;
 function seg(id, opts, val) {
@@ -196,23 +202,40 @@ const swVal = id => $(`#${id}`).getAttribute('aria-checked') === 'true';
 const fmtDur = s => { s = Math.max(0, Math.round(s)); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60; return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(x).padStart(2, '0'); };
 const fmtUp = s => { const d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60); return d ? `${d}d ${h}h` : h ? `${h}h ${m}m` : `${m}m`; };
 const band = f => (f > 4000 ? '5 GHz' : f ? '2.4 GHz' : '–');
-const fmtTime = iso => iso ? new Date(iso).toLocaleString([], { weekday: 'short', hour: '2-digit', minute: '2-digit' }) : '–';
+// Zeiten vom Dienst gelten am Lautsprecher: so anzeigen, wie sie dort stehen, egal in welcher Zeitzone der Browser ist.
+// "2026-09-17T06:00:00+02:00" -> 06:00
+const wall = iso => new Date(iso.slice(0, 19) + 'Z');
+const wallText = (iso, locale, parts) => wall(iso).toLocaleString(locale, { ...parts, timeZone: 'UTC' });
+const fmtTime = iso => iso ? wallText(iso, [], { weekday: 'short', hour: '2-digit', minute: '2-digit' }) : '–';
+// Ab einer Woche mit Datum: „Do 06:00“ hieße sonst nächsten Donnerstag
+const WEEK_MS = 7 * 24 * 3600 * 1000;
+const fmtNext = iso => Date.parse(iso) - Date.parse(S.now) < WEEK_MS ? fmtTime(iso) : wallText(iso, [], { weekday: 'short', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
 
 // ---------------------------------------------------------------- Speichern-Leiste
 // Statt eines Knopfs je Karte sammelt eine Leiste unten alle ungespeicherten Änderungen der Ansicht. Jede Karte meldet
-// ihre Speicher-Funktion mit saver(id, fn) an; Bereich ist die Karte des Knopfs oder data-scope (Selektor). Was
+// ihre Speicher-Funktion mit saver(id, fn) an; Bereich ist die Karte des Knopfs oder data-scope (Selektor).
+// Liefert fn eine Funktion, meldet die Leiste nach dem Speichern aller Karten deren Text statt „Gespeichert“. Was
 // geändert wurde, steht in dirtySavers (bleibt beim Neuzeichnen erhalten), bis gespeichert oder verworfen ist.
 let SAVERS = [];
 const dirtySavers = new Set();
 function saver(id, fn, okMsg) {
   const b = $('#' + id); if (!b) return;
   b.classList.add('card-save');
-  b.onclick = () => act(async () => { await fn(); dirtySavers.delete(id); showSavebar(); }, okMsg);
+  let said;
+  b.onclick = () => act(async () => { said = await saveCard(id); }, () => (said && said()) || okMsg);
   SAVERS.push({ id, b, fn });
+}
+// Speichert eine Karte und nimmt sie aus der Leiste. Auch Knöpfe wie „Jetzt abspielen“, die vorher speichern, gehen hier durch.
+async function saveCard(id) {
+  const s = SAVERS.find(x => x.id === id);
+  const said = s && await s.fn();
+  dirtySavers.delete(id); showSavebar();
+  return said;
 }
 const scopesOf = b => b.dataset.scope ? $$(b.dataset.scope) : [b.closest('.card') || $('#view')];
 const currentSavers = () => SAVERS.map(s => s.id);
-function markDirtyIds(ids) { ids.forEach(id => dirtySavers.add(id)); if (ids.length) dirty = true; showSavebar(); }
+let edits = 0; // zählt die Änderungen: war seit einem Zeitpunkt noch eine?
+function markDirtyIds(ids) { edits++; ids.forEach(id => dirtySavers.add(id)); if (ids.length) dirty = true; showSavebar(); }
 function markDirty(el) {
   if (!el || el.closest('[data-nodirty]')) return;
   const f = el.closest('[data-for]');
@@ -226,23 +249,25 @@ function showSavebar() {
 async function saveAll() {
   const btn = $('#sb-save'); btn.classList.add('is-busy');
   try {
-    for (const id of [...dirtySavers]) {
-      const s = SAVERS.find(x => x.id === id);
-      if (s) await s.fn();
-      dirtySavers.delete(id);
-    }
-    toast(tt('Saved', 'Gespeichert'), 'ok');
-    dirty = false; draft = {}; await refresh(); render();
+    const said = [];
+    for (const id of [...dirtySavers]) { said.push(await saveCard(id)); }
+    dirty = false; draft = {}; await refresh(); render(); leaveSavebar(LEFT.SAVE);
+    toast(said.filter(Boolean).map(f => f()).filter(Boolean).join(' ') || tt('Saved', 'Gespeichert'), 'ok');
   } catch (e) { toast(friendly(e.message), 'error'); }
   btn.classList.remove('is-busy'); showSavebar();
 }
-function discardAll() { dirtySavers.clear(); dirty = false; draft = {}; render(); }
+function discardAll() { dirtySavers.clear(); dirty = false; draft = {}; dropUndo(); render(); leaveSavebar(LEFT.DISCARD); }
 const unsaved = () => [...dirtySavers].some(id => SAVERS.some(s => s.id === id));
+// Steht etwas da, das ein Neuzeichnen verlöre? dirty allein reicht nicht: loadCfg() setzt es auch beim Aussetzen zurück
+const hasDraft = () => dirty || unsaved();
 window.addEventListener('beforeunload', e => { if (unsaved()) { e.preventDefault(); e.returnValue = ''; } });
 
 const SRC = { spotify: 'Spotify', upnp: 'UPnP/DLNA', cast: 'Cast', airplay: 'AirPlay', bluetooth: 'Bluetooth', sendspin: 'Sendspin', tidal: 'Tidal', snapcast: 'Snapcast', radio: ['Web radio', 'Webradio'], group: ['Group', 'Gruppe'], alarm: ['Alarm', 'Wecker'], announce: ['Announcement', 'Durchsage'], briefing: 'Briefing', measure: ['Room measurement', 'Raummessung'] };
 // einmal verschobener Wecker (alarm.move): gilt das Verschieben für den Termin at (ohne at: für einen künftigen)?
 const isMoved = (a, at) => !!(a && a.move && a.move.from === a.time && (at ? Date.parse(a.move.to) === Date.parse(at) : Date.parse(a.move.to) > Date.parse(S.now)));
+function bindTimerCancel(root = document) {
+  $$('[data-tcancel]', root).forEach(b => b.onclick = () => act(() => api('/api/timers/cancel', 'POST', { id: b.dataset.tcancel }), tt('Timer cancelled', 'Timer abgebrochen')));
+}
 function bindMove(done) {
   $$('[data-amove]').forEach(b => b.onclick = () => act(async () => { await api('/api/alarms/move', 'POST', { id: b.dataset.id, minutes: +b.dataset.amove }); await loadCfg(); if (done) done(); }));
 }
@@ -260,8 +285,17 @@ function voiceHTML(head = true) {
   return `${head ? `<h3>${T('Voice assistant', 'Sprachassistent')}</h3>` : ''}
     <p class="mono">${v.state === 'off' ? T('off', 'aus') : v.connected ? st : T('Home Assistant not connected', 'Home Assistant nicht verbunden')}${v.muted ? ' · ' + T('microphone off', 'Mikrofon aus') : ''}</p>
     ${v.lastHeard ? `<p><b class="muted">${T('Heard', 'Gehört')}:</b> ${esc(v.lastHeard)}<br><b class="muted">${T('Answer', 'Antwort')}:</b> ${esc(v.lastAnswer || '–')}</p>` : ''}
-    ${v.error ? `<p class="small">${esc(errMsg(v.error))}</p>` : ''}`;
+    ${v.error ? `<p class="small">${esc(errMsg(v.error))}</p>` : ''}
+    ${(v.waiting || []).map(voiceAskHTML).join('')}`;
 }
+
+// Abgewiesene Verbindung: Nur wer die Adresse seines Home Assistant erkennt, gibt das Mikrofon frei.
+const voiceAskHTML = ip => `<div class="callout callout-warn" style="margin:.75rem 0"><p>${T(`<b>${esc(ip)}</b> wants to connect as Home Assistant and hear the microphone. Is this your Home Assistant?`, `<b>${esc(ip)}</b> möchte sich als Home Assistant verbinden und das Mikrofon hören. Ist das dein Home Assistant?`)}</p>
+  <div class="row"><button type="button" class="btn btn-outline btn-sm" data-voice-allow="${esc(ip)}">${ico('mic')}${T('Allow', 'Erlauben')}</button></div></div>`;
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-voice-allow]');
+  if (b) act(async () => { await api('/api/voice/allow', 'POST', { address: b.dataset.voiceAllow }); await loadCfg(); const f = $('#vo-peer'); if (f) f.value = CFG.settings.voice.peer; }, tt('Allowed. Home Assistant connects again by itself.', 'Erlaubt. Home Assistant verbindet sich von selbst wieder.'));
+});
 
 const COUNTRIES = ['DE', 'AT', 'CH', 'LU', 'BE', 'NL', 'DK', 'SE', 'NO', 'FI', 'PL', 'CZ', 'FR', 'IT', 'ES', 'PT', 'GB', 'IE', 'US', 'CA', 'AU'];
 // Land des Browsers (de-AT -> AT), sonst Deutschland bei deutscher Oberfläche
@@ -290,7 +324,7 @@ const restartSvcs = () => (S.sys.services || []).filter(v => v.running && (v.use
 function renderRestart() {
   const box = $('#restart'), list = needRestart.length ? restartSvcs() : [];
   if (!list.length) { box.innerHTML = ''; return; }
-  box.innerHTML = `<div class="callout callout-warn"><b>${T('Restart needed', 'Neustart nötig')}:</b> ${T('the change applies after restarting', 'die Änderung gilt nach dem Neustart von')} ${list.map(v => esc(v.title)).join(', ')}.
+  box.innerHTML = `<div class="callout callout-warn"><b>${T('Restart needed', 'Neustart nötig')}:</b> ${T('the change applies after restarting', 'die Änderung gilt nach dem Neustart von')} ${list.map(v => esc(errMsg(v.title))).join(', ')}.
     <div class="row" style="margin-top:.6rem"><button class="btn btn-accent btn-sm" id="rs-go">${ico('restart')}${T('Restart now', 'Jetzt neu starten')}</button><button class="btn btn-quiet btn-sm" id="rs-later">${T('Later', 'Später')}</button></div></div>`;
   $('#rs-go').onclick = () => act(async () => { for (const v of list) await api('/api/services/restart', 'POST', { name: v.name }); needRestart = []; renderRestart(); }, tt('Restarting, back within 30 s', 'Startet neu, in 30 s wieder da'));
   $('#rs-later').onclick = () => { needRestart = []; renderRestart(); };

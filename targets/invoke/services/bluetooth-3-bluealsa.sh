@@ -1,5 +1,5 @@
 #!/bin/sh
-# title: Bluetooth-Audio (bluealsa)
+# title: Bluetooth-Audio (bluealsa) / Bluetooth audio (bluealsa)
 # group: bluetooth
 # process: bluealsa
 # ports:

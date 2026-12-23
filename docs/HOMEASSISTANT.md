@@ -15,7 +15,7 @@ Home Assistant.
 
 ## Set up
 
-1. On the speaker, create an API key with scope **full** under **System > Access** (`lf_...`). It is shown only once. A
+1. On the speaker, create an API key with scope **full** under **System > API keys** (`lf_...`). It is shown only once. A
    key with scope `read` is rejected, because the integration also controls.
 2. Home Assistant finds the speaker by Zeroconf (`_leuchtfeuer._tcp`) and shows it under *Settings > Devices &
    services* as discovered. Just enter the key.
@@ -31,13 +31,15 @@ to 60 s).
 | Entity | Content |
 |---|---|
 | `media_player` | State (playing, paused, buffering, idle), volume, mute, title/artist of the active source, station list as sources, stop, pause, resume, next and previous (only if the source can, see [API](API.md#player-buttons-and-cover-art)), cover art (AirPlay, Spotify), browse media (audio from Home Assistant's media sources, and the speaker's stations, from 1.1.0; they play as radio, also with `announce`), `play_media` as web radio stream or as announcement (`announce: true`, e.g. for TTS) |
-| `button` | Briefing, Listen (voice assistant), Stop all, Chime |
-| `sensor` | SoC temperature, Wi-Fi signal (diagnostic), Next alarm (time), Active source, Voice assistant (state), Last heard (diagnostic) |
-| `switch` | Voice microphone (on = not muted) |
+| `button` | Briefing, Listen (voice assistant), Stop all, Chime; from 1.2.0: Leave group (only while in one; groups are created in the web interface only) |
+| `sensor` | SoC temperature, Wi-Fi signal (diagnostic), Next alarm (time), Active source, Voice assistant (state), Last heard (diagnostic); from 1.2.0: Timers (number of running timers, their names as attribute), Group (none, leader, member; attributes `leader`, `members`) |
+| `switch` | Voice microphone (on = not muted). From 1.2.0: one per alarm ("Alarm <name>", without a name of its own its time; attributes `time`, `days`, `date` of a one-time alarm; added and removed with the alarm list) and Quiet hours (attributes `from`, `to`, `active`) |
+| `number` | Sleep timer in minutes, 0 = off (from 1.2.0) |
+| `update` | Notice of a new version, installing happens on the speaker (from 1.2.0). Also shows "up to date" when the notice is hidden or turned off on the speaker |
 
 ## Actions (services)
 
-All take a Leuchtfeuer `media_player` as target:
+All take a Leuchtfeuer `media_player` as target, `move_alarm` the switch of an alarm:
 
 - `leuchtfeuer.announce`: announcement over the music, `url` (also `media-source://...`) or `tone` (`chime`, `bell`,
   `beep`), optional `volume` (%). With `everywhere: true` it also plays on all speakers added on this one (web
@@ -46,6 +48,13 @@ All take a Leuchtfeuer `media_player` as target:
 - `leuchtfeuer.action`: an action as in the button mapping, e.g. `radio_next`, `sleep_toggle`, `alarm_snooze`
   (list in [API.md](API.md#playback-and-control)).
 - `leuchtfeuer.briefing`: starts the briefing.
+- `leuchtfeuer.start_timer` (from 1.2.0): `minutes` (1 to 1440, decimals allowed), optional `name`.
+- `leuchtfeuer.cancel_timers` (from 1.2.0): cancels all timers.
+- `leuchtfeuer.move_alarm` (from 1.2.0): moves the alarm once by `minutes` (-720 to 720, negative: earlier; `0`
+  undoes it). The weekly plan stays. Target: the switch of the alarm, e.g. `switch.kitchen_alarm_work`.
+
+On a speaker older than 1.2.0 there are no alarm switches, so no `move_alarm`; Quiet hours, Group and Leave group are
+unavailable. The update notice needs 1.1.0 on the speaker.
 
 ```yaml
 action: leuchtfeuer.announce
@@ -69,8 +78,15 @@ the same speaker.
 
 The voice satellite is separate. Once the voice assistant is enabled on the speaker, it announces itself by Zeroconf as
 `_wyoming._tcp` (port 10700). In Home Assistant, add the discovered **Wyoming Protocol** integration (or by hand: the
-speaker's address, port 10700) and assign an Assist pipeline to the satellite under *Settings > Voice assistants*. This
-integration's sensors "Voice assistant" and "Last heard" and its switch "Voice microphone" show or control its state.
+speaker's address, port 10700) and assign an Assist pipeline to the satellite under *Settings > Voice assistants*.
+
+The Wyoming protocol has no login, so the speaker only accepts the address of Home Assistant, entered under *Voice
+assistant* or under *Home Assistant for the speaker*. If another address connects, the speaker turns it away and asks in
+the web interface (Overview and Home Assistant) whether that is your Home Assistant. Only allow it if the address is
+right: whoever is allowed hears the microphone. If the two fields name different machines, both may connect. If Home
+Assistant gets a new address, the speaker asks again; a fixed address in the router avoids that.
+
+This integration's sensors "Voice assistant" and "Last heard" and its switch "Voice microphone" show or control its state.
 
 Timers set by voice ("set a timer for 10 minutes") are ordinary Leuchtfeuer timers: they are in the timer list and ring
 by the speaker's clock, even if the connection to Home Assistant is gone by then. Pausing, resuming, extending,

@@ -29,6 +29,7 @@ while [ $# -gt 0 ]; do
     *) echo "unbekannte Option: $1" >&2; exit 2 ;;
   esac
 done
+if [ -n "$PW" ] && [ ${#PW} -lt 6 ]; then echo "Passwort: mindestens 6 Zeichen / password: at least 6 characters" >&2; exit 2; fi
 # beide landen in config, das die Dienste als Shell-Datei einlesen
 case $NAME in *[\"\\\$\`\|\&]*) echo "Name: \" \\ \$ \` | & sind nicht erlaubt / are not allowed" >&2; exit 2 ;; esac
 case $CARD in *[!A-Za-z0-9_]*) echo "Soundkarte: Name oder Nummer aus aplay -l / sound card: name or number from aplay -l" >&2; exit 2 ;; esac
@@ -36,6 +37,7 @@ case $CARD in *[!A-Za-z0-9_]*) echo "Soundkarte: Name oder Nummer aus aplay -l /
 [ "$(id -u)" = 0 ] || { echo "bitte als root (sudo)" >&2; exit 1; }
 command -v systemctl >/dev/null || { echo "systemd fehlt (systemctl)" >&2; exit 1; }
 UNIT=/etc/systemd/system/leuchtfeuer.service
+has_pw(){ grep -Eq '^WEB_PASSWORD(_HASH)?="?[^"]' "$DIR/config" 2>/dev/null; }
 restart(){ systemctl is-active -q leuchtfeuer.service 2>/dev/null && systemctl restart leuchtfeuer.service || true; }
 
 # Module: eigene Dateien (MODULE: name, arch, check) nach $DIR; welche es waren, merkt modules/<name>.files fürs Entfernen
@@ -116,10 +118,17 @@ else
   [ -n "$PORT" ] && sed -i "s|^WEB_PORT=.*|WEB_PORT=\"$PORT\"|" "$DIR/config"
 fi
 [ -n "$CARD" ] && sed -i "s|^ALSA_CARD=.*|ALSA_CARD=\"$CARD\"|" "$DIR/config"
+# Ohne Angabe ein zufälliges, nur am Terminal gezeigt: In einem Protokoll bliebe es im Klartext stehen.
+newpw=0
+if [ -z "$PW" ] && ! has_pw && [ -t 1 ]; then PW=$(head -c 8 /dev/urandom | od -An -tx1 | tr -d ' \n'); newpw=1; fi
 if [ -n "$PW" ]; then
-  printf '%s\n' "$PW" | LEUCHTFEUER_DIR="$DIR" "$DIR/bin/leuchtfeuerd" -set-password -config "$DIR/config"
-elif [ $first = 1 ]; then
-  echo "Kein Passwort angegeben: leuchtfeuerd erzeugt eines und schreibt es ins Protokoll ($DIR/log/leuchtfeuerd.log)."
+  printf '%s\n' "$PW" | LEUCHTFEUER_DIR="$DIR" "$DIR/bin/leuchtfeuerd" -set-password -config "$DIR/config" || {
+    # abgelehnt: der Lautsprecher soll nicht stumm bleiben
+    [ $running = 0 ] || systemctl start leuchtfeuer.service
+    exit 1
+  }
+  # gleich zeigen: Scheitert danach etwas, wüsste es sonst niemand
+  if [ $newpw = 1 ]; then echo "Passwort der Weboberfläche: $PW (nur jetzt angezeigt; in den Einstellungen änderbar)"; fi
 fi
 sed "s|^Environment=LEUCHTFEUER_DIR=.*|Environment=LEUCHTFEUER_DIR=$DIR|; s|^ExecStart=.*|ExecStart=/bin/sh $DIR/hook.sh|" \
   "$DIR/leuchtfeuer.service" > $UNIT
@@ -127,3 +136,4 @@ systemctl daemon-reload
 systemctl enable --now leuchtfeuer.service
 port=$(sed -n 's/^WEB_PORT="\{0,1\}\([0-9]*\).*/\1/p' "$DIR/config" | head -n 1)
 echo "Leuchtfeuer $(cat "$DIR/VERSION" 2>/dev/null) läuft: http://$(hostname):${port:-80}/"
+if [ -z "$PW" ] && ! has_pw; then echo "Kein Passwort gesetzt, die Anmeldung ist gesperrt. Setzen: sudo sh $DIR/setup.sh --dir $DIR --password '...'"; fi

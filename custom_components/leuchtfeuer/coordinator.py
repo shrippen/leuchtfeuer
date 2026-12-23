@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import asyncio
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 import logging
 from typing import Any, NamedTuple
 
@@ -34,6 +34,9 @@ class LeuchtfeuerData:
 
     status: dict[str, Any] = field(default_factory=dict)
     stations: list[Station] = field(default_factory=list)
+    # None: die Einstellungen kennen das Feld nicht (älterer Lautsprecher)
+    alarms: list[dict[str, Any]] | None = None
+    quiet: dict[str, Any] | None = None
 
 
 def stations_from_settings(settings: dict[str, Any]) -> list[Station]:
@@ -44,6 +47,20 @@ def stations_from_settings(settings: dict[str, Any]) -> list[Station]:
         for i, s in enumerate(radio)
         if isinstance(s, dict)
     ]
+
+
+def data_from_settings(status: dict[str, Any], settings: dict[str, Any]) -> LeuchtfeuerData:
+    """Status plus das, was die Entitäten aus GET /api/settings brauchen."""
+    inner = settings.get("settings") or {}
+    alarms = None
+    if "alarms" in inner:
+        alarms = [a for a in inner["alarms"] or [] if isinstance(a, dict) and a.get("id")]
+    return LeuchtfeuerData(
+        status=status,
+        stations=stations_from_settings(settings),
+        alarms=alarms,
+        quiet=inner.get("quiet") or None,
+    )
 
 
 class LeuchtfeuerCoordinator(DataUpdateCoordinator[LeuchtfeuerData]):
@@ -73,7 +90,7 @@ class LeuchtfeuerCoordinator(DataUpdateCoordinator[LeuchtfeuerData]):
             raise ConfigEntryAuthFailed(str(err)) from err
         except LeuchtfeuerError as err:
             raise UpdateFailed(str(err)) from err
-        return LeuchtfeuerData(status=status, stations=stations_from_settings(settings))
+        return data_from_settings(status, settings)
 
     def start_push(self) -> None:
         """Ereignisstrom im Hintergrund starten (endet mit dem Config-Entry)."""
@@ -81,14 +98,14 @@ class LeuchtfeuerCoordinator(DataUpdateCoordinator[LeuchtfeuerData]):
             self.hass, self._async_sse_loop(), f"{DOMAIN}_events_{self.config_entry.entry_id}"
         )
 
-    async def _async_refresh_stations(self) -> None:
+    async def _async_refresh_settings(self) -> None:
         try:
             settings = await self.client.get_settings()
         except LeuchtfeuerError as err:
-            _LOGGER.debug("Senderliste nicht lesbar: %s", err)
+            _LOGGER.debug("Einstellungen nicht lesbar: %s", err)
             return
         data = self.data or LeuchtfeuerData()
-        self.async_set_updated_data(LeuchtfeuerData(status=data.status, stations=stations_from_settings(settings)))
+        self.async_set_updated_data(data_from_settings(data.status, settings))
 
     async def _async_sse_loop(self) -> None:
         """Liest /api/events; bei Abbruch Entitäten unverfügbar, Neuversuch mit 2 → 60 s."""
@@ -99,15 +116,15 @@ class LeuchtfeuerCoordinator(DataUpdateCoordinator[LeuchtfeuerData]):
                 async for event, payload in self.client.events():
                     backoff = BACKOFF_MIN
                     if event == "status" and isinstance(payload, dict):
-                        stations = self.data.stations if self.data else []
                         self._async_sync_device(payload)
-                        self.async_set_updated_data(LeuchtfeuerData(status=payload, stations=stations))
+                        data = self.data or LeuchtfeuerData()
+                        self.async_set_updated_data(replace(data, status=payload))
                         if reconnect:
-                            # Senderliste kann sich während der Trennung geändert haben
+                            # Einstellungen können sich während der Trennung geändert haben
                             reconnect = False
-                            await self._async_refresh_stations()
+                            await self._async_refresh_settings()
                     elif event == "settings":
-                        await self._async_refresh_stations()
+                        await self._async_refresh_settings()
             except InvalidAuth as err:
                 _LOGGER.warning("Leuchtfeuer %s: API-Schlüssel abgelehnt", self.client.base_url)
                 self.async_set_update_error(err)

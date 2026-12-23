@@ -109,8 +109,9 @@ func (s *scheduler) tick() {
 	}
 	s.checkTimerTone()
 	s.forgetPast(set.Alarms, now)
-	s.endOnce(set.Alarms, now)
 	s.ringDue(set, now)
+	s.endOnce(set.Alarms, now)
+	s.app.checkQuiet(set.Quiet, now)
 	// Schlummertimer
 	s.mu.Lock()
 	sleepDue := !s.sleepEnd.IsZero() && !s.app.clock().Before(s.sleepEnd) && !s.sleepBusy
@@ -381,6 +382,20 @@ func (s *scheduler) NextAlarm() (time.Time, Alarm) {
 		}
 	}
 	return best, next
+}
+
+// ringTimes: Id des Weckers -> nächster Weckzeitpunkt (RFC 3339).
+type ringTimes map[string]string
+
+// AlarmTimes liefert die nächste Weckzeit jedes aktiven Weckers; wiederkehrende fehlen, wenn sie in 2 Wochen nicht klingeln.
+func (s *scheduler) AlarmTimes() ringTimes {
+	now, times := s.Now(), ringTimes{}
+	for _, a := range s.app.st.Snapshot().Alarms {
+		if t := s.nextOccurrence(a, now); a.Enabled && !t.IsZero() {
+			times[a.ID] = t.Format(time.RFC3339)
+		}
+	}
+	return times
 }
 
 // SkipNext lässt den nächsten Termin eines Weckers einmal ausfallen (oder hebt das wieder auf).

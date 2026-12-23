@@ -19,16 +19,17 @@ function viewButtons() {
   const rows = draft.buttons || (draft.buttons = Object.entries(CFG.settings.buttons).flatMap(([b, m]) => Object.entries(m).map(([p, a]) => ({ b, p, a })))
     .sort((x, y) => x.b.localeCompare(y.b) || order(x.p) - order(y.p)));
   const seen = [...new Set(S.buttons.map(e => e.name))];
+  const mapName = r => `${r.b} ${pressLabel(r.p)}`;
   const showRow = (r, i) => `<div class="item" data-bi="${i}"><div><div class="t"><span class="mono">${esc(r.b)}</span> <span class="muted">· ${esc(pressLabel(r.p))}</span></div>
       <div class="s">→ ${esc(actionLabel(r.a))}</div></div>
-      <div class="row"><button class="btn btn-outline btn-sm" data-bedit="${i}">${T('Edit', 'Bearbeiten')}</button>
-      <button class="btn btn-outline btn-sm" data-bdel="${i}" aria-label="${tt('Delete', 'Löschen')}">${ico('trash')}</button></div></div>`;
+      <div class="row"><button class="btn btn-outline btn-sm" data-bedit="${i}"${named(tt('Edit', 'Bearbeiten'), mapName(r))}>${T('Edit', 'Bearbeiten')}</button>
+      <button class="btn btn-outline btn-sm" data-bdel="${i}"${named(tt('Delete', 'Löschen'), mapName(r))}>${ico('trash')}</button></div></div>`;
   const editRow = (r, i) => `<div class="item" data-bi="${i}" data-bform><div class="stack">
       <div class="row"><div class="field" style="width:9rem"><label for="b-name-${i}">${T('Button', 'Taste')}</label><input class="input b-name" id="b-name-${i}" list="b-seen" value="${esc(r.b)}" autocomplete="off" placeholder="${tt('pick or press', 'wählen oder drücken')}"></div>
       <div class="field" style="width:8rem"><label for="b-press-${i}">${T('Press / value', 'Druck / Wert')}</label><input class="input b-press" id="b-press-${i}" list="b-press" value="${esc(r.p)}" autocomplete="off"></div></div>
       <div class="field"><label for="b-act-${i}">${T('Action', 'Aktion')}</label><select class="select b-act" id="b-act-${i}">${CFG.actions.map(a => `<option value="${a}" ${a === r.a ? 'selected' : ''}>${esc(actionLabel(a))}</option>`).join('')}</select></div></div>
       <div class="stack"><button class="btn btn-outline btn-sm" data-learn="${i}">${learn && learn.i === i ? T('Press the button …', 'Taste drücken …') : ico('test') + T('Learn', 'Anlernen')}</button>
-      <button class="btn btn-outline btn-sm" data-bdel="${i}" aria-label="${tt('Delete', 'Löschen')}">${ico('trash')}</button></div></div>`;
+      <button class="btn btn-outline btn-sm" data-bdel="${i}"${named(tt('Delete', 'Löschen'), mapName(r))}>${ico('trash')}</button></div></div>`;
   return `<div class="grid"><div class="card" data-tier="yellow"><h3>${T('Button mapping', 'Tastenbelegung')}</h3>
     <p>${T('The speaker reports button presses to this program. Press a button and watch the log on the right to learn its name and value, then assign an action. The volume knob and the Bluetooth button keep their own function (their presses are only logged and sent to Home Assistant).', 'Der Lautsprecher meldet Tastendrücke an dieses Programm. Drücke eine Taste und sieh rechts im Protokoll ihren Namen und Wert, dann ordne eine Aktion zu. Drehrad und Bluetooth-Knopf behalten ihre eigene Funktion (ihre Ereignisse werden nur protokolliert und an Home Assistant gesendet).')}</p>
     ${rows.length ? `<div class="list" id="b-list">${rows.map((r, i) => r.edit ? editRow(r, i) : showRow(r, i)).join('')}</div>`
@@ -67,7 +68,8 @@ function bindButtons() {
     keep(); const o = {}; draft.buttons.filter(r => r.b).forEach(r => { (o[r.b] = o[r.b] || {})[r.p] = r.a; });
     await api('/api/settings/buttons', 'PUT', o); delete draft.buttons; await loadCfg();
   }, tt('Saved', 'Gespeichert'));
-  $$('[data-bdel]').forEach(b => b.onclick = () => { keep(); removeWithUndo(draft.buttons, +b.dataset.bdel, tt('Mapping', 'Belegung'), 'b-save'); });
+  const list = { get: () => draft.buttons, keep, box: '#b-list', entry: 'data-bi', saver: 'b-save' };
+  $$('[data-bdel]').forEach(b => b.onclick = () => removeEntry(list, +b.dataset.bdel, tt('Mapping', 'Belegung')));
   $$('[data-learn]').forEach(b => b.onclick = () => { keep(); learn = { i: +b.dataset.learn, since: Date.now() }; render(); });
   $('#b-learn-new').onclick = () => { keep(); draft.buttons.push({ b: '', p: 'short', a: 'none', edit: true }); learn = { i: draft.buttons.length - 1, since: Date.now() }; markDirtyIds(['b-save']); render(); };
 }

@@ -30,10 +30,11 @@ type apiToken struct {
 }
 
 type tokenStore struct {
-	mu    sync.Mutex
-	path  string
-	list  []apiToken
-	dirty bool
+	naming sync.Mutex // Prüfen und Anlegen in CreateUnique am Stück
+	mu     sync.Mutex
+	path   string
+	list   []apiToken
+	dirty  bool
 }
 
 func loadTokens(path string) *tokenStore {
@@ -80,6 +81,19 @@ func (ts *tokenStore) Create(name, scope string) (string, apiToken, error) {
 	}
 	t.Hash = ""
 	return tok, t, nil
+}
+
+// CreateUnique: Create für die Weboberfläche, lehnt einen vergebenen Namen ab: Liste und Rückfrage nennen nur ihn.
+func (ts *tokenStore) CreateUnique(name, scope string) (string, apiToken, error) {
+	ts.naming.Lock()
+	defer ts.naming.Unlock()
+	name = strings.TrimSpace(name)
+	for _, k := range ts.List() {
+		if strings.EqualFold(k.Name, name) {
+			return "", apiToken{}, errText("Einen Schlüssel „%s“ gibt es schon: anderen Namen wählen oder den alten löschen", "A key “%s” exists already: choose another name or delete the old one", name)
+		}
+	}
+	return ts.Create(name, scope)
 }
 
 func (ts *tokenStore) Delete(id string) error {
@@ -146,7 +160,7 @@ func bearer(r *http.Request) string {
 // Zugangsverwaltung nur mit angemeldeter Sitzung, nie mit einem API-Schlüssel.
 func sessionOnly(path string) bool {
 	return strings.HasPrefix(path, "/api/tokens") || strings.HasPrefix(path, "/api/ssh-keys") || strings.HasPrefix(path, "/api/peers") ||
-		path == "/api/settings/device" || path == "/api/settings/https" || path == "/api/restore" || path == "/api/backup" ||
+		path == "/api/settings/device" || path == "/api/settings/https" || path == "/api/restore" || path == "/api/backup" || path == "/api/diag" ||
 		path == "/api/update/trust-key" || path == "/api/group/create"
 }
 

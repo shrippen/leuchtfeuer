@@ -6,7 +6,7 @@ the briefing, Home Assistant, the voice satellite and updates, is shared and wor
 
 | Target | Device | Extensions |
 |---|---|---|
-| `invoke` | Harman Kardon Invoke (Marvell BG2CD, vendor software "podium"); guide: [INVOKE.md](INVOKE.md) | buttons, ring, vendorSounds, vendorVolume |
+| `invoke` | Harman Kardon Invoke (Marvell BG2CD, vendor software "podium"); guide: [INVOKE.md](INVOKE.md) | buttons, ring, vendorSounds, vendorVolume, dhcpName |
 | `generic` | any Linux with systemd and ALSA (Raspberry Pi, mini PC, old laptop) | soundCards |
 
 The web interface, MQTT discovery and the API follow `device.capabilities` from `GET /api/status`: a device without a
@@ -51,6 +51,7 @@ func init() {
 		newVolume: func(a *app) audioCtl { return newSoftVolume(a, filepath.Join(dataDir, "volume.json")) },
 		start:     func(a *app) { a.vol.(*softVolume).apply() },
 		// extensions:
+		dhcpName:    false,                     // target_net tells the router DHCP_HOSTNAME
 		soundCards:  false,                     // the user brings the sound cards: explained names and test tone
 		buttons:     true,                      // the driver calls a.onButton(name, value)
 		ButtonNames: []string{"play", "plus", "minus"},

@@ -27,6 +27,7 @@ type target struct {
 	Manufacturer string
 	Model        string
 	DefaultName  string   // Gerätename, solange DEVICE_NAME fehlt
+	PasswordCmd  string   // Befehl, der das Passwort der Weboberfläche setzt; {dir} = Datenordner
 	DefaultHost  string   // Name im Netz, solange DHCP_HOSTNAME fehlt ("" = Rechnername)
 	MixerCard    string   // ALSA-Karte der eigenen Softvol-Regler
 	MirrorCtl    string   // Regler der Hersteller-Software, der nach "Leuchtfeuer Music" kopiert wird ("" = keiner)
@@ -47,6 +48,7 @@ type target struct {
 	ring      *ringSpec             // Leuchtring; nil = keiner
 
 	soundCards bool // Soundkarten-Hilfe (soundcard.go)
+	dhcpName   bool // meldet dem Router DHCP_HOSTNAME (target_net); sonst gilt dort der Rechnername
 }
 
 type ringSpec struct {
@@ -107,6 +109,9 @@ func (t target) capabilities() []string {
 	}
 	if t.soundCards {
 		c = append(c, "soundCards")
+	}
+	if t.dhcpName {
+		c = append(c, "dhcpName")
 	}
 	return c
 }
