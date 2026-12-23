@@ -32,6 +32,11 @@ STATUS: dict[str, Any] = {
 }
 
 SETTINGS: dict[str, Any] = {
-    "settings": {"radio": [{"name": "NDR 2", "url": "http://a"}, {"name": "Deutschlandfunk", "url": "http://b"}]},
+    "settings": {
+        "radio": [
+            {"id": "s0000000a", "name": "NDR 2", "url": "http://a"},
+            {"id": "s0000000b", "name": "Deutschlandfunk", "url": "http://b"},
+        ]
+    },
     "version": "2.4.0",
 }
