@@ -86,8 +86,8 @@ sudo sh lf/setup.sh --name Küche --password 'dein Web-Passwort'
 
 `setup.sh` installiert nach `/opt/leuchtfeuer` (`--dir` ändert das), schreibt die Einstellungsdatei `config`
 (Weboberfläche auf Port 8080, `--port` ändert das; Zeitzone vom System) und aktiviert `leuchtfeuer.service`. Ohne
-`--password` erzeugt es ein Passwort und zeigt es am Ende einmal im Terminal. Vergessen, oder lief `setup.sh` ohne
-Terminal: `sudo sh /opt/leuchtfeuer/setup.sh --password 'neues Passwort'`.
+`--password` erzeugt es ein Passwort und zeigt es einmal im Terminal. Vergessen, oder lief `setup.sh` ohne
+Terminal: `sudo sh /opt/leuchtfeuer/setup.sh --password 'neues Passwort'` (mindestens 6 Zeichen).
 
 ## 3. Empfänger
 

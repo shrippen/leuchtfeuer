@@ -83,9 +83,10 @@ func checkNewPassword(pw string) error {
 	return nil
 }
 
+// errNoPassword nennt den Befehl, der auf diesem Gerät ein Passwort setzt.
 func errNoPassword() error {
-	return errText("Kein Passwort gesetzt, die Anmeldung ist gesperrt. Am Gerät setzen: sudo sh /opt/leuchtfeuer/setup.sh --password '…' (Invoke: scripts/set-web-password.sh)",
-		"No password set, sign-in is locked. Set one on the device: sudo sh /opt/leuchtfeuer/setup.sh --password '…' (Invoke: scripts/set-web-password.sh)")
+	cmd := strings.ReplaceAll(hw.PasswordCmd, "{dir}", dataDir)
+	return errText("Kein Passwort gesetzt, die Anmeldung ist gesperrt. Setzen: %s", "No password set, sign-in is locked. Set one: %s", cmd)
 }
 
 // storePassword hasht und schreibt WEB_PASSWORD_HASH; ein altes Klartext-Passwort wird entfernt.

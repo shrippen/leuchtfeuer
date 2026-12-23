@@ -103,6 +103,12 @@ fresh set_up
 check "ohne Terminal: kein Passwort gesetzt, Hinweis" '[ ! -s "$T/pw" ] && grep -q -- "--password" "$T/out"'
 fresh at_terminal
 check "am Terminal: erzeugtes Passwort gesetzt und gezeigt" '[ "$(tr -d "\n" < "$T/pw" | wc -c)" = 16 ] && grep -q "Passwort der Weboberfläche: $(cat "$T/pw")" "$T/out"'
+fresh set_up; at_terminal
+check "erst ohne, dann am Terminal: Passwort nachgeholt" 'grep -q "Passwort der Weboberfläche: $(cat "$T/pw")" "$T/out"'
+echo 'WEB_PASSWORD_HASH="pbkdf2-sha256:1:aa:bb"' >> "$T/inst/config"; rm "$T/pw"; at_terminal
+check "vorhandenes Passwort bleibt" '[ ! -e "$T/pw" ] && ! grep -q "Passwort" "$T/out"'
+: > "$T/systemctl.log"; set_up --password abc && { echo "FEHLER zu kurzes Passwort angenommen"; fail=1; }
+check "zu kurzes Passwort: der Dienst läuft weiter" '! grep -q "stop" "$T/systemctl.log"'
 fresh set_up --password geheim123
 check "angegebenes Passwort gesetzt, nicht gezeigt" 'grep -qx geheim123 "$T/pw" && ! grep -q "geheim123\|Kein Passwort" "$T/out"'
 exit $fail

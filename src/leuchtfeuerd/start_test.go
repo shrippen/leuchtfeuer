@@ -41,11 +41,22 @@ func TestInitPassword(t *testing.T) {
 
 // Ohne Passwort kommt niemand herein, auch nicht mit leerer Eingabe, und die Anmeldung sagt warum.
 func TestLoginWithoutPassword(t *testing.T) {
+	oldHW, oldDir := hw, dataDir
+	defer func() { hw, dataDir = oldHW, oldDir }()
+	dataDir = "/srv/lf"
+	for id, want := range map[string]string{"generic": "sudo sh /srv/lf/setup.sh --dir /srv/lf --password", "invoke": "scripts/set-web-password.sh"} {
+		selectTarget(id)
+		checkLocked(t, want)
+	}
+}
+
+func checkLocked(t *testing.T, want string) {
+	t.Helper()
 	l := newLoginState("")
 	for _, body := range []string{`{"password":""}`, `{}`, `{"password":"geheim1"}`} {
 		rw := httptest.NewRecorder()
 		l.login(rw, httptest.NewRequest(http.MethodPost, "/api/login", strings.NewReader(body)))
-		if rw.Code != http.StatusForbidden || !strings.Contains(rw.Body.String(), "setup.sh") || len(rw.Result().Cookies()) != 0 {
+		if rw.Code != http.StatusForbidden || !strings.Contains(rw.Body.String(), want) || len(rw.Result().Cookies()) != 0 {
 			t.Errorf("%s: %d %s", body, rw.Code, rw.Body)
 		}
 	}
