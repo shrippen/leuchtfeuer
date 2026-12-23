@@ -165,6 +165,28 @@ func (g *groupHub) Info() groupInfo {
 	return i
 }
 
+// groupBrief: die Gruppe im Status, ohne die anderen Lautsprecher zu fragen.
+type groupBrief struct {
+	Role    string   `json:"role"`              // "" = spielt für sich
+	Leader  string   `json:"leader,omitempty"`  // Name des leitenden Lautsprechers
+	Members []string `json:"members,omitempty"` // Namen aller, nur auf dem leitenden bekannt
+}
+
+func (g *groupHub) Brief() groupBrief {
+	set := g.settings()
+	if set.Role == "" {
+		return groupBrief{}
+	}
+	b := groupBrief{Role: set.Role, Leader: set.Link.Name}
+	if set.Role == roleLead {
+		b.Members = append(b.Members, g.name())
+		for _, m := range set.Members {
+			b.Members = append(b.Members, m.Name)
+		}
+	}
+	return b
+}
+
 // ---- Rolle dieses Lautsprechers ----
 
 // Lead übernimmt die Leitung. host ist die eigene Adresse, wie die anderen sie erreichen.

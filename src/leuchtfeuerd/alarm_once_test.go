@@ -118,3 +118,30 @@ func TestOnceWrongClock(t *testing.T) {
 		t.Error("abgeschaltet, obwohl der Tag noch kommt")
 	}
 }
+
+// Einschalten nach dem Klingeln: Er klingelt am nächsten Tag um diese Zeit; ein kommendes Datum bleibt.
+func TestEnableAlarm(t *testing.T) {
+	for _, c := range []struct{ now, day, want string }{
+		{"2026-10-02 08:00:00", "2026-10-02", "2026-10-03"},
+		{"2026-10-02 06:00:00", "2026-09-20", "2026-10-02"},
+		{"2026-10-02 06:00:00", "2026-10-09", "2026-10-09"},
+	} {
+		ta := dueApp(t, c.now, "07:00")
+		ta.st.Update(func(s *Settings) { s.Alarms[0].OnDate, s.Alarms[0].Enabled = c.day, false })
+		if err := ta.sch.EnableAlarm("a", true); err != nil {
+			t.Fatal(err)
+		}
+		a := ta.st.Snapshot().Alarms[0]
+		if !a.Enabled || a.OnDate != c.want || nextAt(ta) != c.want+"T07:00:00+02:00" {
+			t.Errorf("%s, Datum %s: %s, nächster %s", c.now, c.day, a.OnDate, nextAt(ta))
+		}
+	}
+
+	ta := dueApp(t, "2026-10-02 08:00:00", "07:00")
+	if err := ta.sch.EnableAlarm("a", false); err != nil || onceEnabled(ta) {
+		t.Errorf("ausschalten: %v", err)
+	}
+	if err := ta.sch.EnableAlarm("fehlt", true); err == nil {
+		t.Error("unbekannter Wecker angenommen")
+	}
+}

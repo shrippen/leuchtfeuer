@@ -63,3 +63,42 @@ func (s *scheduler) endOnce(list []Alarm, now time.Time) {
 		s.app.emit("settings", nil)
 	}
 }
+
+// EnableAlarm schaltet einen Wecker ein oder aus (Home Assistant). Ist der Tag eines einmaligen vorbei, bekommt er beim
+// Einschalten den nächsten; dieselbe Regel wie onceDate in web/pages/alarms.js.
+func (s *scheduler) EnableAlarm(id string, on bool) error {
+	now := s.Now()
+	bad := errText("Wecker %q nicht gefunden", "alarm %q not found", id)
+	err := s.app.st.Update(func(st *Settings) {
+		for i := range st.Alarms {
+			a := &st.Alarms[i]
+			if a.ID != id {
+				continue
+			}
+			bad = nil
+			if on && !a.Enabled {
+				a.renewOnce(now)
+			}
+			a.Enabled = on
+		}
+	})
+	if bad != nil {
+		return bad
+	}
+	s.app.emit("settings", nil)
+	return err
+}
+
+// renewOnce gibt einem einmaligen Wecker, dessen Zeit vorbei ist, den nächsten Tag: heute oder morgen.
+func (a *Alarm) renewOnce(now time.Time) {
+	at, once := a.onceAt(now.Location())
+	if !once || at.After(now) {
+		return
+	}
+	day := noon(now, 0)
+	if today, ok := clockOn(day, a.Time); !ok || !today.After(now) {
+		day = noon(now, 1)
+	}
+	a.OnDate, a.Days = day.Format(dayFormat), []int{int(day.Weekday())}
+	a.SkipDate, a.Move = "", nil
+}

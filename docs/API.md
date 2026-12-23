@@ -55,6 +55,7 @@ curl -H "Authorization: Bearer $KEY" -H 'Content-Type: application/json' -d '{"v
 | `timers` | `[{id, name, remaining, total, paused?}]` (seconds); `paused` only for a paused voice timer (Home Assistant) |
 | `sleepSecs` | time left on the sleep timer, 0 = off |
 | `quiet` | quiet hours apply right now |
+| `group` | group of this speaker `{role ""\|"lead"\|"member", leader, members [name]}`; `members` only on the leading speaker |
 | `wifi` | `{ssid, bssid, freq, rssi, linkMbps, gateway, lossPct, rttMs, good, log[]}` |
 | `sys` | `{tempC, uptimeSecs, load1, memTotalMB, memFreeMB, dataFreeMB, dataSizeMB, services[]}`; each service is `{name, title, group, process, ports, requires, running, enabled, missing, fails, restarts, waitSecs, failing}`; `missing`: a program from `requires` is not installed |
 | `bluetooth`, `btMode` | pairing window `{open, until}`; `button` or `always` |
@@ -124,6 +125,7 @@ The metrics, all prefixed `leuchtfeuer_`:
 | `POST /api/sleep` | `{"minutes": 30}` (0 = off) | |
 | `POST /api/alarm/stop`, `/api/alarm/snooze` | `{}` | |
 | `POST /api/alarms/skip` | `{"id": "...", "skip": true}` | skip an alarm's next date once (or undo the skip) |
+| `POST /api/alarms/enable` | `{"id": "...", "enabled": true}` | switch an alarm on or off. A one-time alarm whose time has passed gets the next day |
 | `POST /api/alarms/move` | `{"id": "...", "minutes": 60}` | move an alarm's next date once by that many minutes (negative: earlier; at most 12 h from its usual time; repeated calls add up; `0` undoes it). The weekly plan stays |
 | `POST /api/timers` | `{"name": "Tea", "seconds": 240}` | 1 s to 24 h, at most 50 timers; names are cut at 100 characters |
 | `POST /api/timers/cancel` | `{"id": "..."}` (`"*"` = all) | |
