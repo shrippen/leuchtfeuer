@@ -275,7 +275,7 @@ func (b *briefing) Stop() {
 	b.mu.Lock()
 	if b.stop != nil {
 		close(b.stop)
-		b.stop = nil
+		b.stop, b.run = nil, false
 	}
 	b.mu.Unlock()
 
@@ -322,12 +322,20 @@ func (b *briefing) play(segs []briefSegment, forAlarm bool) {
 	b.stop, b.run = stop, true
 	b.mu.Unlock()
 	a := b.a
+	cut := func() {
+		select {
+		case <-stop:
+		default:
+			if forAlarm {
+				a.sch.BriefingCut()
+			}
+		}
+	}
 	defer func() {
 		b.mu.Lock()
-		if b.stop == stop {
-			b.stop = nil
+		if b.stop == stop { // sonst gestoppt oder von einem neuen Briefing abgelöst
+			b.stop, b.run = nil, false
 		}
-		b.run = false
 		b.mu.Unlock()
 		a.src.Update("briefing", "idle", nil)
 	}()
@@ -343,11 +351,13 @@ func (b *briefing) play(segs []briefSegment, forAlarm bool) {
 			continue
 		}
 		if !b.waitIdle(stop, 30*time.Second) {
+			cut()
 			return
 		}
 		a.pl.PlayURL("briefing", "Briefing", s.url)
 		ok, started := b.waitSegment(stop)
 		if !ok {
+			cut()
 			return
 		}
 		played = played || started
@@ -358,6 +368,7 @@ func (b *briefing) play(segs []briefSegment, forAlarm bool) {
 		}
 	}
 	if !b.waitIdle(stop, 10*time.Second) {
+		cut()
 		return
 	}
 	thenURL, thenIdx := b.thenStation(set)

@@ -5,6 +5,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 )
 
 // ringing: ein Wecker mit Signalton, der gerade klingelt.
@@ -188,5 +189,39 @@ func TestTimerToneRestarts(t *testing.T) {
 		if ta.pl.kind != "" {
 			t.Fatalf("%s: Timer klingelt weiter: %+v", name, ta.pl)
 		}
+	}
+}
+
+// Ein Briefing hat Pausen, in denen der Player leer ist; der Wecker wartet, bis es zu Ende ist.
+func TestAlarmWaitsForBriefing(t *testing.T) {
+	for _, stream := range []bool{false, true} {
+		ta := ringing(t)
+		ta.brief = newBriefing(ta.app)
+		ta.sch.run.stream, ta.sch.run.tone = stream, !stream
+		ta.brief.run = true
+		ta.pl.Stop()
+		ta.sch.tick()
+		if ta.pl.kind != "" {
+			t.Fatalf("Weckton im Briefing: %+v", ta.pl)
+		}
+		ta.brief.run = false
+		ta.sch.tick()
+		if ta.pl.kind != "alarm" {
+			t.Fatalf("Wecker verstummt: %+v", ta.pl)
+		}
+	}
+}
+
+// Unterbricht ein Timer das Weck-Briefing, klingelt danach der Weckton.
+func TestTimerCutsAlarmBriefing(t *testing.T) {
+	ta := ringing(t)
+	ta.brief = newBriefing(ta.app)
+	ta.sch.run.tone = false
+	time.AfterFunc(50*time.Millisecond, func() { ta.pl.PlayTone("timer", "Tee", toneTimer, true) }) // im Gong
+	ta.brief.play([]briefSegment{{Type: "text", url: "http://x"}}, true)
+	ta.pl.Stop()
+	ta.sch.tick()
+	if ta.pl.kind != "alarm" {
+		t.Fatalf("Wecker verstummt: %+v", ta.pl)
 	}
 }

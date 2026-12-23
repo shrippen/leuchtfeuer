@@ -46,10 +46,24 @@ func (s *scheduler) checkAlarmTone(r *alarmRun) {
 	}
 	switch kind, _, _, _ := s.app.pl.Info(); kind {
 	case "":
-		s.playTone(r)
+		if !s.briefing() {
+			s.playTone(r)
+		}
 	case "alarm", "timer", "briefing":
 	default:
 		s.dropAlarmSound(r)
+	}
+}
+
+// briefing: Es läuft ein Briefing, auch in den Pausen zwischen seinen Abschnitten.
+func (s *scheduler) briefing() bool { return s.app.brief != nil && s.app.brief.Running() }
+
+// BriefingCut: Etwas anderes hat das Weck-Briefing unterbrochen. War es nur ein Timer, klingelt danach der Weckton.
+func (s *scheduler) BriefingCut() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.run != nil && s.run.Ringing {
+		s.run.tone = true
 	}
 }
 
