@@ -52,7 +52,7 @@ Beleg: `src/leuchtfeuerd/sounds.go:36`, `src/leuchtfeuerd/sounds.go:45`, `src/le
 ### 4. Der Schlummertimer hält nicht alles an, und vier Adressen der Weboberfläche fügen eigene Schritte hinzu (Rest des alten Funds 1)
 Behoben: #114
 
-**Schlummertimer behoben am 23.12.2026** (c168d1f, 10201de), mit Tests: Er beendet ein Briefing; ein klingelnder Wecker klingelt in voller Lautstärke weiter. Die vier Adressen sind offen.
+**Schlummertimer behoben am 23.12.2026** (c168d1f, 10201de), mit Tests: Er beendet ein Briefing; ein klingelnder Wecker klingelt in voller Lautstärke weiter. Die vier Adressen folgten mit #114.
 
 Der Stopp-Knopf der Weboberfläche ist inzwischen in Ordnung: Seine Adresse ruft nur noch eine Funktion des Wecker-Teils auf. Was „alles anhalten“ bedeutet, steht aber weiter zweimal da, mit verschiedenem Ergebnis:
 - Die Aktion „alles anhalten“ beendet Briefing, Wecker, Timer und Radio.
@@ -115,6 +115,8 @@ Aufwand: mittel, je Datei ein PR. Risiko: gering, weil nur verschoben wird; für
 Beleg: `src/leuchtfeuerd/sched.go:476`, `src/leuchtfeuerd/sched.go:529`, `src/leuchtfeuerd/sched.go:604`, `src/leuchtfeuerd/ring.go:77`, `src/leuchtfeuerd/sources.go:352`, `src/leuchtfeuerd/sources.go:391`, `src/leuchtfeuerd/sources.go:426`, `src/leuchtfeuerd/web.go:257`.
 
 ### 8. Bestandsliste: was sich noch teilen lässt und was in Ordnung ist
+Behoben: #117
+
 Die Bestandsliste nennt die Stellen, die heute über den Grenzen der Strukturprüfung liegen. Sie hat 37 Einträge.
 
 An einer natürlichen Naht teilen lassen sich:
@@ -166,7 +168,7 @@ Beleg: Ton beenden `src/leuchtfeuerd/sched.go:307`, `src/leuchtfeuerd/sched.go:3
   - Fund 5, Leuchtring über Home Assistant ohne Prüfung (2b3bc27): Der Weg nutzt jetzt die gemeinsame Prüfung und hat einen Test.
 - Zum größten Teil behoben, Rest offen:
   - Fund 1, Grenzen und Schritte in den Eingangswegen (7fd23ae, f24d90f): Die Grenzen liegen jetzt beim zuständigen Teil, das Briefing beendet seinen Ton selbst, und der Stopp-Knopf ruft nur noch eine Funktion auf. Der Rest ist Fund 4.
-  - Fund 6, Bestandsliste (01a80cc): Start des Dienstes und Kalender sind geteilt. Übersicht und Systemseite sind noch offen und stehen in Fund 8.
+  - Fund 6, Bestandsliste (01a80cc): Start des Dienstes und Kalender sind geteilt. Übersicht und Systemseite stehen in Fund 8.
 - Neu erfasst sind die Funde 1, 2, 3, 5, 6, 7, 9 und 10.
 - Vom Eigentümer vor 1.1.0 ausgewählt und behoben: die Funde 1 und 2 und aus Fund 4 der Schlummertimer. Danach für 1.2 ausgewählt: alle übrigen; bei den behobenen steht der PR am Fund.
 - Vom Eigentümer abgelehnt: keiner.
