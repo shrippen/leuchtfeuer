@@ -84,9 +84,8 @@ Einzelheiten: [ARCHITECTURE.md](ARCHITECTURE.md) (englisch).
 **Jedes Linux** (Raspberry Pi, Mini-PC), siehe [INSTALL.de.md](INSTALL.de.md):
 
 ```sh
-# auf dem Gerät, mit dem passenden Paket von https://github.com/shrippen/leuchtfeuer/releases:
-mkdir lf && tar -xzf leuchtfeuer-*-generic-arm64.tar.gz -C lf && sudo sh lf/setup.sh --name Küche
-# danach die Programme für die Wiedergabe und die gewünschten Empfänger: Schritt 3 der Anleitung
+curl -fsSL https://shrippen.github.io/leuchtfeuer/get.sh | sudo sh
+# andere Distributionen: siehe Anleitung
 ```
 
 Danach `http://<gerät>:8080/` öffnen.

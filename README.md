@@ -80,9 +80,8 @@ controls, the sound plugin and the visualizer tap, which ends at the device's ou
 **Any Linux** (Raspberry Pi, mini PC), see [docs/INSTALL.md](docs/INSTALL.md):
 
 ```sh
-# on the device, with the package for it from https://github.com/shrippen/leuchtfeuer/releases:
-mkdir lf && tar -xzf leuchtfeuer-*-generic-arm64.tar.gz -C lf && sudo sh lf/setup.sh --name Kitchen
-# then the programs for playback and the receivers you want: step 3 of the guide
+curl -fsSL https://shrippen.github.io/leuchtfeuer/get.sh | sudo sh
+# other distributions: the guide
 ```
 
 Then open `http://<device>:8080/`.

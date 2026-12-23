@@ -13,8 +13,21 @@ Für den **Harman Kardon Invoke** gibt es eine eigene Anleitung, weil er vorher 
   `armv7`, mit Lautsprecher oder Verstärker an einer Soundkarte (3,5 mm, HDMI, USB-DAC, I²S-HAT). Netzwerk, am besten per
   Kabel oder gutem WLAN.
 - **Das Paket:** von den [Releases](https://github.com/shrippen/leuchtfeuer/releases); bauen musst du nichts.
-- **Empfänger** kommen aus deiner Distribution (siehe Schritt 3); Leuchtfeuer bringt seine Weboberfläche, den Cast-Empfänger
+- **Empfänger** kommen aus deiner Distribution (siehe Schritt 3); Leuchtfeuer bringt seine Weboberfläche, die Empfänger für Spotify, Sendspin und Cast
   und den Bluetooth-Agenten selbst mit.
+
+## Der kurze Weg (Debian 12, Raspberry Pi OS 12 oder neuer)
+
+```sh
+curl -fsSL https://shrippen.github.io/leuchtfeuer/get.sh | sudo sh
+```
+
+Das Skript wählt das Paket für dein Gerät, prüft die Signatur, fragt nach Name und Soundkarte, installiert die Programme für
+Wiedergabe und Empfänger und startet Leuchtfeuer. Zum Aktualisieren einfach noch einmal aufrufen; die Einstellungen
+bleiben. Weiter mit Schritt 4. Vorher lesen: [get.sh](get.sh). Ohne Fragen:
+`… | sudo sh -s -- --name Küche --card Headphones`.
+
+Die Schritte 1 bis 3 sind dasselbe von Hand, auch für andere Distributionen.
 
 ## 1. Paket holen
 
@@ -29,9 +42,9 @@ sha256sum -c leuchtfeuer-*-generic-arm64.tar.gz.sha256
 
 ### Oder selbst bauen
 
-Braucht einen 64-Bit-Rechner (x86-64 oder ARM) mit `git`, `curl`, `make`, `cmake`, `python3`, Go ≥ 1.22 und einen
-C-Compiler für das Gerät (`cc` für den Rechner selbst oder ein Cross-Compiler: `aarch64-linux-gnu-gcc` für `arm64`,
-`arm-linux-gnueabihf-gcc` für `armv7`).
+Braucht einen 64-Bit-Rechner (x86-64 oder ARM) mit `git`, `curl`, `make`, `cmake`, `python3`, Docker (für
+librespot), Go ≥ 1.22 und einen C-Compiler für das Gerät (`cc` für den Rechner selbst oder ein Cross-Compiler:
+`aarch64-linux-gnu-gcc` für `arm64`, `arm-linux-gnueabihf-gcc` für `armv7`).
 
 ```sh
 git clone https://github.com/shrippen/leuchtfeuer.git && cd leuchtfeuer
@@ -71,30 +84,13 @@ sudo systemctl disable --now shairport-sync gmediarender snapclient
 
 | Empfänger | Programm | Hinweise |
 |---|---|---|
-| Spotify Connect | `librespot` | braucht Spotify Premium; kein Paket in Debian und Raspberry Pi OS, siehe unten |
+| Spotify Connect | `librespot`, im Paket enthalten | braucht Spotify Premium |
 | AirPlay 1 | `shairport-sync` | |
 | UPnP / DLNA | `gmediarender` (gmrender-resurrect) | |
 | Snapcast | `snapclient` | anfangs aus; `SNAPCAST_SERVER` setzen |
 | Sendspin (Music Assistant) | `sendspin-player`, im Paket enthalten | Music Assistant findet den Lautsprecher von selbst; sonst `SENDSPIN_SERVER` setzen |
 | Cast (für Music Assistant, Home Assistant, VLC) | `castrecv`, im Paket enthalten | |
-| Bluetooth A2DP | `bluetoothd` und bluez-alsa des Systems (`sudo apt install bluez bluez-alsa-utils`) | unter Einstellungen > Dienste einschalten; Leuchtfeuer ergänzt seinen Agenten |
-
-#### Spotify Connect
-
-Debian und Raspberry Pi OS haben kein Paket `librespot`. Bis Leuchtfeuer es mitliefert, baust du es selbst. Das braucht
-Rust ≥ 1.85, also Debian 13 (trixie) oder neuer; auf älteren Systemen Rust mit [rustup](https://rustup.rs) statt über das
-Paket `cargo` installieren:
-
-```sh
-sudo apt install git cargo build-essential
-git clone --depth 1 --branch v0.8.0 https://github.com/librespot-org/librespot.git && cd librespot
-curl -fsSL https://raw.githubusercontent.com/shrippen/leuchtfeuer/main/tools/patches/librespot-fixed-volume.patch | git apply
-cargo build --release --locked --no-default-features --features "rustls-tls-webpki-roots,with-libmdns"
-sudo install target/release/librespot /opt/leuchtfeuer/bin/
-```
-
-Der Patch verhindert, dass die Lautstärke doppelt wirkt. Auf einem kleinen Gerät dauert der Bau lange; ein
-stärkerer Rechner mit derselben Architektur geht auch.
+| Bluetooth A2DP | `bluetoothd` und bluez-alsa des Systems (`sudo apt install bluez bluez-alsa-utils`) | dessen eigene Wiedergabe abschalten (`sudo systemctl disable --now bluealsa-aplay`), dann Bluetooth unter Einstellungen > Dienste einschalten; Leuchtfeuer ergänzt seinen Agenten |
 
 ### Tidal Connect (optionales Modul, nur ARM)
 

@@ -18,6 +18,8 @@ Announcements can go to all your speakers at once.
 - The web interface can be added to the home screen.
 - Voice timers: a timer set by voice through Home Assistant ("set a timer for 10 minutes") is now a Leuchtfeuer timer. It shows in the timer list and rings on the speaker, also when Home Assistant is gone by then. Pausing, adding time and cancelling by voice carry over. Deleting it in Leuchtfeuer silences it, but Home Assistant is not told. At most 50 timers of up to 24 hours.
 - Harman Kardon Invoke: `flash.sh` guides through backup and flashing. It writes only with a complete, checked backup of this very speaker and compares the result with it. Not yet run on a real speaker.
+- One command installs Leuchtfeuer on a Raspberry Pi (2 or newer) or another computer with Debian 12 or newer: it picks and checks the package, asks for name and sound card, and installs everything needed. The same command updates.
+- Spotify is now part of the package for any Linux; Debian has none, and nobody has to build it any more.
 
 #### Improved
 - Sendspin (Music Assistant): the connection is now encrypted. The speaker has a new receiver of its own; Music Assistant finds it by itself, shows no "legacy" notice any more, and the title appears under "Now playing". If Music Assistant asks for a pairing code, the Overview shows it.
@@ -47,6 +49,8 @@ Durchsagen gehen auf Wunsch an alle Lautsprecher zugleich.
 - Die Weboberfläche lässt sich auf den Startbildschirm legen.
 - Sprach-Timer: Ein per Sprache über Home Assistant gestellter Timer („Timer auf 10 Minuten“) ist jetzt ein Leuchtfeuer-Timer. Er steht in der Timer-Liste und klingelt am Lautsprecher, auch wenn Home Assistant dann weg ist. Anhalten, Verlängern und Abbrechen per Sprache werden übernommen. In Leuchtfeuer gelöscht bleibt er still, Home Assistant erfährt davon aber nichts. Höchstens 50 Timer bis 24 Stunden.
 - Harman Kardon Invoke: `flash.sh` führt durch Sicherung und Flashen. Geschrieben wird nur mit vollständiger, geprüfter Sicherung genau dieses Lautsprechers, danach wird das Ergebnis mit ihr verglichen. Noch nicht an einem echten Lautsprecher gelaufen.
+- Ein Befehl installiert Leuchtfeuer auf einem Raspberry Pi (ab 2) oder einem anderen Rechner mit Debian ab Version 12: Er wählt und prüft das Paket, fragt nach Name und Soundkarte und installiert alles Nötige. Derselbe Befehl aktualisiert.
+- Spotify gehört jetzt zum Paket für jedes Linux; Debian hat keines, und niemand muss es mehr selbst bauen.
 
 #### Verbessert
 - Sendspin (Music Assistant): Die Verbindung ist jetzt verschlüsselt. Der Lautsprecher hat dafür einen neuen, eigenen Empfänger; Music Assistant findet ihn von selbst, der „Legacy“-Hinweis entfällt, und der Titel erscheint unter „Läuft gerade“. Fragt Music Assistant nach einem Kopplungscode, zeigt ihn die Übersicht.
