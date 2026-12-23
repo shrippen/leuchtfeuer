@@ -83,6 +83,11 @@ func checkNewPassword(pw string) error {
 	return nil
 }
 
+func errNoPassword() error {
+	return errText("Kein Passwort gesetzt, die Anmeldung ist gesperrt. Am Gerät setzen: sudo sh /opt/leuchtfeuer/setup.sh --password '…' (Invoke: scripts/set-web-password.sh)",
+		"No password set, sign-in is locked. Set one on the device: sudo sh /opt/leuchtfeuer/setup.sh --password '…' (Invoke: scripts/set-web-password.sh)")
+}
+
 // storePassword hasht und schreibt WEB_PASSWORD_HASH; ein altes Klartext-Passwort wird entfernt.
 func storePassword(cfg *shellConfig, pw string) (string, error) {
 	h := hashPassword(pw)
@@ -251,6 +256,10 @@ func (l *loginState) login(rw http.ResponseWriter, r *http.Request) {
 	}
 	if err := decode(r, &v); err != nil {
 		fail(rw, 400, err)
+		return
+	}
+	if hash == "" {
+		fail(rw, http.StatusForbidden, errNoPassword())
 		return
 	}
 	if !verifyPassword(v.Password, hash) {

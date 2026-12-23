@@ -197,7 +197,7 @@ func (w *webServer) writeDiag(out io.Writer) error {
 	logs, _ := filepath.Glob(filepath.Join(logDir, "*.log*"))
 	logs = append(logs, hookLog)
 	for _, l := range logs {
-		if b, err := readTail(l, 256<<10); err == nil {
+		if b, err := readLog(l); err == nil {
 			tarFile(tw, "log/"+filepath.Base(l), b, 0o644)
 		}
 	}
