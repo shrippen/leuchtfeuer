@@ -47,4 +47,10 @@ for (const p of ['backup', 'diag']) {
 }
 ok(read('pages/settings.js').includes("tt('by hand', 'von Hand')"), 'Rücknahme von Hand übersetzt');
 ok(!/placeholder="[^"$]*(rechner|lautsprecher|kueche)/.test(read('pages/system.js') + read('pages/devices.js')), 'Platzhalter nicht nur deutsch');
+// jede Seite lädt: ein Syntaxfehler nähme sie ganz weg
+for (const f of fs.readdirSync(path.join(web, 'pages'))) {
+  let err = '';
+  try { new vm.Script(read(`pages/${f}`)); } catch (e) { err = ': ' + e.message; }
+  ok(!err, `pages/${f} lädt${err}`);
+}
 process.exit(fails ? 1 : 0);
