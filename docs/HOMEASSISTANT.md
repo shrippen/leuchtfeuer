@@ -78,8 +78,15 @@ the same speaker.
 
 The voice satellite is separate. Once the voice assistant is enabled on the speaker, it announces itself by Zeroconf as
 `_wyoming._tcp` (port 10700). In Home Assistant, add the discovered **Wyoming Protocol** integration (or by hand: the
-speaker's address, port 10700) and assign an Assist pipeline to the satellite under *Settings > Voice assistants*. This
-integration's sensors "Voice assistant" and "Last heard" and its switch "Voice microphone" show or control its state.
+speaker's address, port 10700) and assign an Assist pipeline to the satellite under *Settings > Voice assistants*.
+
+The Wyoming protocol has no login, so the speaker only accepts the address of Home Assistant, entered under *Voice
+assistant* or under *Home Assistant for the speaker*. If another address connects, the speaker turns it away and asks in
+the web interface (Overview and Home Assistant) whether that is your Home Assistant. Only allow it if the address is
+right: whoever is allowed hears the microphone. If the two fields name different machines, both may connect. If Home
+Assistant gets a new address, the speaker asks again; a fixed address in the router avoids that.
+
+This integration's sensors "Voice assistant" and "Last heard" and its switch "Voice microphone" show or control its state.
 
 Timers set by voice ("set a timer for 10 minutes") are ordinary Leuchtfeuer timers: they are in the timer list and ring
 by the speaker's clock, even if the connection to Home Assistant is gone by then. Pausing, resuming, extending,

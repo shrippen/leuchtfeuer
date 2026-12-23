@@ -9,6 +9,7 @@ import (
 	"net"
 	"os"
 	"os/exec"
+	"slices"
 	"strings"
 	"sync"
 	"syscall"
@@ -36,6 +37,7 @@ type VoiceSettings struct {
 	Area    string `json:"area"`   // Bereich in Home Assistant (optional)
 	DuckDB  int    `json:"duckDB"` // Musik während Zuhören und Antwort absenken
 	Muted   bool   `json:"muted"`  // Mikrofon aus (Privatsphäre)
+	Peer    string `json:"peer"`   // Adresse von Home Assistant; nur sie und die aus "Home Assistant" dürfen sich verbinden (voice_peer.go)
 }
 
 func defaultVoice() VoiceSettings { return VoiceSettings{Port: 10700, Mode: "wake", DuckDB: 20} }
@@ -57,18 +59,20 @@ const (
 var voiceStates = []string{voiceOff, voiceIdle, voiceListening, voiceThinking, voiceSpeaking}
 
 type voiceStatus struct {
-	Enabled    bool   `json:"enabled"`
-	Connected  bool   `json:"connected"` // Home Assistant verbunden (run-satellite)
-	State      string `json:"state"`     // off | idle | listening | thinking | speaking
-	Streaming  bool   `json:"streaming"` // Mikrofon läuft
-	LastHeard  string `json:"lastHeard"`
-	LastAnswer string `json:"lastAnswer"`
-	Error      string `json:"error"`
-	Muted      bool   `json:"muted"`
+	Enabled    bool     `json:"enabled"`
+	Connected  bool     `json:"connected"` // Home Assistant verbunden (run-satellite)
+	State      string   `json:"state"`     // off | idle | listening | thinking | speaking
+	Streaming  bool     `json:"streaming"` // Mikrofon läuft
+	LastHeard  string   `json:"lastHeard"`
+	LastAnswer string   `json:"lastAnswer"`
+	Error      string   `json:"error"`
+	Muted      bool     `json:"muted"`
+	Waiting    []string `json:"waiting"` // abgewiesene Adressen, die auf eine Freigabe warten
 }
 
 type wyConn struct {
 	c  net.Conn
+	ok bool // zugelassen: darf mehr als openEvents (nur serve liest und schreibt es)
 	mu sync.Mutex
 }
 
@@ -95,6 +99,10 @@ type voiceSat struct {
 	heard    string
 	answer   string
 	errText  string
+	waiting  []string         // abgewiesene Adressen, die neueste zuletzt
+	admitted map[*wyConn]bool // offene Verbindungen, die zugelassen sind
+	hosts    []string         // zuletzt geprüfte Adressen, unter hostsMu
+	hostsMu  sync.Mutex
 	ducked   bool
 	micOn    bool
 	lvlRMS   float64 // Pegel des letzten Blocks (dBFS), für die Anzeige in der Oberfläche
@@ -112,7 +120,8 @@ type voiceSat struct {
 }
 
 func newVoice(a *app) *voiceSat {
-	v := &voiceSat{a: a, state: voiceOff, kick: make(chan struct{}, 1)}
+	v := &voiceSat{a: a, state: voiceOff, kick: make(chan struct{}, 1), admitted: map[*wyConn]bool{}}
+	v.watchHosts()
 	v.arecord = func(dev string) *exec.Cmd {
 		return exec.Command("arecord", "-q", "-D", dev, "-f", "S16_LE", "-r", fmt.Sprint(micRate), "-c", "1", "-t", "raw")
 	}
@@ -154,6 +163,7 @@ func (v *voiceSat) Apply() {
 		log.Printf("Sprachassistent: wartet auf Home Assistant (Port %d, Mikrofon %s, Modus %s)", set.Port, set.Mic, set.Mode)
 		go v.accept(ln)
 	}
+	v.checkHosts()
 	v.a.writePorts()
 	v.wake()
 }
@@ -200,7 +210,7 @@ func (v *voiceSat) Status() voiceStatus {
 		st = voiceOff
 	}
 	return voiceStatus{Enabled: set.Enabled, Connected: v.active != nil, State: st, Streaming: v.micOn,
-		LastHeard: v.heard, LastAnswer: v.answer, Error: v.errText, Muted: set.Muted}
+		LastHeard: v.heard, LastAnswer: v.answer, Error: v.errText, Muted: set.Muted, Waiting: slices.Clone(v.waiting)}
 }
 
 func (v *voiceSat) setState(s string) {
@@ -246,6 +256,7 @@ func (v *voiceSat) serve(w *wyConn) {
 	defer func() {
 		w.c.Close()
 		v.mu.Lock()
+		delete(v.admitted, w)
 		was := v.active == w
 		if was {
 			v.active, v.stream = nil, false
@@ -265,26 +276,16 @@ func (v *voiceSat) serve(w *wyConn) {
 		if err != nil {
 			return
 		}
+		if !v.may(w, ev.Type) {
+			return
+		}
 		switch ev.Type {
 		case "describe":
 			w.send("info", v.info(), nil)
 		case "ping":
 			w.send("pong", map[string]any{"text": wyStr(ev.Data, "text")}, nil)
 		case "run-satellite":
-			set := v.settings()
-			v.mu.Lock()
-			old := v.active
-			v.active, v.stream, v.errText = w, set.Mode != "button", ""
-			v.mu.Unlock()
-			if old != nil && old != w {
-				old.c.Close()
-			}
-			log.Printf("Sprachassistent: Home Assistant verbunden (%s)", w.c.RemoteAddr())
-			if set.Mode != "button" {
-				v.runPipeline(w, "wake")
-			}
-			v.setState(voiceIdle)
-			v.wake()
+			v.attach(w)
 		case "pause-satellite":
 			v.mu.Lock()
 			if v.active == w {
@@ -324,6 +325,25 @@ func (v *voiceSat) serve(w *wyConn) {
 			v.timerEvent(ev)
 		}
 	}
+}
+
+// attach macht w zum verbundenen Home Assistant (run-satellite); ein früheres wird getrennt.
+func (v *voiceSat) attach(w *wyConn) {
+	set := v.settings()
+	v.mu.Lock()
+	old := v.active
+	v.active, v.stream, v.errText = w, set.Mode != "button", ""
+	v.waiting = nil // Home Assistant ist da, die Rückfrage erledigt
+	v.mu.Unlock()
+	if old != nil && old != w {
+		old.c.Close()
+	}
+	log.Printf("Sprachassistent: Home Assistant verbunden (%s)", w.c.RemoteAddr())
+	if set.Mode != "button" {
+		v.runPipeline(w, "wake")
+	}
+	v.setState(voiceIdle)
+	v.wake()
 }
 
 // timerEvent übersetzt die Timer-Ereignisse (Felder: rhasspy/wyoming, wyoming/timer.py); total_seconds ist beim
@@ -619,6 +639,10 @@ func (v *VoiceSettings) check() error {
 	v.DuckDB = clamp(v.DuckDB, 0, 40)
 	if v.Mode != "button" {
 		v.Mode = "wake"
+	}
+	v.Peer = strings.TrimSpace(v.Peer)
+	if err := checkPeer(v.Peer); err != nil {
+		return err
 	}
 	v.Mic = strings.TrimSpace(v.Mic)
 	if strings.ContainsAny(v.Mic, " \t'\"$`;|&") {

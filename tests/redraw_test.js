@@ -134,4 +134,16 @@ for (const [name, from, to, button, changed, want] of focusCases) {
   const got = focusAfter(from, to, button, changed);
   ok(got === want, `${name}: ${got}`);
 }
+
+// Zwei Rechner wollen das Mikrofon hören, der Fokus liegt auf „Erlauben“ des ersten. Ist seine Anfrage weg, darf der
+// Fokus nicht auf dem zweiten landen: Enter gäbe sonst einem fremden Rechner das Mikrofon frei
+const ask = ip => new Node('DIV', { class: 'callout' }, [new Node('P', {}, [text(ip)]), new Node('DIV', { class: 'row' }, [new Node('BUTTON', { 'data-voice-allow': ip }, [text('Erlauben')])])]);
+const voice = new Node('DIV', { id: 'c-voice' }, [ask('192.0.2.1'), ask('192.0.2.2')]);
+const patchVoice = (...asks) => { const real = ctx.document.createElement; ctx.document.createElement = () => ({ set innerHTML(_) {}, content: new Node('DIV', {}, asks) }); ctx.patch(voice, ''); ctx.document.createElement = real; };
+const allow = voice.querySelectorAll('BUTTON')[0];
+allow.focus();
+patchVoice(ask('192.0.2.1'), ask('192.0.2.2'), ask('192.0.2.3'));
+ok(doc.activeElement === allow && allow.dataset['voice-allow'] === '192.0.2.1', 'Mikrofon: „Erlauben“ behält beim Nachführen Fokus und Adresse');
+patchVoice(ask('192.0.2.2'), ask('192.0.2.3'));
+ok(doc.activeElement !== allow && doc.activeElement.nodeName !== 'BUTTON', 'Mikrofon: Anfrage weg, der Fokus geht an keine andere Freigabe');
 process.exit(fails ? 1 : 0);

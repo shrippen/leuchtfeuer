@@ -17,7 +17,7 @@ func wyHA(t *testing.T, ta *testApp) (send func(typ string, data map[string]any)
 	ta.voice = v
 	sat, ha := net.Pipe()
 	t.Cleanup(func() { ha.Close() })
-	go v.serve(&wyConn{c: sat})
+	go v.serve(&wyConn{c: sat, ok: true})
 	r := bufio.NewReader(ha)
 	return func(typ string, data map[string]any) {
 		t.Helper()

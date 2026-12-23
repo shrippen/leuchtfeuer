@@ -68,7 +68,24 @@ func (w *webServer) putSettings(name string, r *http.Request) error {
 	return put(w, r)
 }
 
-var putVoiceSettings = section((*VoiceSettings).check, func(s *Settings, v VoiceSettings) { s.Voice = v })
+type voiceReq struct {
+	VoiceSettings
+	Peer *string `json:"peer"` // fehlt = unverändert, sonst sperrte eine Anfrage ohne das Feld Home Assistant aus
+}
+
+func (v *voiceReq) check() error {
+	if v.Peer != nil {
+		v.VoiceSettings.Peer = *v.Peer
+	}
+	return v.VoiceSettings.check()
+}
+
+var putVoiceSettings = section((*voiceReq).check, func(s *Settings, v voiceReq) {
+	if v.Peer == nil {
+		v.VoiceSettings.Peer = s.Voice.Peer
+	}
+	s.Voice = v.VoiceSettings
+})
 
 // putVoice speichert und wendet die Einstellung an (Sprachassistent neu starten).
 func putVoice(w *webServer, r *http.Request) error {
