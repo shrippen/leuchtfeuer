@@ -24,11 +24,14 @@ from homeassistant.components.media_player import (
     ATTR_MEDIA_TITLE,
     ATTR_MEDIA_VOLUME_LEVEL,
     ATTR_MEDIA_VOLUME_MUTED,
+    BrowseMedia,
     DOMAIN as MP_DOMAIN,
+    MediaClass,
     MediaPlayerEntityFeature,
     SERVICE_PLAY_MEDIA,
     SERVICE_SELECT_SOURCE,
     MediaPlayerState,
+    SERVICE_BROWSE_MEDIA,
 )
 from homeassistant.config_entries import SOURCE_REAUTH, ConfigEntryState
 from homeassistant.const import (
@@ -54,6 +57,8 @@ from lf_testdata import HOST, SETTINGS, STATUS
 
 MP = "media_player.kuche"
 EVENTS = "custom_components.leuchtfeuer.api.LeuchtfeuerClient.events"
+HA_BROWSE = "custom_components.leuchtfeuer.media_player.media_source.async_browse_media"
+FOLDER = "leuchtfeuer-stations"
 
 
 async def _idle_events(self):
@@ -338,3 +343,78 @@ async def test_device_info(hass: HomeAssistant, aioclient_mock, mock_entry, devi
         dev = dr.async_get(hass).async_get_device(identifiers={("leuchtfeuer", mock_entry.unique_id)})
         assert (dev.manufacturer, dev.model) == (manufacturer, model)
         assert await hass.config_entries.async_unload(mock_entry.entry_id)
+
+
+def _folder(media_id: str, title: str, children: list[BrowseMedia] | None = None) -> BrowseMedia:
+    return BrowseMedia(
+        media_class=MediaClass.DIRECTORY,
+        media_content_id=media_id,
+        media_content_type="",
+        title=title,
+        can_play=False,
+        can_expand=True,
+        children=children,
+    )
+
+
+async def _browse(hass: HomeAssistant, media_id: str | None = None) -> BrowseMedia:
+    """Medienbrowser des Players, neben einer Medienquelle von Home Assistant."""
+    data = {ATTR_ENTITY_ID: MP}
+    if media_id:
+        data |= {ATTR_MEDIA_CONTENT_ID: media_id, ATTR_MEDIA_CONTENT_TYPE: "music"}
+    root = _folder("media-source://", "Media Sources", [_folder("media-source://radio_browser", "Radio Browser")])
+    with patch(HA_BROWSE, return_value=root):
+        result = await hass.services.async_call(
+            MP_DOMAIN, SERVICE_BROWSE_MEDIA, data, blocking=True, return_response=True
+        )
+    return result[MP]
+
+
+async def _play(hass: HomeAssistant, media_id: str) -> None:
+    await hass.services.async_call(
+        MP_DOMAIN,
+        SERVICE_PLAY_MEDIA,
+        {ATTR_ENTITY_ID: MP, ATTR_MEDIA_CONTENT_ID: media_id, ATTR_MEDIA_CONTENT_TYPE: "music"},
+        blocking=True,
+    )
+
+
+def _set_stations(entry, stations: list) -> None:
+    coord = entry.runtime_data
+    coord.async_set_updated_data(LeuchtfeuerData(status=coord.data.status, stations=stations))
+
+
+async def test_browse_stations(hass: HomeAssistant, setup) -> None:
+    """Oberste Ebene: Medienquellen von Home Assistant und der Sender-Ordner."""
+    root = await _browse(hass)
+    assert [c.media_content_id for c in root.children] == ["media-source://radio_browser", FOLDER]
+
+    folder = await _browse(hass, FOLDER)
+    assert [(c.title, c.media_content_id, c.can_play) for c in folder.children] == [
+        ("NDR 2", "leuchtfeuer-station:s0000000a", True),
+        ("Deutschlandfunk", "leuchtfeuer-station:s0000000b", True),
+    ]
+
+
+async def test_browse_without_stations(hass: HomeAssistant, setup) -> None:
+    _set_stations(setup, [])
+    root = await _browse(hass)
+    assert [c.media_content_id for c in root.children] == ["media-source://radio_browser"]
+
+
+async def test_play_station(hass: HomeAssistant, setup, aioclient_mock) -> None:
+    """Die Kennung bestimmt den Sender, auch nach dem Umsortieren."""
+    await _play(hass, "leuchtfeuer-station:s0000000b")
+    assert _last_post(aioclient_mock) == ("/api/radio/play", {"index": 1})
+
+    _set_stations(setup, list(reversed(setup.runtime_data.data.stations)))
+    await _play(hass, "leuchtfeuer-station:s0000000b")
+    assert _last_post(aioclient_mock) == ("/api/radio/play", {"index": 0})
+
+
+async def test_play_gone_station(hass: HomeAssistant, setup, aioclient_mock) -> None:
+    calls = len(aioclient_mock.mock_calls)
+    with pytest.raises(ServiceValidationError) as err:
+        await _play(hass, "leuchtfeuer-station:s0000000f")
+    assert err.value.translation_key == "station_gone"
+    assert len(aioclient_mock.mock_calls) == calls

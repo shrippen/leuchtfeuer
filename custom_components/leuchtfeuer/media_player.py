@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from enum import Enum, auto
 from typing import Any
 
 import voluptuous as vol
@@ -11,6 +12,7 @@ from homeassistant.components.media_player import (
     ATTR_MEDIA_ANNOUNCE,
     ATTR_MEDIA_EXTRA,
     BrowseMedia,
+    MediaClass,
     MediaPlayerEntity,
     MediaPlayerEntityFeature,
     MediaPlayerState,
@@ -29,12 +31,16 @@ from .const import (
     ATTR_TONE,
     ATTR_URL,
     ATTR_VOLUME,
+    BROWSE_STATION_PREFIX,
+    BROWSE_STATIONS,
+    BROWSE_STATIONS_TITLE,
+    DOMAIN,
     SERVICE_ACTION,
     SERVICE_ANNOUNCE,
     SERVICE_BRIEFING,
     TONES,
 )
-from .coordinator import LeuchtfeuerConfigEntry, LeuchtfeuerCoordinator
+from .coordinator import LeuchtfeuerConfigEntry, LeuchtfeuerCoordinator, Station
 from .entity import LeuchtfeuerEntity
 
 PARALLEL_UPDATES = 0
@@ -88,6 +94,39 @@ def media_state(status: dict[str, Any]) -> MediaPlayerState:
     if player.get("kind") and player.get("state") in _PLAYER_STATE:
         return _PLAYER_STATE[player["state"]]
     return MediaPlayerState.IDLE
+
+
+class Listing(Enum):
+    """Sender-Ordner nur als Eintrag oder mit Inhalt."""
+
+    ENTRY = auto()
+    FULL = auto()
+
+
+def stations_folder(stations: list[Station], listing: Listing) -> BrowseMedia:
+    """Ordner der Sender; ohne Kennung (Dienst bis 1.0.4) lässt sich keiner ansprechen."""
+    children = [
+        BrowseMedia(
+            media_class=MediaClass.CHANNEL,
+            media_content_id=f"{BROWSE_STATION_PREFIX}{station.station_id}",
+            media_content_type=MediaType.MUSIC,
+            title=station.name,
+            can_play=True,
+            can_expand=False,
+        )
+        for station in stations
+        if station.station_id
+    ]
+    return BrowseMedia(
+        media_class=MediaClass.DIRECTORY,
+        media_content_id=BROWSE_STATIONS,
+        media_content_type=MediaType.MUSIC,
+        title=BROWSE_STATIONS_TITLE,
+        can_play=False,
+        can_expand=True,
+        children=children if listing is Listing.FULL else None,
+        children_media_class=MediaClass.CHANNEL,
+    )
 
 
 async def async_setup_entry(
@@ -161,8 +200,12 @@ class LeuchtfeuerMediaPlayer(LeuchtfeuerEntity, MediaPlayerEntity):
         return bool(self.status.get("muted")) if "muted" in self.status else None
 
     @property
+    def _stations(self) -> list[Station]:
+        return self.coordinator.data.stations if self.coordinator.data else []
+
+    @property
     def source_list(self) -> list[str]:
-        return list(self.coordinator.data.stations) if self.coordinator.data else []
+        return [station.name for station in self._stations]
 
     @property
     def source(self) -> str | None:
@@ -242,6 +285,15 @@ class LeuchtfeuerMediaPlayer(LeuchtfeuerEntity, MediaPlayerEntity):
             raise ServiceValidationError(f"Unbekannter Sender: {source}") from err
         await self._call(self.coordinator.client.radio_play(index))
 
+    async def _play_station(self, station_id: str) -> None:
+        """Sender aus dem Medienbrowser: die API spielt nach Platz, also den der Kennung suchen."""
+        for index, station in enumerate(self._stations):
+            if station.station_id == station_id:
+                await self._call(self.coordinator.client.radio_play(index))
+                return
+
+        raise ServiceValidationError(translation_domain=DOMAIN, translation_key="station_gone")
+
     async def _resolve(self, media_id: str) -> str:
         """media-source:// auflösen und relative HA-Adressen absolut machen."""
         if media_source.is_media_source_id(media_id):
@@ -250,7 +302,11 @@ class LeuchtfeuerMediaPlayer(LeuchtfeuerEntity, MediaPlayerEntity):
         return async_process_play_media_url(self.hass, media_id)
 
     async def async_play_media(self, media_type: MediaType | str, media_id: str, **kwargs: Any) -> None:
-        """Durchsage (announce=True) oder Stream als Webradio."""
+        """Gespeicherter Sender, Durchsage (announce=True) oder Stream als Webradio."""
+        if media_id.startswith(BROWSE_STATION_PREFIX):
+            await self._play_station(media_id.removeprefix(BROWSE_STATION_PREFIX))
+            return
+
         url = await self._resolve(media_id)
         extra = kwargs.get(ATTR_MEDIA_EXTRA) or {}
         title = extra.get("title") or "Home Assistant"
@@ -262,12 +318,18 @@ class LeuchtfeuerMediaPlayer(LeuchtfeuerEntity, MediaPlayerEntity):
     async def async_browse_media(
         self, media_content_type: MediaType | str | None = None, media_content_id: str | None = None
     ) -> BrowseMedia:
-        """Medienquellen von Home Assistant, nur Audio."""
-        return await media_source.async_browse_media(
+        """Medienquellen von Home Assistant (nur Audio), auf oberster Ebene auch die eigenen Sender."""
+        if media_content_id == BROWSE_STATIONS:
+            return stations_folder(self._stations, Listing.FULL)
+
+        tree = await media_source.async_browse_media(
             self.hass,
             media_content_id,
             content_filter=lambda item: item.media_content_type.startswith("audio/"),
         )
+        if media_content_id is None and any(station.station_id for station in self._stations):
+            tree.children = [*(tree.children or []), stations_folder(self._stations, Listing.ENTRY)]
+        return tree
 
     # ---- Entity-Services ----
 

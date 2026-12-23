@@ -30,7 +30,7 @@ to 60 s).
 
 | Entity | Content |
 |---|---|
-| `media_player` | State (playing, paused, buffering, idle), volume, mute, title/artist of the active source, station list as sources, stop, pause, resume, next and previous (only if the source can, see [API](API.md#player-buttons-and-cover-art)), cover art (AirPlay, Spotify), browse media (audio from Home Assistant's media sources), `play_media` as web radio stream or as announcement (`announce: true`, e.g. for TTS) |
+| `media_player` | State (playing, paused, buffering, idle), volume, mute, title/artist of the active source, station list as sources, stop, pause, resume, next and previous (only if the source can, see [API](API.md#player-buttons-and-cover-art)), cover art (AirPlay, Spotify), browse media (audio from Home Assistant's media sources, and the speaker's stations), `play_media` as web radio stream or as announcement (`announce: true`, e.g. for TTS) |
 | `button` | Briefing, Listen (voice assistant), Stop all, Chime |
 | `sensor` | SoC temperature, Wi-Fi signal (diagnostic), Next alarm (time), Active source, Voice assistant (state), Last heard (diagnostic) |
 | `switch` | Voice microphone (on = not muted) |

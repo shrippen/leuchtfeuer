@@ -74,3 +74,8 @@ ATTR_TONE: Final = "tone"
 ATTR_VOLUME: Final = "volume"
 ATTR_ACTION: Final = "action"
 ATTR_EVERYWHERE: Final = "everywhere"
+
+# Medienbrowser: Ordner der Sender; Kennung eines Senders = Präfix + id aus settings.radio
+BROWSE_STATIONS: Final = "leuchtfeuer-stations"
+BROWSE_STATION_PREFIX: Final = "leuchtfeuer-station:"
+BROWSE_STATIONS_TITLE: Final = "Radio"  # Deutsch wie Englisch
