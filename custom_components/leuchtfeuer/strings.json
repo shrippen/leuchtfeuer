@@ -60,6 +60,9 @@
       },
       "chime": {
         "name": "Chime"
+      },
+      "leave_group": {
+        "name": "Leave group"
       }
     },
     "sensor": {
@@ -119,11 +122,73 @@
             "name": "Answer"
           }
         }
+      },
+      "timers": {
+        "name": "Timers",
+        "state_attributes": {
+          "names": {
+            "name": "Names"
+          }
+        }
+      },
+      "group": {
+        "name": "Group",
+        "state": {
+          "none": "None",
+          "lead": "Leader",
+          "member": "Member"
+        },
+        "state_attributes": {
+          "leader": {
+            "name": "Leader"
+          },
+          "members": {
+            "name": "Members"
+          }
+        }
       }
     },
     "switch": {
       "voice_microphone": {
         "name": "Voice microphone"
+      },
+      "quiet_hours": {
+        "name": "Quiet hours",
+        "state_attributes": {
+          "from": {
+            "name": "From"
+          },
+          "to": {
+            "name": "To"
+          },
+          "active": {
+            "name": "Active"
+          }
+        }
+      },
+      "alarm": {
+        "name": "Alarm {name}",
+        "state_attributes": {
+          "time": {
+            "name": "Time"
+          },
+          "days": {
+            "name": "Days"
+          },
+          "date": {
+            "name": "Date"
+          }
+        }
+      }
+    },
+    "number": {
+      "sleep_timer": {
+        "name": "Sleep timer"
+      }
+    },
+    "update": {
+      "firmware": {
+        "name": "Software"
       }
     }
   },
@@ -199,11 +264,42 @@
     "briefing": {
       "name": "Briefing",
       "description": "Start the briefing."
+    },
+    "start_timer": {
+      "name": "Start timer",
+      "description": "Start a timer on the speaker.",
+      "fields": {
+        "minutes": {
+          "name": "Minutes",
+          "description": "Duration, 1 to 1440 minutes."
+        },
+        "name": {
+          "name": "Name",
+          "description": "Name of the timer."
+        }
+      }
+    },
+    "cancel_timers": {
+      "name": "Cancel timers",
+      "description": "Cancel all timers."
+    },
+    "move_alarm": {
+      "name": "Move next alarm",
+      "description": "Move the next alarm once; the weekly plan stays.",
+      "fields": {
+        "minutes": {
+          "name": "Minutes",
+          "description": "Later (positive) or earlier (negative); 0 undoes it."
+        }
+      }
     }
   },
   "exceptions": {
     "station_gone": {
       "message": "This station is no longer in the speaker's list."
+    },
+    "no_next_alarm": {
+      "message": "There is no next alarm."
     }
   }
 }

@@ -4,25 +4,42 @@
       "briefing": { "default": "mdi:newspaper-variant-outline" },
       "voice": { "default": "mdi:microphone-message" },
       "stop_all": { "default": "mdi:stop-circle-outline" },
-      "chime": { "default": "mdi:bell-ring-outline" }
+      "chime": { "default": "mdi:bell-ring-outline" },
+      "leave_group": { "default": "mdi:speaker-off" }
     },
     "sensor": {
       "soc_temperature": { "default": "mdi:chip" },
       "next_alarm": { "default": "mdi:alarm" },
       "active_source": { "default": "mdi:speaker-play" },
       "voice_state": { "default": "mdi:account-voice" },
-      "last_heard": { "default": "mdi:text-to-speech" }
+      "last_heard": { "default": "mdi:text-to-speech" },
+      "timers": { "default": "mdi:timer-outline" },
+      "group": { "default": "mdi:speaker-multiple" }
     },
     "switch": {
       "voice_microphone": {
         "default": "mdi:microphone",
         "state": { "off": "mdi:microphone-off" }
+      },
+      "quiet_hours": {
+        "default": "mdi:volume-low",
+        "state": { "off": "mdi:volume-high" }
+      },
+      "alarm": {
+        "default": "mdi:alarm",
+        "state": { "off": "mdi:alarm-off" }
       }
+    },
+    "number": {
+      "sleep_timer": { "default": "mdi:power-sleep" }
     }
   },
   "services": {
     "announce": { "service": "mdi:bullhorn" },
     "action": { "service": "mdi:gesture-tap-button" },
-    "briefing": { "service": "mdi:newspaper-variant-outline" }
+    "briefing": { "service": "mdi:newspaper-variant-outline" },
+    "start_timer": { "service": "mdi:timer-plus-outline" },
+    "cancel_timers": { "service": "mdi:timer-off-outline" },
+    "move_alarm": { "service": "mdi:alarm-snooze" }
   }
 }

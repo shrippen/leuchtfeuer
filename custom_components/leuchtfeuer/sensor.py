@@ -18,7 +18,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.util import dt as dt_util
 
-from .const import SOURCES, VOICE_STATES
+from .const import GROUP_ROLES, ROLE_NONE, SOURCES, VOICE_STATES
 from .coordinator import LeuchtfeuerConfigEntry, LeuchtfeuerCoordinator
 from .entity import LeuchtfeuerEntity
 
@@ -54,12 +54,33 @@ def _last_heard(st: dict[str, Any]) -> str | None:
     return text[:255] if text else None
 
 
+def _timer_count(st: dict[str, Any]) -> int:
+    return len(st.get("timers") or [])
+
+
+def _timer_attrs(st: dict[str, Any]) -> dict[str, Any]:
+    # ohne Restzeit: sie würde bei jedem Status neu in den Verlauf geschrieben
+    return {"names": [t.get("name") or "" for t in st.get("timers") or []]}
+
+
+def _group_role(st: dict[str, Any]) -> str | None:
+    role = (st.get("group") or {}).get("role") or ROLE_NONE
+    return role if role in GROUP_ROLES else None
+
+
+def _group_attrs(st: dict[str, Any]) -> dict[str, Any]:
+    group = st.get("group") or {}
+    return {"leader": group.get("leader") or None, "members": group.get("members") or []}
+
+
 @dataclass(frozen=True, kw_only=True)
 class LeuchtfeuerSensorDescription(SensorEntityDescription):
     """Sensor mit Wertfunktion."""
 
     value_fn: Callable[[dict[str, Any]], Any]
     attrs_fn: Callable[[dict[str, Any]], dict[str, Any]] | None = None
+    # Statusfeld, ohne das der Sensor unverfügbar ist (älterer Lautsprecher)
+    needs: str | None = None
 
 
 SENSORS: tuple[LeuchtfeuerSensorDescription, ...] = (
@@ -109,6 +130,22 @@ SENSORS: tuple[LeuchtfeuerSensorDescription, ...] = (
         value_fn=_last_heard,
         attrs_fn=lambda st: {"answer": (st.get("voice") or {}).get("lastAnswer") or None},
     ),
+    LeuchtfeuerSensorDescription(
+        key="timers",
+        translation_key="timers",
+        value_fn=_timer_count,
+        attrs_fn=_timer_attrs,
+        needs="timers",
+    ),
+    LeuchtfeuerSensorDescription(
+        key="group",
+        translation_key="group",
+        device_class=SensorDeviceClass.ENUM,
+        options=GROUP_ROLES,
+        value_fn=_group_role,
+        attrs_fn=_group_attrs,
+        needs="group",
+    ),
 )
 
 
@@ -129,6 +166,11 @@ class LeuchtfeuerSensor(LeuchtfeuerEntity, SensorEntity):
     def __init__(self, coordinator: LeuchtfeuerCoordinator, description: LeuchtfeuerSensorDescription) -> None:
         super().__init__(coordinator, description.key)
         self.entity_description = description
+
+    @property
+    def available(self) -> bool:
+        needs = self.entity_description.needs
+        return super().available and (needs is None or needs in self.status)
 
     @property
     def native_value(self) -> Any:

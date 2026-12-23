@@ -60,6 +60,9 @@
       },
       "chime": {
         "name": "Gong"
+      },
+      "leave_group": {
+        "name": "Gruppe verlassen"
       }
     },
     "sensor": {
@@ -119,11 +122,73 @@
             "name": "Antwort"
           }
         }
+      },
+      "timers": {
+        "name": "Timer",
+        "state_attributes": {
+          "names": {
+            "name": "Namen"
+          }
+        }
+      },
+      "group": {
+        "name": "Gruppe",
+        "state": {
+          "none": "Keine",
+          "lead": "Leitung",
+          "member": "Mitglied"
+        },
+        "state_attributes": {
+          "leader": {
+            "name": "Leitung"
+          },
+          "members": {
+            "name": "Mitglieder"
+          }
+        }
       }
     },
     "switch": {
       "voice_microphone": {
         "name": "Mikrofon Sprachassistent"
+      },
+      "quiet_hours": {
+        "name": "Ruhezeit",
+        "state_attributes": {
+          "from": {
+            "name": "Von"
+          },
+          "to": {
+            "name": "Bis"
+          },
+          "active": {
+            "name": "Aktiv"
+          }
+        }
+      },
+      "alarm": {
+        "name": "Wecker {name}",
+        "state_attributes": {
+          "time": {
+            "name": "Uhrzeit"
+          },
+          "days": {
+            "name": "Tage"
+          },
+          "date": {
+            "name": "Datum"
+          }
+        }
+      }
+    },
+    "number": {
+      "sleep_timer": {
+        "name": "Schlummertimer"
+      }
+    },
+    "update": {
+      "firmware": {
+        "name": "Software"
       }
     }
   },
@@ -155,7 +220,7 @@
         "timers_cancel": "Alle Timer abbrechen",
         "stop_all": "Alles stoppen",
         "bt_pairing": "Bluetooth-Kopplung",
-        "sleep_toggle": "Einschlaftimer 30 min an/aus",
+        "sleep_toggle": "Schlummertimer 30 min an/aus",
         "chime": "Gong",
         "briefing": "Briefing",
         "voice": "Sprachassistent: zuhören",
@@ -199,11 +264,42 @@
     "briefing": {
       "name": "Briefing",
       "description": "Startet das Briefing."
+    },
+    "start_timer": {
+      "name": "Timer starten",
+      "description": "Startet einen Timer am Lautsprecher.",
+      "fields": {
+        "minutes": {
+          "name": "Minuten",
+          "description": "Dauer, 1 bis 1440 Minuten."
+        },
+        "name": {
+          "name": "Name",
+          "description": "Name des Timers."
+        }
+      }
+    },
+    "cancel_timers": {
+      "name": "Timer abbrechen",
+      "description": "Bricht alle Timer ab."
+    },
+    "move_alarm": {
+      "name": "Nächsten Wecker verschieben",
+      "description": "Verschiebt den nächsten Wecker einmal; der Wochenplan bleibt.",
+      "fields": {
+        "minutes": {
+          "name": "Minuten",
+          "description": "Später (positiv) oder früher (negativ); 0 hebt das auf."
+        }
+      }
     }
   },
   "exceptions": {
     "station_gone": {
       "message": "Diesen Sender gibt es nicht mehr in der Liste des Lautsprechers."
+    },
+    "no_next_alarm": {
+      "message": "Es gibt keinen nächsten Wecker."
     }
   }
 }

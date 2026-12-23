@@ -12,8 +12,10 @@ from .coordinator import LeuchtfeuerConfigEntry, LeuchtfeuerCoordinator
 PLATFORMS: list[Platform] = [
     Platform.BUTTON,
     Platform.MEDIA_PLAYER,
+    Platform.NUMBER,
     Platform.SENSOR,
     Platform.SWITCH,
+    Platform.UPDATE,
 ]
 
 

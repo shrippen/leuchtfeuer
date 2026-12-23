@@ -31,9 +31,11 @@ to 60 s).
 | Entity | Content |
 |---|---|
 | `media_player` | State (playing, paused, buffering, idle), volume, mute, title/artist of the active source, station list as sources, stop, pause, resume, next and previous (only if the source can, see [API](API.md#player-buttons-and-cover-art)), cover art (AirPlay, Spotify), browse media (audio from Home Assistant's media sources, and the speaker's stations, from 1.1.0; they play as radio, also with `announce`), `play_media` as web radio stream or as announcement (`announce: true`, e.g. for TTS) |
-| `button` | Briefing, Listen (voice assistant), Stop all, Chime |
-| `sensor` | SoC temperature, Wi-Fi signal (diagnostic), Next alarm (time), Active source, Voice assistant (state), Last heard (diagnostic) |
-| `switch` | Voice microphone (on = not muted) |
+| `button` | Briefing, Listen (voice assistant), Stop all, Chime; from 1.2.0: Leave group (only while in one; groups are created in the web interface only) |
+| `sensor` | SoC temperature, Wi-Fi signal (diagnostic), Next alarm (time), Active source, Voice assistant (state), Last heard (diagnostic); from 1.2.0: Timers (number of running timers, their names as attribute), Group (none, leader, member; attributes `leader`, `members`) |
+| `switch` | Voice microphone (on = not muted). From 1.2.0: one per alarm ("Alarm <name>", without a name its time; attributes `time`, `days`, `date` of a one-time alarm; added and removed with the alarm list) and Quiet hours (attributes `from`, `to`, `active`) |
+| `number` | Sleep timer in minutes, 0 = off (from 1.2.0) |
+| `update` | Notice of a new version, installing happens on the speaker (from 1.2.0) |
 
 ## Actions (services)
 
@@ -46,6 +48,13 @@ All take a Leuchtfeuer `media_player` as target:
 - `leuchtfeuer.action`: an action as in the button mapping, e.g. `radio_next`, `sleep_toggle`, `alarm_snooze`
   (list in [API.md](API.md#playback-and-control)).
 - `leuchtfeuer.briefing`: starts the briefing.
+- `leuchtfeuer.start_timer` (from 1.2.0): `minutes` (1 to 1440, decimals allowed), optional `name`.
+- `leuchtfeuer.cancel_timers` (from 1.2.0): cancels all timers.
+- `leuchtfeuer.move_alarm` (from 1.2.0): moves the next alarm once by `minutes` (-720 to 720, negative: earlier; `0`
+  undoes it). The weekly plan stays.
+
+On a speaker older than 1.2.0 there are no alarm switches; Quiet hours, Group, Leave group and the update notice are
+unavailable, and `move_alarm` finds no next alarm.
 
 ```yaml
 action: leuchtfeuer.announce

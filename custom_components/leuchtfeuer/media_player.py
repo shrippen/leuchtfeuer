@@ -29,6 +29,8 @@ from .const import (
     ACTIONS,
     ATTR_ACTION,
     ATTR_EVERYWHERE,
+    ATTR_MINUTES,
+    ATTR_NAME,
     ATTR_TONE,
     ATTR_URL,
     ATTR_VOLUME,
@@ -37,9 +39,15 @@ from .const import (
     BROWSE_STATIONS_TITLE,
     DOMAIN,
     MEDIA_SOURCES_ROOT,
+    MOVE_MAX_MINUTES,
     SERVICE_ACTION,
     SERVICE_ANNOUNCE,
     SERVICE_BRIEFING,
+    SERVICE_CANCEL_TIMERS,
+    SERVICE_MOVE_ALARM,
+    SERVICE_START_TIMER,
+    TIMER_MAX_MINUTES,
+    TIMER_MIN_MINUTES,
     TONES,
 )
 from .coordinator import LeuchtfeuerConfigEntry, LeuchtfeuerCoordinator, Station
@@ -156,6 +164,26 @@ async def async_setup_entry(
         "async_leuchtfeuer_action",
     )
     platform.async_register_entity_service(SERVICE_BRIEFING, None, "async_leuchtfeuer_briefing")
+    platform.async_register_entity_service(
+        SERVICE_START_TIMER,
+        {
+            vol.Required(ATTR_MINUTES): vol.All(
+                vol.Coerce(float), vol.Range(min=TIMER_MIN_MINUTES, max=TIMER_MAX_MINUTES)
+            ),
+            vol.Optional(ATTR_NAME): cv.string,
+        },
+        "async_leuchtfeuer_start_timer",
+    )
+    platform.async_register_entity_service(SERVICE_CANCEL_TIMERS, None, "async_leuchtfeuer_cancel_timers")
+    platform.async_register_entity_service(
+        SERVICE_MOVE_ALARM,
+        {
+            vol.Required(ATTR_MINUTES): vol.All(
+                vol.Coerce(int), vol.Range(min=-MOVE_MAX_MINUTES, max=MOVE_MAX_MINUTES)
+            )
+        },
+        "async_leuchtfeuer_move_alarm",
+    )
 
 
 class LeuchtfeuerMediaPlayer(LeuchtfeuerEntity, MediaPlayerEntity):
@@ -367,3 +395,18 @@ class LeuchtfeuerMediaPlayer(LeuchtfeuerEntity, MediaPlayerEntity):
     async def async_leuchtfeuer_briefing(self) -> None:
         """leuchtfeuer.briefing."""
         await self._call(self.coordinator.client.briefing_start())
+
+    async def async_leuchtfeuer_start_timer(self, minutes: float, name: str | None = None) -> None:
+        """leuchtfeuer.start_timer."""
+        await self._call(self.coordinator.client.start_timer(round(minutes * 60), name))
+
+    async def async_leuchtfeuer_cancel_timers(self) -> None:
+        """leuchtfeuer.cancel_timers."""
+        await self._call(self.coordinator.client.cancel_timers())
+
+    async def async_leuchtfeuer_move_alarm(self, minutes: int) -> None:
+        """leuchtfeuer.move_alarm: der nächste Wecker, einmalig; 0 hebt das auf."""
+        alarm_id = self.status.get("nextAlarmId")
+        if not alarm_id:
+            raise ServiceValidationError(translation_domain=DOMAIN, translation_key="no_next_alarm")
+        await self._call(self.coordinator.client.move_alarm(alarm_id, minutes))

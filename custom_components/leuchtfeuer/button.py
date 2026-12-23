@@ -1,4 +1,4 @@
-"""Tasten: Briefing, Zuhören, Alles stoppen, Gong (POST /api/action)."""
+"""Tasten: Briefing, Zuhören, Alles stoppen, Gong (POST /api/action) und Gruppe verlassen."""
 
 from __future__ import annotations
 
@@ -36,6 +36,7 @@ async def async_setup_entry(
 ) -> None:
     """Tasten anlegen."""
     async_add_entities(LeuchtfeuerButton(entry.runtime_data, d) for d in BUTTONS)
+    async_add_entities([LeuchtfeuerLeaveButton(entry.runtime_data)])
 
 
 class LeuchtfeuerButton(LeuchtfeuerEntity, ButtonEntity):
@@ -49,3 +50,19 @@ class LeuchtfeuerButton(LeuchtfeuerEntity, ButtonEntity):
 
     async def async_press(self) -> None:
         await self._call(self.coordinator.client.action(self.entity_description.action))
+
+
+class LeuchtfeuerLeaveButton(LeuchtfeuerEntity, ButtonEntity):
+    """Gruppe verlassen; nur solange der Lautsprecher in einer ist."""
+
+    _attr_translation_key = "leave_group"
+
+    def __init__(self, coordinator: LeuchtfeuerCoordinator) -> None:
+        super().__init__(coordinator, "leave_group")
+
+    @property
+    def available(self) -> bool:
+        return super().available and bool((self.status.get("group") or {}).get("role"))
+
+    async def async_press(self) -> None:
+        await self._call(self.coordinator.client.leave_group())

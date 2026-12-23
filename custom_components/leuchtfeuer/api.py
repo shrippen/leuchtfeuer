@@ -193,6 +193,40 @@ class LeuchtfeuerClient:
         """Briefing starten."""
         await self.post("/api/briefing/start")
 
+    async def enable_alarm(self, alarm_id: str, enabled: bool) -> None:
+        """Einen Wecker ein- oder ausschalten."""
+        await self.post("/api/alarms/enable", {"id": alarm_id, "enabled": enabled})
+
+    async def move_alarm(self, alarm_id: str, minutes: int) -> None:
+        """Nächsten Termin eines Weckers einmal verschieben; 0 hebt das auf."""
+        await self.post("/api/alarms/move", {"id": alarm_id, "minutes": minutes})
+
+    async def set_quiet(self, enabled: bool) -> None:
+        """Ruhezeit schalten: PUT ersetzt den Bereich, also frisch lesen und nur enabled ändern."""
+        quiet = ((await self.get_settings()).get("settings") or {}).get("quiet")
+        if not quiet:
+            raise LeuchtfeuerError("keine Ruhezeit / no quiet hours")
+        await self._request("PUT", "/api/settings/quiet", {**quiet, "enabled": enabled})
+
+    async def set_sleep(self, minutes: int) -> None:
+        """Schlummertimer stellen, 0 = aus."""
+        await self.post("/api/sleep", {"minutes": minutes})
+
+    async def start_timer(self, seconds: int, name: str | None = None) -> None:
+        """Timer starten."""
+        body: dict[str, Any] = {"seconds": seconds}
+        if name:
+            body["name"] = name
+        await self.post("/api/timers", body)
+
+    async def cancel_timers(self) -> None:
+        """Alle Timer abbrechen."""
+        await self.post("/api/timers/cancel", {"id": "*"})
+
+    async def leave_group(self) -> None:
+        """Gruppe verlassen; die Leitung löst sie damit auf."""
+        await self.post("/api/group/leave")
+
     async def events(self) -> AsyncIterator[tuple[str, Any]]:
         """Liest /api/events und liefert (Ereignis, JSON-Daten), bis die Verbindung endet."""
         timeout = aiohttp.ClientTimeout(total=None, connect=REQUEST_TIMEOUT, sock_read=SSE_READ_TIMEOUT)

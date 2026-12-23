@@ -65,3 +65,38 @@ briefing:
     entity:
       integration: leuchtfeuer
       domain: media_player
+start_timer:
+  target:
+    entity:
+      integration: leuchtfeuer
+      domain: media_player
+  fields:
+    minutes:
+      required: true
+      selector:
+        number:
+          min: 1
+          max: 1440
+          step: any
+          unit_of_measurement: min
+    name:
+      selector:
+        text:
+cancel_timers:
+  target:
+    entity:
+      integration: leuchtfeuer
+      domain: media_player
+move_alarm:
+  target:
+    entity:
+      integration: leuchtfeuer
+      domain: media_player
+  fields:
+    minutes:
+      required: true
+      selector:
+        number:
+          min: -720
+          max: 720
+          unit_of_measurement: min
