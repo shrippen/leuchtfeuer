@@ -193,13 +193,17 @@ type haTestResult struct {
 	Message string `json:"message"` // was nicht geht, mit Hinweis
 }
 
-// haTest prüft Adresse und Token (leeres Token: das gespeicherte).
+// haTest prüft Adresse und Token (leeres Token: das gespeicherte, aber nur für denselben Rechner).
 func (a *app) haTest(url, token string) haTestResult {
 	ha := a.st.Snapshot().HA
-	if url = strings.TrimSpace(url); url != "" {
+	url, token = strings.TrimSpace(url), strings.TrimSpace(token)
+	if token == "" && ha.Token != "" && url != "" && !sameHost(url, ha.URL) {
+		return haTestResult{Message: errNewToken.Error()}
+	}
+	if url != "" {
 		ha.URL = url
 	}
-	if token = strings.TrimSpace(token); token != "" {
+	if token != "" {
 		ha.Token = token
 	}
 	if demoMode {
