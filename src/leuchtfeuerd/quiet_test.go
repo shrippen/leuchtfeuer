@@ -157,3 +157,59 @@ func TestQuietRing(t *testing.T) {
 		t.Errorf("Lichtwecker: %v, erwartet %v", ring.last[0], want)
 	}
 }
+
+// Lautstärke 0 heißt „wie das Gerät“: gemeint ist die von vor der Ruhezeit, nicht die gesenkte.
+func TestQuietAlarmUnchangedVolume(t *testing.T) {
+	for _, c := range []struct{ byHand, want int }{{0, 30}, {10, 10}} { // von Hand leiser gestellt: bleibt
+		ta := quietApp(t, "2026-10-01 21:59:59")
+		ta.st.Update(func(s *Settings) {
+			s.Alarms = []Alarm{{ID: "a", Name: "Früh", Time: "06:00", Enabled: true, Source: "tone"}}
+		})
+		ta.tickAtLocal("2026-10-01 22:00:00")
+		if c.byHand > 0 {
+			ta.vol.SetVolume(c.byHand)
+		}
+		ta.tickAtLocal("2026-10-02 06:00:00")
+		if ta.vol.level() != c.want {
+			t.Errorf("von Hand %d: klingelt mit %d %%, erwartet %d", c.byHand, ta.vol.level(), c.want)
+		}
+	}
+}
+
+// Hat ein Radio den Weckton ersetzt, klingelt nichts mehr: die Grenze gilt.
+func TestQuietAlarmReplaced(t *testing.T) {
+	ta := quietApp(t, "2026-10-01 23:00:00")
+	ta.st.Update(func(s *Settings) {
+		s.Alarms = []Alarm{{ID: "a", Name: "Früh", Time: "05:00", Enabled: true, Source: "tone", Volume: 55, MaxMins: 30}}
+	})
+	ta.tickAtLocal("2026-10-02 05:00:00")
+	ta.sch.mu.Lock()
+	ta.sch.run.sound = soundReplaced
+	ta.sch.mu.Unlock()
+	ta.vol.SetVolume(90)
+	ta.tickAtLocal("2026-10-02 05:10:00")
+	if ta.vol.level() != 20 {
+		t.Errorf("Radio spielt mit %d %%", ta.vol.level())
+	}
+}
+
+// Nach dem Start steht die Uhr mitunter auf 1970: keine Ruhezeit, sonst bliebe der Lautsprecher am Tag leise.
+func TestQuietClockNotSet(t *testing.T) {
+	ta := quietApp(t, "1970-01-01 01:00:00")
+	ta.sch.tick()
+	if ta.vol.level() != 30 {
+		t.Errorf("ohne gestellte Uhr %d %%", ta.vol.level())
+	}
+}
+
+func TestQuietVoiceRing(t *testing.T) {
+	ta := quietApp(t, "2026-10-01 23:00:00")
+	ta.voice = newVoice(ta.app)
+	ta.voice.state = voiceSpeaking
+	ta.st.Update(func(s *Settings) { s.Voice.Enabled, s.Voice.Mic, s.Quiet.Ring = true, "x", 0 })
+	ta.sch.tick()
+	var fr ringFrame
+	if ta.voiceScene(ta.now, &fr); fr != (ringFrame{}) {
+		t.Errorf("Leuchtring aus, der Sprachassistent zeigt %v", fr[0])
+	}
+}
