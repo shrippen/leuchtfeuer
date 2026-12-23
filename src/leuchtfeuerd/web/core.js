@@ -166,6 +166,7 @@ const GLOSS = {
   token: ['A long-lived access token: in Home Assistant click your profile > Security > Long-lived access tokens > Create. For templates and lists it must belong to an administrator.', 'Ein langlebiges Zugriffstoken: in Home Assistant aufs Profil klicken > Sicherheit > Langlebige Zugriffstoken > Erstellen. Für Vorlagen und Auswahllisten muss es einem Administrator gehören.'],
   template: ['A Home Assistant template: text with {{ states(\'sensor.name\') }} for current values. Pick a sensor to insert it.', 'Eine Home-Assistant-Vorlage: Text mit {{ states(\'sensor.name\') }} für aktuelle Werte. Sensor auswählen, dann wird er eingefügt.'],
   ics: ['The address of a calendar in iCalendar format (.ics or webcal://). Most calendars offer a "secret address" or "subscribe" link.', 'Die Adresse eines Kalenders im iCalendar-Format (.ics oder webcal://). Die meisten Kalender bieten eine „geheime Adresse“ oder einen Abo-Link.'],
+  peer: ['Only this address may hear the microphone and answer. Leave it empty if Home Assistant is entered under "Home Assistant for the speaker" or if you want to confirm its first connection here.', 'Nur diese Adresse darf das Mikrofon hören und antworten. Leer lassen, wenn Home Assistant unter „Home Assistant für den Lautsprecher“ eingetragen ist oder du die erste Verbindung hier bestätigen willst.'],
   area: ['Suggested room when Home Assistant adds the voice satellite.', 'Vorgeschlagener Raum, wenn Home Assistant den Sprach-Satelliten hinzufügt.'],
   rtt: ['Round trip: how long a packet takes to the router and back. Under 30 ms is good in Wi-Fi.', 'Laufzeit: wie lange ein Paket zum Router und zurück braucht. Unter 30 ms ist im WLAN gut.'],
   loss: ['Share of packets that never arrive. Above a few percent music starts to drop out.', 'Anteil der Pakete, die nie ankommen. Ab wenigen Prozent setzt Musik aus.'],
@@ -257,8 +258,17 @@ function voiceHTML(head = true) {
   return `${head ? `<h3>${T('Voice assistant', 'Sprachassistent')}</h3>` : ''}
     <p class="mono">${v.state === 'off' ? T('off', 'aus') : v.connected ? st : T('Home Assistant not connected', 'Home Assistant nicht verbunden')}${v.muted ? ' · ' + T('microphone off', 'Mikrofon aus') : ''}</p>
     ${v.lastHeard ? `<p><b class="muted">${T('Heard', 'Gehört')}:</b> ${esc(v.lastHeard)}<br><b class="muted">${T('Answer', 'Antwort')}:</b> ${esc(v.lastAnswer || '–')}</p>` : ''}
-    ${v.error ? `<p class="small">${esc(errMsg(v.error))}</p>` : ''}`;
+    ${v.error ? `<p class="small">${esc(errMsg(v.error))}</p>` : ''}
+    ${v.waiting ? voiceAskHTML(v.waiting) : ''}`;
 }
+
+// Abgewiesene Verbindung: Nur wer die Adresse seines Home Assistant erkennt, gibt das Mikrofon frei.
+const voiceAskHTML = ip => `<div class="callout callout-warn" style="margin:.75rem 0"><p>${T(`<b>${esc(ip)}</b> wants to connect as Home Assistant and hear the microphone. Is this your Home Assistant?`, `<b>${esc(ip)}</b> möchte sich als Home Assistant verbinden und das Mikrofon hören. Ist das dein Home Assistant?`)}</p>
+  <div class="row"><button type="button" class="btn btn-outline btn-sm" data-voice-allow="${esc(ip)}">${ico('mic')}${T('Allow', 'Erlauben')}</button></div></div>`;
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-voice-allow]');
+  if (b) act(async () => { await api('/api/voice/allow', 'POST', { address: b.dataset.voiceAllow }); await loadCfg(); }, tt('Allowed. Home Assistant connects again by itself.', 'Erlaubt. Home Assistant verbindet sich von selbst wieder.'));
+});
 
 const COUNTRIES = ['DE', 'AT', 'CH', 'LU', 'BE', 'NL', 'DK', 'SE', 'NO', 'FI', 'PL', 'CZ', 'FR', 'IT', 'ES', 'PT', 'GB', 'IE', 'US', 'CA', 'AU'];
 // Land des Browsers (de-AT -> AT), sonst Deutschland bei deutscher Oberfläche

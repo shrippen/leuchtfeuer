@@ -388,6 +388,18 @@ func (w *webServer) optionRoutes(mux *http.ServeMux) {
 		}
 		return a.voice.PushToTalk()
 	})
+	post("/api/voice/allow", func(r *http.Request) error {
+		var v struct {
+			Address string `json:"address"`
+		}
+		if err := decode(r, &v); err != nil {
+			return err
+		}
+		if a.voice == nil {
+			return errText("Sprachassistent nicht verfügbar", "voice assistant not available")
+		}
+		return a.voice.Allow(v.Address)
+	})
 }
 
 // deviceRoutes: Protokolle, WLAN, LED, Ereignisse, Dienstgruppen.

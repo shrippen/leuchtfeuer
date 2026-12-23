@@ -36,6 +36,7 @@ type VoiceSettings struct {
 	Area    string `json:"area"`   // Bereich in Home Assistant (optional)
 	DuckDB  int    `json:"duckDB"` // Musik während Zuhören und Antwort absenken
 	Muted   bool   `json:"muted"`  // Mikrofon aus (Privatsphäre)
+	Peer    string `json:"peer"`   // Adresse von Home Assistant; nur sie und die aus "Home Assistant" dürfen sich verbinden (voice_peer.go)
 }
 
 func defaultVoice() VoiceSettings { return VoiceSettings{Port: 10700, Mode: "wake", DuckDB: 20} }
@@ -65,10 +66,12 @@ type voiceStatus struct {
 	LastAnswer string `json:"lastAnswer"`
 	Error      string `json:"error"`
 	Muted      bool   `json:"muted"`
+	Waiting    string `json:"waiting"` // abgewiesene Adresse, die auf eine Freigabe wartet
 }
 
 type wyConn struct {
 	c  net.Conn
+	ok bool // darf mehr als openEvents
 	mu sync.Mutex
 }
 
@@ -95,6 +98,7 @@ type voiceSat struct {
 	heard    string
 	answer   string
 	errText  string
+	waiting  string // zuletzt abgewiesene Adresse
 	ducked   bool
 	micOn    bool
 	lvlRMS   float64 // Pegel des letzten Blocks (dBFS), für die Anzeige in der Oberfläche
@@ -154,6 +158,7 @@ func (v *voiceSat) Apply() {
 		log.Printf("Sprachassistent: wartet auf Home Assistant (Port %d, Mikrofon %s, Modus %s)", set.Port, set.Mic, set.Mode)
 		go v.accept(ln)
 	}
+	v.recheck()
 	v.a.writePorts()
 	v.wake()
 }
@@ -200,7 +205,7 @@ func (v *voiceSat) Status() voiceStatus {
 		st = voiceOff
 	}
 	return voiceStatus{Enabled: set.Enabled, Connected: v.active != nil, State: st, Streaming: v.micOn,
-		LastHeard: v.heard, LastAnswer: v.answer, Error: v.errText, Muted: set.Muted}
+		LastHeard: v.heard, LastAnswer: v.answer, Error: v.errText, Muted: set.Muted, Waiting: v.waiting}
 }
 
 func (v *voiceSat) setState(s string) {
@@ -265,6 +270,11 @@ func (v *voiceSat) serve(w *wyConn) {
 		if err != nil {
 			return
 		}
+		if !openEvents[ev.Type] && !w.ok {
+			if w.ok = v.admit(w); !w.ok {
+				return
+			}
+		}
 		switch ev.Type {
 		case "describe":
 			w.send("info", v.info(), nil)
@@ -274,7 +284,7 @@ func (v *voiceSat) serve(w *wyConn) {
 			set := v.settings()
 			v.mu.Lock()
 			old := v.active
-			v.active, v.stream, v.errText = w, set.Mode != "button", ""
+			v.active, v.stream, v.errText, v.waiting = w, set.Mode != "button", "", ""
 			v.mu.Unlock()
 			if old != nil && old != w {
 				old.c.Close()
@@ -618,6 +628,10 @@ func (v *VoiceSettings) check() error {
 	v.DuckDB = clamp(v.DuckDB, 0, 40)
 	if v.Mode != "button" {
 		v.Mode = "wake"
+	}
+	v.Peer = strings.TrimSpace(v.Peer)
+	if err := checkPeer(v.Peer); err != nil {
+		return err
 	}
 	v.Mic = strings.TrimSpace(v.Mic)
 	if strings.ContainsAny(v.Mic, " \t'\"$`;|&") {

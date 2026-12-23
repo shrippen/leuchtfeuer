@@ -16,6 +16,7 @@ function viewHA() {
     <div class="field"><span class="field-label">${T('Listening', 'Zuhören')}</span>${seg('vo-mode', [['wake', 'Wake word (Home Assistant)', 'Aktivierungswort (Home Assistant)'], ['button', 'Only after a button press', 'Nur nach Tastendruck']], V.mode || 'wake')}</div>
     <div class="alarm">${micFieldHTML(V.mic || '')}
       ${fld('vo-area', 'Area (Home Assistant)', 'Bereich (Home Assistant)', V.area || '', 'list="ha-areas" autocomplete="off"', 'area')}
+      ${fld('vo-peer', 'Address of Home Assistant', 'Adresse von Home Assistant', V.peer || '', 'autocomplete="off" placeholder="192.168.1.10"', 'peer')}
       ${fld('vo-duck', 'Lower music meanwhile (dB)', 'Musik solange absenken (dB)', V.duckDB ?? 20, 'type="number" min="0" max="40"', 'duck')}
       <div class="field wide" data-nodirty><span class="field-label">${T('Microphone level', 'Mikrofonpegel')}</span><div class="row"><div class="progress-bar" style="flex:1 1 6rem" aria-hidden="true"><i id="mic-bar" style="width:0%"></i></div><span class="mono small" id="mic-db">${T('not measured', 'nicht gemessen')}</span>
         <button type="button" class="btn btn-outline btn-sm" id="mic-chk">${ico('mic')}${micPoll ? T('Stop', 'Stopp') : T('Check level', 'Pegel prüfen')}</button></div></div>
@@ -106,7 +107,7 @@ function bindHA() {
   }, tt('Saved', 'Gespeichert'));
   saver('ha-save', async () => { await api('/api/settings/homeAssistant', 'PUT', { url: $('#ha-url').value.trim(), token: $('#ha-tok').value.trim(), ttsEngine: $('#ha-tts').value.trim() }); $('#ha-tok').value = ''; await loadCfg(); haOpts = null; haOptsErr = ''; dirty = false; loadHAOptions(); }, tt('Saved', 'Gespeichert'));
   saver('vo-save', async () => {
-    await api('/api/settings/voice', 'PUT', { enabled: swVal('vo-en'), muted: swVal('vo-mute'), mode: segVal('vo-mode'), mic: $('#vo-mic').value || $('#vo-mic-x').value.trim(), area: $('#vo-area').value.trim(), duckDB: +$('#vo-duck').value || 0, port: +$('#vo-port').value || 10700 });
+    await api('/api/settings/voice', 'PUT', { enabled: swVal('vo-en'), muted: swVal('vo-mute'), mode: segVal('vo-mode'), mic: $('#vo-mic').value || $('#vo-mic-x').value.trim(), area: $('#vo-area').value.trim(), peer: $('#vo-peer').value.trim(), duckDB: +$('#vo-duck').value || 0, port: +$('#vo-port').value || 10700 });
     await loadCfg();
   }, tt('Saved', 'Gespeichert'));
   $('#vo-listen').onclick = () => act(() => api('/api/voice/listen', 'POST', {}));
@@ -114,7 +115,8 @@ function bindHA() {
 
 function tickHA() {
   const m = $('#mq-st'); if (m) m.innerHTML = mqttHTML();
-  const v = $('#vo-st'); if (v) v.innerHTML = voiceHTML(false);
+  const v = $('#vo-st'), h = voiceHTML(false);
+  if (v && v.dataset.h !== h) { v.dataset.h = h; v.innerHTML = h; } // nur bei Änderung, sonst verlöre „Erlauben“ den Fokus
 }
 
 PAGES.ha = { view: viewHA, bind: bindHA, tick: tickHA, leave: stopMic };
