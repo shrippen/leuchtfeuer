@@ -16,7 +16,7 @@ import (
 )
 
 // Gruppe anlegen: Dieser Lautsprecher fragt alle Beteiligten, bestimmt die Leitung und verteilt die Rollen. Sein Schlüssel
-// für die anderen steht unter "Geräte" (peers.go).
+// für die anderen steht unter "Lautsprecher" (peers.go).
 
 // groupPart: ein Beteiligter; peer = nil ist dieser Lautsprecher.
 type groupPart struct {

@@ -1,82 +1,79 @@
 # Home Assistant
 
-Leuchtfeuer bringt eine eigene Integration für Home Assistant mit (`custom_components/leuchtfeuer`, ab Home Assistant
-2024.11). Sie spricht direkt mit der Web-API des Lautsprechers ([API.md](API.md)) und bekommt Änderungen sofort über den
-Ereignisstrom `/api/events` (kein Polling).
+Leuchtfeuer has its own integration for Home Assistant (`custom_components/leuchtfeuer`, Home Assistant 2024.11 or
+newer). It talks to the speaker's web API ([API.md](API.md)) and gets changes at once over the event stream
+`/api/events` (no polling). [Deutsch](HOMEASSISTANT.de.md)
 
-## Installieren
+## Install
 
-**HACS:** HACS > Integrationen > Menü > *Benutzerdefinierte Repositories* >
-`https://github.com/shrippen/leuchtfeuer`, Typ *Integration*. Danach „Leuchtfeuer“ installieren und Home Assistant neu
-starten. Die Integration liegt im Repository unter `custom_components/leuchtfeuer`.
+**HACS:** HACS > Integrations > menu > *Custom repositories* >
+`https://github.com/shrippen/leuchtfeuer`, type *Integration*. Then install "Leuchtfeuer" and restart Home Assistant.
+The integration is in the repository under `custom_components/leuchtfeuer`.
 
-**Von Hand:** den Ordner `custom_components/leuchtfeuer` nach `<config>/custom_components/leuchtfeuer` kopieren und Home
-Assistant neu starten.
+**By hand:** copy the folder `custom_components/leuchtfeuer` to `<config>/custom_components/leuchtfeuer` and restart
+Home Assistant.
 
-## Einrichten
+## Set up
 
-1. Am Lautsprecher unter **System > Zugang** einen API-Schlüssel mit Bereich **full** erstellen (`lf_...`). Er wird nur
-   einmal angezeigt. Ein Schlüssel mit Bereich `read` wird abgelehnt, weil die Integration auch steuert.
-2. Home Assistant findet den Lautsprecher per Zeroconf (`_leuchtfeuer._tcp`) und zeigt ihn unter *Einstellungen > Geräte &
-   Dienste* als gefunden an. Nur noch den Schlüssel eingeben.
-3. Ohne Erkennung: *Integration hinzufügen > Leuchtfeuer*, Adresse (z. B. `kueche.lan` oder `http://192.168.1.23`) und
-   Schlüssel eingeben. HTTPS mit dem selbstsignierten Zertifikat des Lautsprechers geht (`https://...`, ohne
-   Zertifikatsprüfung).
+1. On the speaker, create an API key with scope **full** under **System > Access** (`lf_...`). It is shown only once. A
+   key with scope `read` is rejected, because the integration also controls.
+2. Home Assistant finds the speaker by Zeroconf (`_leuchtfeuer._tcp`) and shows it under *Settings > Devices &
+   services* as discovered. Just enter the key.
+3. Without discovery: *Add integration > Leuchtfeuer*, enter the host (e.g. `kitchen.lan` or `http://192.168.1.23`) and
+   the key. HTTPS with the speaker's self-signed certificate works (`https://...`, without certificate check).
 
-Ändert sich die IP-Adresse, übernimmt die Zeroconf-Erkennung die neue Adresse. Wird der Schlüssel gelöscht, fragt Home
-Assistant nach einem neuen. Ist der Lautsprecher nicht erreichbar, sind seine Entitäten „nicht verfügbar“; die
-Integration verbindet sich selbst wieder (2 bis 60 s Abstand).
+If the IP address changes, Zeroconf discovery takes over the new one. If the key is deleted, Home Assistant asks for a
+new one. While the speaker is unreachable, its entities are "unavailable"; the integration reconnects by itself (every 2
+to 60 s).
 
-## Entitäten
+## Entities
 
-| Entität | Inhalt |
+| Entity | Content |
 |---|---|
-| `media_player` | Zustand (spielt, pausiert, puffert, bereit), Lautstärke, Stumm, Titel/Interpret der aktiven Quelle, Senderliste als Quellen, Stopp, Pause, Weiter, Nächster und Zurück (nur wenn die Quelle es kann, siehe [API](API.md#player-buttons-and-cover-art)), Titelbild (AirPlay, Spotify), Medien durchsuchen (Audio aus den Medienquellen von Home Assistant), `play_media` als Webradio-Stream oder als Durchsage (`announce: true`, z. B. für TTS) |
-| `button` | Briefing, Zuhören (Sprachassistent), Alles stoppen, Gong |
-| `sensor` | SoC-Temperatur, WLAN-Signal (Diagnose), nächster Wecker (Zeitpunkt), aktive Quelle, Sprachassistent (Zustand), zuletzt gehört (Diagnose) |
-| `switch` | Mikrofon des Sprachassistenten (an = nicht stumm) |
+| `media_player` | State (playing, paused, buffering, idle), volume, mute, title/artist of the active source, station list as sources, stop, pause, resume, next and previous (only if the source can, see [API](API.md#player-buttons-and-cover-art)), cover art (AirPlay, Spotify), browse media (audio from Home Assistant's media sources), `play_media` as web radio stream or as announcement (`announce: true`, e.g. for TTS) |
+| `button` | Briefing, Listen (voice assistant), Stop all, Chime |
+| `sensor` | SoC temperature, Wi-Fi signal (diagnostic), Next alarm (time), Active source, Voice assistant (state), Last heard (diagnostic) |
+| `switch` | Voice microphone (on = not muted) |
 
-## Aktionen (Dienste)
+## Actions (services)
 
-Alle mit einem Leuchtfeuer-`media_player` als Ziel:
+All take a Leuchtfeuer `media_player` as target:
 
-- `leuchtfeuer.announce`: Durchsage über der Musik, `url` (auch `media-source://...`) oder `tone` (`chime`, `bell`,
-  `beep`), optional `volume` (%). Mit `everywhere: true` spielt sie auch auf allen Lautsprechern, die auf diesem
-  eingetragen sind (Weboberfläche > Geräte; ohne Gleichlauf). Nicht erreichte stehen im Protokoll des Lautsprechers.
-  Über MQTT dasselbe mit dem Text `{"tone":"bell","targets":["*"]}`.
-- `leuchtfeuer.action`: eine Aktion wie bei der Tastenbelegung, z. B. `radio_next`, `sleep_toggle`, `alarm_snooze`
-  (Liste in [API.md](API.md#playback-and-control)).
-- `leuchtfeuer.briefing`: startet das Briefing.
+- `leuchtfeuer.announce`: announcement over the music, `url` (also `media-source://...`) or `tone` (`chime`, `bell`,
+  `beep`), optional `volume` (%). With `everywhere: true` it also plays on all speakers added on this one (web
+  interface > Speakers; not in sync). Unreachable ones are listed in the speaker's log. Over MQTT the same with the text
+  `{"tone":"bell","targets":["*"]}`.
+- `leuchtfeuer.action`: an action as in the button mapping, e.g. `radio_next`, `sleep_toggle`, `alarm_snooze`
+  (list in [API.md](API.md#playback-and-control)).
+- `leuchtfeuer.briefing`: starts the briefing.
 
 ```yaml
 action: leuchtfeuer.announce
 target:
-  entity_id: media_player.kuche
+  entity_id: media_player.kitchen
 data:
   tone: bell
   volume: 40
 ```
 
-## Verhältnis zur MQTT-Erkennung
+## Relation to MQTT discovery
 
-Die MQTT-Erkennung (Weboberfläche > Home Assistant) kann parallel laufen. Ihre vier Player-Tasten (Pause, Weiter,
-Nächster, Zurück; Thema `leuchtfeuer/<id>/control/set`) sind nur verfügbar, wenn die Quelle im Vordergrund sie kann. Sie liefert einzelne
-Entitäten (Lautstärke als Zahl, Leuchtring als Licht und Tasten-Ereignisse – nur bei Geräten, die sie haben –, Timer ...) und braucht einen MQTT-Broker. Diese
-Integration braucht keinen Broker und bringt einen echten `media_player`: TTS und Durchsagen aus Automationen,
-Medienbrowser, Senderauswahl und die Media-Karte im Dashboard. Wer beides nutzt, bekommt zwei Geräte für denselben
-Lautsprecher.
+MQTT discovery (web interface > Home Assistant) can run in parallel. Its four player buttons (pause, resume, next,
+previous; topic `leuchtfeuer/<id>/control/set`) are only available when the source in front can. It provides separate
+entities (volume as a number, light ring as a light and button events – only on devices that have them –, timers ...)
+and needs an MQTT broker. This integration needs no broker and brings a real `media_player`: TTS and announcements from
+automations, media browser, station selection and the media card on the dashboard. Using both gives you two devices for
+the same speaker.
 
-## Sprachassistent (Wyoming)
+## Voice assistant (Wyoming)
 
-Der Sprach-Satellit ist davon getrennt. Sobald der Sprachassistent am Lautsprecher eingeschaltet ist, meldet er sich per
-Zeroconf als `_wyoming._tcp` (Port 10700). In Home Assistant die gefundene Integration **Wyoming Protocol** hinzufügen
-(oder von Hand: Adresse des Lautsprechers, Port 10700) und dem Satelliten unter *Einstellungen > Sprachassistenten* eine
-Assist-Pipeline zuweisen. Die Sensoren „Sprachassistent“ und „Zuletzt gehört“ sowie der Mikrofon-Schalter dieser
-Integration zeigen bzw. steuern seinen Zustand.
+The voice satellite is separate. Once the voice assistant is enabled on the speaker, it announces itself by Zeroconf as
+`_wyoming._tcp` (port 10700). In Home Assistant, add the discovered **Wyoming Protocol** integration (or by hand: the
+speaker's address, port 10700) and assign an Assist pipeline to the satellite under *Settings > Voice assistants*. This
+integration's sensors "Voice assistant" and "Last heard" and its switch "Voice microphone" show or control its state.
 
-Per Sprache gestellte Timer („Timer auf 10 Minuten“) sind gewöhnliche Leuchtfeuer-Timer: Sie stehen in der Timer-Liste
-und klingeln nach der Uhr des Lautsprechers, auch wenn die Verbindung zu Home Assistant dann fehlt. Anhalten, Fortsetzen,
-Verlängern, Kürzen und Abbrechen per Sprache werden übernommen; was Home Assistant während einer getrennten Verbindung
-ändert, kommt nicht an. In Leuchtfeuer gelöschte Timer klingeln nicht, laufen in Home Assistant aber weiter. Der Lautsprecher
-führt höchstens 50 Timer bis 24 Stunden; einen längeren oder darüber hinaus verlängerten übernimmt er nicht (Hinweis im
-Protokoll).
+Timers set by voice ("set a timer for 10 minutes") are ordinary Leuchtfeuer timers: they are in the timer list and ring
+by the speaker's clock, even if the connection to Home Assistant is gone by then. Pausing, resuming, extending,
+shortening and cancelling by voice are taken over; changes Home Assistant makes while disconnected do not arrive. Timers
+deleted in Leuchtfeuer do not ring, but keep running in Home Assistant. The speaker holds at most 50 timers of up to 24
+hours; it does not take a longer one, or one extended beyond that (note in the log).

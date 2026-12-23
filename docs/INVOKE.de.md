@@ -254,7 +254,7 @@ Das Drehrad regelt alle Quellen; der Lautstärkeregler in Spotify, AirPlay, Cast
 
 ### Weboberfläche, Wecker, Home Assistant
 
-- **Gruppen:** Mehrere Leuchtfeuer spielen gleichzeitig dieselbe Musik (**Geräte** > **Gruppe**). Wie es geht:
+- **Gruppen:** Mehrere Leuchtfeuer spielen gleichzeitig dieselbe Musik (**Lautsprecher** > **Gruppe**). Wie es geht:
   [INSTALL.de.md](INSTALL.de.md#gruppen-dieselbe-musik-in-mehreren-räumen); auf dem Invoke muss dafür nichts installiert werden.
 - **Wecker/Timer:** zuerst die Zeitzone einstellen (Reiter Wecker & Timer). Ein Wecker kann über N Sekunden auf eine Ziellautstärke
   ansteigen, Signaltöne oder einen Webradio-Sender spielen, schlummern und sich nach einer Grenze selbst stoppen. Timer
