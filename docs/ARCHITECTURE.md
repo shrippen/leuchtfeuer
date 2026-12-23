@@ -138,7 +138,7 @@ interface shows "not connected" and switching back to the built-in output restor
 | `sendspin.sh` | own player on sendspin-cpp 0.9.5 (`src/sendspin`) | TCP 8928, or outgoing 8927 | encrypted (Noise). The server connects to the speaker (`leuchtfeuerd` announces `_sendspin._tcp`); with `SENDSPIN_SERVER` the speaker connects itself. Keys and pairings in `sendspin/state.json` (0600, not in the backup) |
 | `castrecv.sh` | `src/castrecv` (Go) | 8009/tcp (TLS), 8008, 8443 | Cast receiver emulation, plays with `gst-launch-1.0` |
 | `tidal-2/3-*.sh` | iFi `tidal_connect_application` + bundled libs, avahi 0.6.32 (LD_PRELOAD shim for the missing `avahi` user) | 2019/tcp | optional |
-| `shairport.sh` | shairport-sync 5.6.3 (AirPlay 1, Apple ALAC decoder), tinysvcmdns; on `generic` the system package, with Avahi | 5000/tcp, 6001-6011/udp | does not attenuate; volume, play begin/end and metadata pipe go to leuchtfeuerd |
+| `shairport.sh` | shairport-sync 5.6.3 (AirPlay 1, Apple ALAC decoder), tinysvcmdns; on `generic` the system package, with Avahi, or AirPlay 2 from the module `airplay2` (with `airplay2-nqptp.sh`: 319-320/udp, 7000/tcp) | 5000/tcp, 6001-6011/udp | does not attenuate; volume, play begin/end and metadata pipe go to leuchtfeuerd |
 | `snapclient.sh` | snapclient 0.35 (Invoke: `tools/build-snapclient.sh`; file player) + `aplay -D leuchtfeuer_snapcast` | outgoing 1704 | off by default; `SNAPCAST_SERVER` |
 | `leuchtfeuerd.sh` | `src/leuchtfeuerd` | 80/tcp (443 with `WEB_TLS`, `on` or `acme`) | see below |
 | `dbus.sh` (Invoke) | system bus: `dbus-daemon` of the device with `dbus-system.conf` (the firmware has none) | – | always on (group `core`); needed by Bluetooth and Tidal |

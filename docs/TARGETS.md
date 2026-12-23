@@ -121,7 +121,7 @@ declare them with `# requires:`. Device-only services (the Invoke's BlueZ build 
 Optional parts that should not be in every package (space is short on smart speakers) can be **modules**: a tarball with
 a `MODULE` file (`name=`, `arch=`, `check=` a command that says what is missing) plus `bin/`, `services/` and data, which
 `setup.sh --module FILE` unpacks into the installation and `setup.sh --remove-module NAME` removes again. Example:
-`targets/generic/modules/tidal` with `tools/make-tidal-module.sh`.
+`targets/generic/modules/tidal` with `tools/make-tidal-module.sh`, `airplay2` with `tools/make-airplay2-module.sh`.
 
 ### Checks
 

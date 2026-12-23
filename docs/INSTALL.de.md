@@ -85,12 +85,32 @@ sudo systemctl disable --now shairport-sync gmediarender snapclient
 | Empfänger | Programm | Hinweise |
 |---|---|---|
 | Spotify Connect | `librespot`, im Paket enthalten | braucht Spotify Premium |
-| AirPlay 1 | `shairport-sync` | |
+| AirPlay 1 | `shairport-sync` | AirPlay 2 als Modul, siehe unten |
 | UPnP / DLNA | `gmediarender` (gmrender-resurrect) | |
 | Snapcast | `snapclient` | anfangs aus; `SNAPCAST_SERVER` setzen |
 | Sendspin (Music Assistant) | `sendspin-player`, im Paket enthalten | Music Assistant findet den Lautsprecher von selbst; sonst `SENDSPIN_SERVER` setzen |
 | Cast (für Music Assistant, Home Assistant, VLC) | `castrecv`, im Paket enthalten | |
 | Bluetooth A2DP | `bluetoothd` und bluez-alsa des Systems (`sudo apt install bluez bluez-alsa-utils`) | dessen eigene Wiedergabe abschalten (`sudo systemctl disable --now bluealsa-aplay`), dann Bluetooth unter Einstellungen > Dienste einschalten; Leuchtfeuer ergänzt seinen Agenten |
+
+### AirPlay 2 (optionales Modul)
+
+Der Empfänger von Debian und Raspberry Pi OS spricht AirPlay 1: ein Lautsprecher zur Zeit. Mit dem Modul gruppieren iPhone
+und Mac Leuchtfeuer mit HomePods, Apple TVs und anderen AirPlay-2-Lautsprechern. Es läuft ab Debian 12, nicht auf dem Invoke.
+Du baust es selbst, auf einem PC mit Docker:
+
+```sh
+tools/make-airplay2-module.sh arm64      # oder armv7 (32-Bit-System), amd64 -> dist/leuchtfeuer-airplay2-<version>-arm64.tar.gz
+# auf dem Gerät:
+sudo sh /opt/leuchtfeuer/setup.sh --module leuchtfeuer-airplay2-<version>-arm64.tar.gz
+sudo sh /opt/leuchtfeuer/setup.sh --remove-module airplay2                # zurück zu AirPlay 1
+```
+
+- Das Modul bringt [Shairport Sync](https://github.com/mikebrady/shairport-sync) mit AirPlay 2 und dessen Uhrendienst
+  [nqptp](https://github.com/mikebrady/nqptp). nqptp braucht die UDP-Ports 319 und 320 für sich allein.
+- Mit `FIREWALL="on"` braucht AirPlay 2 auch die Ports, die Linux selbst wählt: `tcp 32768:60999` und `udp 32768:60999` in
+  `/opt/leuchtfeuer/ports.local` eintragen. Das öffnet jedes Programm, das dort lauscht; mit dem Modul auch die Zeilen entfernen.
+- FFmpeg, OpenSSL und andere Bibliotheken sind fest eingebaut, Updates des Systems erreichen sie nicht. Dafür ab und zu
+  `git pull`, das Modul neu bauen und wieder einrichten.
 
 ### Tidal Connect (optionales Modul, nur ARM)
 

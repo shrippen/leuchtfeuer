@@ -27,7 +27,7 @@ Linux).
 | `src/lfbus/`, `src/wamp/`, `src/relsign/` | The client of the local bus; the client for the Invoke's vendor software; signing and checking a release. |
 | `device/leuchtfeuer/` | The shared part installed on the device: the hook (services, firewall, logs, updates, watchdog), the audio chain, one start script per receiver in `services/`, update and migration. |
 | `device/src/` | The audio plug-ins in C: equalizer, the tap for the visualizer, the output into a pipe for groups, two shims. |
-| `targets/<id>/` | The device's part: its hook functions (`target.sh`), audio output, own services, packaging, optional modules (Tidal). |
+| `targets/<id>/` | The device's part: its hook functions (`target.sh`), audio output, own services, packaging, optional modules (Tidal, AirPlay 2). |
 | `custom_components/leuchtfeuer/` | The Home Assistant integration (installed through HACS). |
 | `tools/`, `build.sh`, `scripts/` | Building each program (`build-*.sh`, Docker toolchains), the release package, Kante sync, the structure check (synced copy); assembling and checking an installation. The Invoke's tools for flashing and backup lie here too, beside the shared ones. |
 | `flash.sh`, `install.sh`, `uninstall.sh` | Flashing the Invoke step by step with the tools from `tools/` and `scripts/`; installing on and removing from the Invoke over the network. An exception at the top level, where the guides point; `generic` has `targets/generic/setup.sh`, and `docs/get.sh`, the public one-command installer that fetches and checks the package, installs the programs and starts `setup.sh`. |
