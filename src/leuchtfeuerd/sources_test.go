@@ -142,7 +142,7 @@ func TestMixerSync(t *testing.T) {
 		t.Fatalf("%v", m.ctl)
 	}
 	x.SetMuted("spotify", true)
-	x.Duck(15)
+	x.Duck(duckAnnounce, 15)
 	x.sync(false)
 	if m.ctl["Quelle spotify"] != 0 || m.ctl["Quelle radio"] != softvolForDB(15) {
 		t.Fatalf("%v", m.ctl)

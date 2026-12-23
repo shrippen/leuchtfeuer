@@ -109,8 +109,8 @@ func TestVoiceSatellite(t *testing.T) {
 	if st := v.Status(); st.State != "listening" || !st.Connected || !st.Streaming {
 		t.Fatalf("Zustand: %+v", st)
 	}
-	if m := ta.mix; m.duck != 20 {
-		t.Fatalf("Musik nicht abgesenkt: %d", m.duck)
+	if m := ta.mix; m.duckDB() != 20 {
+		t.Fatalf("Musik nicht abgesenkt: %d", m.duckDB())
 	}
 	writeWyoming(c, "transcript", map[string]any{"text": "Wie spät ist es"}, nil)
 	writeWyoming(c, "synthesize", map[string]any{"text": "Es ist sieben Uhr."}, nil)
@@ -128,7 +128,7 @@ func TestVoiceSatellite(t *testing.T) {
 	if st.LastHeard != "Wie spät ist es" || st.LastAnswer != "Es ist sieben Uhr." || st.State != "idle" {
 		t.Fatalf("nach der Antwort: %+v", st)
 	}
-	if m := ta.mix; m.duck != 0 {
+	if m := ta.mix; m.duckDB() != 0 {
 		t.Fatal("Musik bleibt abgesenkt")
 	}
 	// Taste: Pipeline ab der Spracherkennung, danach wieder Aktivierungswort
