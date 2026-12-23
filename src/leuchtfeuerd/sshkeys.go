@@ -91,12 +91,7 @@ func listSSHKeys() ([]sshKey, error) {
 }
 
 func writeKeyLines(lines []string) error {
-	p := authorizedKeysPath()
-	tmp := p + ".new"
-	if err := os.WriteFile(tmp, []byte(strings.Join(lines, "\n")+"\n"), 0o600); err != nil {
-		return err
-	}
-	return os.Rename(tmp, p)
+	return writeFileAtomic(authorizedKeysPath(), []byte(strings.Join(lines, "\n")+"\n"), permPrivate)
 }
 
 func addSSHKey(line string) (sshKey, error) {

@@ -71,6 +71,8 @@ Aufwand: klein bis mittel. Risiko: gering.
 Beleg: `src/leuchtfeuerd/app.go:323`, `src/leuchtfeuerd/sources.go:314`, `src/leuchtfeuerd/sched.go:514`, `src/leuchtfeuerd/ring.go:131`, `src/leuchtfeuerd/web.go:302`, `src/leuchtfeuerd/sounds_api.go:59`, `src/leuchtfeuerd/backup_api.go:24`, `src/leuchtfeuerd/backup.go:94`, `src/leuchtfeuerd/web.go:440`, `src/leuchtfeuerd/web.go:490`, `src/leuchtfeuerd/control.go:84`, `docs/API.md:132`.
 
 ### 5. Sicheres Speichern ist 13-mal einzeln gebaut
+Behoben: #113
+
 Damit eine Datei beim Speichern nie halb geschrieben zurückbleibt, schreibt der Dienst erst eine Zwischendatei und benennt sie dann um. Dafür gibt es eine gemeinsame Funktion, die aber nur Tonausgabe, Soundkarten und Netzwerk-Ports nutzen. An 13 weiteren Stellen steht derselbe Ablauf noch einmal, mit verschiedenen Endungen. Zwei davon, die Anmeldungen und die Lautstärke auf allgemeinen Linux-Geräten, verschweigen einen Fehler. Eine Verbesserung am Speichern muss man heute überall einzeln einbauen.
 
 Vorschlag: Die gemeinsame Funktion bekommt die Zugriffsrechte als Angabe, alle Stellen nutzen sie, und Fehler kommen ins Protokoll. Wichtig ist, dass Dateien mit Geheimnissen weiter nur für den Administrator lesbar sind.

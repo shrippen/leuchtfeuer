@@ -363,11 +363,7 @@ func (s *soundStore) writeMap(m map[string]string) error {
 		fmt.Fprintf(&b, "%s\t%s\n", k, m[k])
 	}
 	os.MkdirAll(soundDir(), 0o755)
-	tmp := filepath.Join(soundDir(), "vendor.map.new")
-	if err := os.WriteFile(tmp, []byte(b.String()), 0o644); err != nil {
-		return err
-	}
-	return os.Rename(tmp, filepath.Join(soundDir(), "vendor.map"))
+	return writeFileAtomic(filepath.Join(soundDir(), "vendor.map"), []byte(b.String()), permShared)
 }
 
 // Scan sucht WAV-Dateien der Hersteller-Software (Ergebnis 10 Minuten gültig).
@@ -469,10 +465,7 @@ func (s *soundStore) ReplaceVendor(path string, in []byte) error {
 	}
 	os.MkdirAll(soundDir(), 0o755)
 	dst := filepath.Join(soundDir(), name)
-	if err := os.WriteFile(dst+".new", out, 0o644); err != nil {
-		return err
-	}
-	if err := os.Rename(dst+".new", dst); err != nil {
+	if err := writeFileAtomic(dst, out, permShared); err != nil {
 		return err
 	}
 	m := s.readMap()
@@ -545,11 +538,11 @@ func replaceTone(id string, in []byte) error {
 	}
 	os.MkdirAll(soundDir(), 0o755)
 	dst := filepath.Join(soundDir(), "tone-"+id+".wav")
-	if err := os.WriteFile(dst+".new", d.convert(pcmFormat{Rate: 48000, Channels: 2, Bits: 16}).wav(), 0o644); err != nil {
+	if err := writeFileAtomic(dst, d.convert(pcmFormat{Rate: 48000, Channels: 2, Bits: 16}).wav(), permShared); err != nil {
 		return err
 	}
 	log.Printf("Ton %s ersetzt (%.1f s)", id, d.seconds())
-	return os.Rename(dst+".new", dst)
+	return nil
 }
 
 func resetTone(id string) error {
