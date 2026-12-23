@@ -140,6 +140,18 @@ Am 2026-09-30 erfolgreich benutzt (siehe unten).
   `scripts/verify-after-flash.sh` (factory_setting inkl. OOB, B-Partitionen, fw_stat, BBT
   gegen Sicherung; geschriebene Partitionen gegen Abbild) – am ungeflashten Gerät getestet.
 
+## Schutz vor dem Unbrauchbarmachen (2026-12-23, ohne Gerät)
+
+- `l2nand` lädt das Abbild erst ganz in den RAM, löscht und schreibt dann Eintrag für Eintrag in der Reihenfolge des Kopfs,
+  `block0` zuerst. Die CRC prüft es vermutlich je Eintrag erst nach dem Löschen (so der offene Nachfolger, `nandburn.c` von
+  Synaptics; der U-Boot hier ist verschlüsselt). Ob der Flashing-Modus ein zerstörtes `block0` überlebt, ist nirgends belegt;
+  ein öffentlicher Fall (falsches `99_IMAGE` geflasht) endete ohne Konsole. Darum schreibt `flash.sh` nur abweichende
+  Einträge (`tools/flash-image.py`). Die Zahl der Einträge im Kopf ist variabel: `99_IMAGE` hat 8, `83_IMAGE` 9.
+- `usb_boot` sammelt die Eingabe bis zum Zeilenende und schickt sie am Stück (Disassemblat, `telnet_getchar`). Ein Befehl lässt
+  sich also nicht vor dem Enter prüfen; `tools/uboot-send.sh` legt ihn mit `set` ab, liest ihn mit `printenv` zurück und
+  startet ihn mit `run`. `printenv` ist an einem Invoke belegt, `run` nicht; kennt der U-Boot es nicht, wird nichts geschrieben.
+- Offen: Welchen Startplatz (A/B, `fw_stat`) ein Gerät nutzt und ob `postbootloaderB`/`tz_en-B` dann passen müssen.
+
 ## Plan
 
 1. udev-Regel installieren (sudo), Flashing-Modus, `tools/usb-ramboot.sh backup`,

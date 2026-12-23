@@ -124,11 +124,17 @@ It can take several attempts (the boot ROM sometimes resets 2-3 times before the
 ```
 
 It reads the flash, checks the backup, copies it to a second place, asks, flashes, and compares the result with the backup.
-Without a complete backup of this very speaker it writes nothing. If you have a backup from earlier:
+Without a complete backup of this very speaker it writes nothing. It writes only what differs from the backup, so boot blocks
+that are right already are never erased; if they differ, it says so and asks. `app` (settings, Wi-Fi, an installed Leuchtfeuer)
+is always written anew: a speaker that runs Leuchtfeuer already needs no flashing, `./install.sh` updates it. If you have a backup from earlier:
 `./flash.sh --backup backup/<time>`. Continue with part 3. Parts 1 and 2 are the same by hand.
 
 > `flash.sh` calls the tools below, which were used once on one device. The guided run itself has been tested only with
-> stand-ins, **not yet on a speaker**.
+> stand-ins, **not yet on a speaker**. To see on your speaker whether everything up to the writing works, type anything but
+> `flash` at the last question: until then nothing has been written.
+>
+> What can go wrong for good: a power cut in the seconds in which `block0`, the boot loaders or `tz_en` are erased. Nobody has shown that
+> the flashing mode still works then. A cut while anything else is written is repaired by running `flash.sh` again.
 
 ## 1. Back up the NAND (mandatory)
 
@@ -147,9 +153,13 @@ credentials in `app`; never publish it. Restoring a damaged `factory_setting` is
 
 ```sh
 tools/usb-flash.sh                  # start; then trigger flashing mode. Loads U-Boot into RAM, console in recon/
+tools/uboot-send.sh "help l2nand"   # must answer "without erase all NAND content" for -m
 tools/uboot-send.sh "l2nand -m 83"  # flashes firmware/83_IMAGE (StockRoot 11.1842). -m = erase only the blocks
-                                    # that are written. (uboot-send.sh refuses l2nand without -m)
+                                    # that are written. (uboot-send.sh refuses l2nand without -m,
+                                    # and reads the command back from the boot loader before it runs)
 ```
+
+By hand the whole image is written, the boot blocks too; `flash.sh` leaves out what is right already.
 
 Wait for `Congratulations! u2nand succeed!` in the log. Optional but recommended check that `factory_setting`,
 the B partitions and the bad-block table are still identical to your backup:

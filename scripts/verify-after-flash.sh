@@ -6,6 +6,8 @@
 #   - factory_setting, postbootloaderB, tz_en-B, fw_stat: Daten == Sicherung
 #   - factory_setting und tail (BBT): Daten+OOB == Sicherung (nand_raw_oob.bin)
 #   - block0, pre-/post-bootloader, tz_en, bootimgs(_B), bsl, rootfs: Anfang == Abbild
+# Rückgabe: 0 alles richtig; 10 (kein Wert, mit dem ein Hilfsprogramm scheitert) nur Teile falsch, ohne die der Flashing-Modus noch geht (neuer Anlauf nach dem Abziehen
+# möglich); 1 alles andere: Startblöcke, Zertifikate, unveränderliche Teile oder die Prüfung selbst.
 # Gibt nur Prüfsummen/Ergebnisse aus, nie Inhalte (factory_setting enthält Geräteschlüssel).
 set -euo pipefail
 here=$(cd "$(dirname "$0")/.." && pwd)
@@ -38,9 +40,11 @@ python3 - "$bk" "$img" "$tmp" <<'EOF'
 import hashlib, struct, sys
 bk, img, t = sys.argv[1:]
 h = lambda b: hashlib.sha256(b).hexdigest()[:16]
-ok = True
+failed = set()
+REPEATABLE = {"bootimgs", "bootimgs_B", "bsl", "rootfs"}
 def res(name, good, note=""):
-    global ok; ok &= good
+    if not good:
+        failed.add(name)
     print(f"  {'OK    ' if good else 'FEHLER'} {name} {note}")
 names = {0: "block0", 1: "pre-bootloader", 2: "post-bootloader", 3: "postbootloaderB",
          4: "factory_setting", 5: "tz_en", 6: "tz_en-B", 7: "bootimgs_B", 8: "bsl",
@@ -64,7 +68,9 @@ for i in range(struct.unpack("<I", d[28:32])[0]):
     if name == "app":
         print("  (app: yaffs2-Abbild mit eigenem Format, nicht direkt vergleichbar)"); continue
     a = open(f"{t}/mtd{num[name]}.bin", "rb").read()
+    if name == "pre-bootloader":   # acht Kopien
+        data *= 8; size *= 8
     rest = set(a[size:]) <= {0xFF}
-    res(f"mtd{num[name]} {name}", a[:size] == data, "" if rest else "(Rest nicht leer)")
-sys.exit(0 if ok else 1)
+    res(name, a[:size] == data, "" if rest else "(Rest nicht leer)")
+sys.exit(0 if not failed else 10 if failed <= REPEATABLE else 1)
 EOF

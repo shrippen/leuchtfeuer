@@ -27,7 +27,7 @@ For a Raspberry Pi 2 or newer there is an image: Raspberry Pi OS Lite that sets 
 3. After about three minutes connect the phone to the Wi-Fi **Leuchtfeuer-XXXX**, password `leuchtfeuer`. The setup page opens by
    itself, otherwise go to `http://10.42.0.1/`. With a network cable open `http://leuchtfeuer.local/` instead.
 4. Choose your Wi-Fi, a name and a password for the web interface. The speaker then loads the newest Leuchtfeuer, checks its
-   signature and installs it, in about ten minutes. Go on at `http://leuchtfeuer.local:8080/`; the sound card is under
+   signature and installs it, in about ten minutes; leave the power on until then. Go on at `http://leuchtfeuer.local:8080/`; the sound card is under
    Settings > Output.
 
 - The password of the setup Wi-Fi stands in this guide, so somebody nearby could listen while you type. If that bothers you, use

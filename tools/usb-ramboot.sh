@@ -21,6 +21,7 @@ work=$(mktemp -d "${TMPDIR:-/tmp}/invoke-usbboot.XXXXXX")
 # Nur die Images für den RAM-Boot kopieren; 80/83_IMAGE (NAND-Abbild) bewusst NICHT,
 # damit ein versehentliches "l2nand 83" ins Leere läuft.
 cp "$src"/{usb_boot,bcm_erom.bin.usb,bootloader.img,drm_erom.img,sysinit.img,0[6-9]_IMAGE,81_IMAGE,82_IMAGE} "$work"/
+(cd "$work" && sha256sum --quiet -c "$here/tools/flash-tool.sha256") || { echo "Das Flash-Werkzeug ist nicht das bekannte – Abbruch" >&2; exit 1; }
 
 # Partitionstabelle des Invoke (aus cmdline.txt in bootimgs der Firmware 11.1842/12.2134),
 # alles read-only, dazu der Rest (BBT-Bereich) und eine Gesamt-Partition über den ganzen Chip.

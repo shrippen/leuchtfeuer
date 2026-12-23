@@ -24,12 +24,14 @@ sign
 printf ' 0 [vc4hdmi0       ]: vc4-hdmi - vc4-hdmi-0\n                      vc4-hdmi-0\n 1 [Headphones     ]: bcm2835_headpho - bcm2835 Headphones\n 2 [Mic            ]: USB-Audio - Mikrofon\n' > "$T/asound/cards"
 printf '00-00: x : x : playback 1\n01-00: y : y : playback 8\n02-00: z : z : capture 1\n' > "$T/asound/pcm"
 # Skript mit Prüfschlüssel, Pfaden und "Terminal" des Tests
-sed -e "s|^PUBKEY=.*|PUBKEY=$PUB|" -e "s|^DIR=.*|DIR=$T/opt|" -e "s|^UNIT=.*|UNIT=$T/unit|" -e "s|^TTY=.*|TTY=/dev/null ASOUND=$T/asound|" "$ROOT/docs/get.sh" > "$T/get.sh"
+sed -e "s|^PUBKEY=.*|PUBKEY=$PUB|" -e "s|^DIR=.*|DIR=$T/opt|" -e "s|^UNIT=.*|UNIT=$T/unit|" -e "s|^FRESH=.*|FRESH=$T/var/fresh|" -e "s|^TTY=.*|TTY=/dev/null ASOUND=$T/asound|" "$ROOT/docs/get.sh" > "$T/get.sh"
 stub(){ printf '#!/bin/sh\n%s\n' "$2" > "$T/bin/$1"; chmod +x "$T/bin/$1"; }
 stub id 'echo 0'
 stub uname 'echo ${UNAME:-aarch64}'
-stub dpkg '[ "$1" = --print-architecture ] && { echo ${DPKG:-arm64}; exit; }; [ "$2" = snapclient ]'
-stub apt-get "echo \"\$@\" >> $T/apt.log"
+stub dpkg "[ \"\$1\" = --print-architecture ] && { echo \${DPKG:-arm64}; exit; }; echo dpkg \"\$@\" >> $T/apt.log"
+# snapclient ist da und festgehalten (apt-mark hold), shairport-sync war es (nur seine Einstellungen liegen noch)
+stub dpkg-query '[ -z "$HALF" ] || { echo half-configured; exit; }; case "${ALL:-0}$*" in 1*|*snapclient*) case $3 in *db:*) echo installed ;; *) echo hold ok installed ;; esac ;; *shairport-sync*) echo config-files ;; *) exit 1 ;; esac'
+stub apt-get "echo \"\$@\" >> $T/apt.log; [ -z \"\$KILL\" ] || [ \"\$1\" != install ] || kill -9 \$PPID; [ \"\$1\" != install ] || exit \${APT:-0}"
 stub openssl "[ -z \"\$OLDSSL\" ] || [ \"\$2\" != -help ] || exit 0; exec $(command -v openssl) \"\$@\""
 stub systemctl "echo \"\$@\" >> $T/systemctl.log; [ \"\$1\" != is-active ] || [ \"\$3\" = snapclient ]"
 stub curl 'for a in "$@"; do u=$a; done; case $1 in -fsSLI) echo https://x/releases/tag/v9.9.9 ;; *) cp "'"$T"'/web/${u##*/}" "$3" ;; esac'
@@ -40,6 +42,17 @@ check "Angaben gehen an setup.sh" 'grep -qx -- "--dir $T/opt --name Bad --card H
 check "Bluetooth dabei, dessen eigene Wiedergabe aus" 'grep -q "bluez-alsa-utils" "$T/apt.log" && grep -q "disable --now bluealsa-aplay" "$T/systemctl.log"'
 check "neu installierte Dienste aus" 'grep -q "disable --now shairport-sync" "$T/systemctl.log" && grep -q "disable --now gmediarender" "$T/systemctl.log"'
 check "vorhandener Dienst bleibt, mit Hinweis" '! grep -q "^disable --now snapclient" "$T/systemctl.log" && grep -q "snapclient already runs" "$T/out"'
+check "unterbrochenes dpkg wird zuerst fertig eingerichtet" 'grep -n "configure -a" "$T/apt.log" | grep -q "^[12]:"'
+check "fehlende Abhängigkeiten nach einem Abbruch werden nachgeholt" 'grep -q "^-f --no-remove install" "$T/apt.log" && [ ! -e "$T/var/fresh" ]'
+# Stromausfall, während apt einrichtet: der nächste Lauf findet alle Pakete fertig vor
+KILL=1 run --name Bad --card Headphones
+ALL=1 run --name Bad --card Headphones
+check "nach Stromausfall: neue Dienste im zweiten Lauf aus" 'grep -q "disable --now shairport-sync" "$T/systemctl.log" && ! grep -q "^disable --now snapclient" "$T/systemctl.log" && [ ! -e "$T/var/fresh" ]'
+KILL=1 run --name Bad --card Headphones
+HALF=1 run --name Bad --card Headphones
+check "nach Stromausfall: halb eingerichteter eigener Dienst bleibt" 'grep -q "disable --now gmediarender" "$T/systemctl.log" && ! grep -q "^disable --now snapclient" "$T/systemctl.log"'
+APT=100 run --name Bad --card Headphones
+check "apt scheitert: neue Dienste trotzdem aus, kein setup.sh" '[ ! -f "$T/setup.args" ] && grep -q "disable --now gmediarender" "$T/systemctl.log"'
 DPKG=armhf UNAME=aarch64 run --name Bad --card 1
 check "32-Bit-System mit 64-Bit-Kernel: armv7" 'grep -q "(armv7)" "$T/out" && [ -f "$T/setup.args" ]'
 DPKG=armhf UNAME=armv6l run

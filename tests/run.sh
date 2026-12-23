@@ -29,6 +29,10 @@ step "AirPlay-Dienst (mDNS-Verfahren)" sh tests/shairport_test.sh
 step "Paketdateien für Updates erlaubt" sh tests/update_paths_test.sh
 step "install.sh: Prüfschlüssel" bash tests/install_key_test.sh
 step "flash.sh: geschrieben wird nur mit Sicherung" bash tests/flash_test.sh
+step "Abbild nur mit Abweichendem" python3 tests/flash_image_test.py
+step "Konsole des Bootloaders: gestörte Befehle" bash tests/uboot_console_test.sh
+step "flash.sh gegen nachgebildeten NAND: Stromausfall" bash tests/flash_e2e.sh cut
+step "flash.sh gegen nachgebildeten NAND: zu viel gelöscht" bash tests/flash_e2e.sh stray
 step "Build: Quellen vom Host laden und prüfen" bash tests/build_fetch_test.sh
 step "ELF: schwache Versionsanforderung" sh tests/elf_weak_test.sh
 if command -v curl >/dev/null && command -v cc >/dev/null; then
