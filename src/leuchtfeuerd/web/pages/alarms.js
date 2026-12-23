@@ -3,11 +3,12 @@
 
 const timersHTML = () => S.timers.map(t => `<div class="item"><div><div class="t">${esc(t.name)}</div><div class="s">${fmtDur(t.remaining)}${t.paused ? ' · ' + T('paused', 'angehalten') : ''}</div></div><button class="btn btn-outline btn-sm" data-tcancel="${t.id}" aria-label="${tt('Cancel timer', 'Timer abbrechen')}: ${esc(t.name)}">${ico('trash')}</button></div>`).join('');
 // was nur für den nächsten Termin gilt und kein Feld hat, bleibt beim Speichern erhalten
-// Ein neues Datum hebt „aussetzen“ auf, neues Datum und Wiedereinschalten eine vergangene Verschiebung: Sonst klingelte er nie.
+// Ein neues Datum ist ein neuer Termin: Aussetzen und Verschieben früherer Termine enden. Beim Wiedereinschalten endet eine
+// vergangene Verschiebung, sonst klingelte er nie.
 const keepOnce = (a = {}, onDate = '', enabled = false) => {
-  const newDay = onDate && onDate !== a.onDate, again = onDate && enabled && !a.enabled;
-  const moveOver = a.move && Date.parse(a.move.to) <= Date.parse(S.now);
-  return { skipDate: newDay ? '' : a.skipDate || '', move: (newDay || again) && moveOver ? undefined : a.move };
+  if (onDate && onDate !== a.onDate) return { skipDate: '' };
+  const again = onDate && enabled && !a.enabled, moveOver = a.move && Date.parse(a.move.to) <= Date.parse(S.now);
+  return { skipDate: a.skipDate || '', move: again && moveOver ? undefined : a.move };
 };
 const movedBtn = a => isMoved(a) ? `<button class="btn btn-outline btn-sm" data-amove="0" data-id="${esc(a.id)}">${T('Once at', 'Einmal um')} ${fmtTime(a.move.to)} ${T('— undo', '— zurücknehmen')}</button>` : '';
 // Einmaliger Wecker (onDate): der nächste Tag, an dem es am Lautsprecher so spät wird: heute oder morgen
