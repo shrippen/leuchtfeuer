@@ -48,6 +48,8 @@ Aufwand: klein. Risiko: gering; das Ersetzen von Tönen hat Tests, die Seite der
 Beleg: `src/leuchtfeuerd/sounds.go:36`, `src/leuchtfeuerd/sounds.go:45`, `src/leuchtfeuerd/sounds.go:560`, `src/leuchtfeuerd/announce.go:59`, `src/leuchtfeuerd/web/pages/overview.js:8`, `src/leuchtfeuerd/web/pages/settings.js:252`, `src/leuchtfeuerd/web/pages/settings.js:265`.
 
 ### 4. Der Schlummertimer hält nicht alles an, und vier Adressen der Weboberfläche fügen eigene Schritte hinzu (Rest des alten Funds 1)
+Behoben: #114
+
 **Schlummertimer behoben am 23.12.2026** (c168d1f, 10201de), mit Tests: Er beendet ein Briefing; ein klingelnder Wecker klingelt in voller Lautstärke weiter. Die vier Adressen sind offen.
 
 Der Stopp-Knopf der Weboberfläche ist inzwischen in Ordnung: Seine Adresse ruft nur noch eine Funktion des Wecker-Teils auf. Was „alles anhalten“ bedeutet, steht aber weiter zweimal da, mit verschiedenem Ergebnis:

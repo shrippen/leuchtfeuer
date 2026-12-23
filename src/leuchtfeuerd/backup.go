@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"log"
 	"net/http"
 	"os"
 	"os/exec"
@@ -150,6 +151,8 @@ func restoreBackup(r io.Reader) (int, error) {
 			return 0, err
 		}
 	}
+	log.Printf("Sicherung zurückgespielt (%d Dateien), Dienste starten neu", len(files))
+	restartAllServices()
 	return len(files), nil
 }
 

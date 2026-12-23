@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"testing"
 )
 
@@ -156,5 +157,74 @@ func TestReplaceVendorAndTones(t *testing.T) {
 	resp, _ = http.Post(srv.URL+"/api/sounds/upload?target=vendor:/etc/passwd", "audio/wav", bytes.NewReader(sineWAV(48000, 1, 16, 1, 300)))
 	if resp.StatusCode != 400 {
 		t.Fatal("beliebige Datei überdeckbar")
+	}
+}
+
+// fileRecorder merkt sich die gespielte Datei und gilt sofort als fertig.
+type fileRecorder struct {
+	*fakePlayer
+	files chan string
+}
+
+func (p fileRecorder) PlayFile(_, _, path string, _ bool) { p.files <- path }
+
+// Vorhören: Der Klang landet vollständig in einer Zwischendatei, und die spielt die Durchsage.
+func TestSoundPreviewPlaysFile(t *testing.T) {
+	ta := newTestApp(t, "2026-10-05 07:00:00")
+	old := dataDir
+	dataDir = t.TempDir()
+	t.Cleanup(func() { dataDir = old })
+	t.Setenv("TMPDIR", t.TempDir())
+	ta.sounds = newSoundStore()
+	rec := fileRecorder{ta.pl, make(chan string, 1)}
+	ta.ann.pl = rec
+
+	r := ta.apiPost((*webServer).soundRoutes, "/api/sounds/play", strings.NewReader(`{"target":"tone:beep"}`))
+	if r.Code != 200 {
+		t.Fatal(r.Code, r.Body.String())
+	}
+	path := <-rec.files
+	ta.ann.mu.Lock() // wartet das Ende der Durchsage ab
+	ta.ann.mu.Unlock()
+	got, err := os.ReadFile(path)
+	_, want, _ := ta.sounds.soundSource("tone:beep", false)
+	if err != nil || !bytes.Equal(got, want) || filepath.Dir(path) != os.Getenv("TMPDIR") {
+		t.Fatalf("%s: %d von %d Bytes, %v", path, len(got), len(want), err)
+	}
+
+	r = ta.apiPost((*webServer).soundRoutes, "/api/sounds/play", strings.NewReader(`{"target":"tone:gibtsnicht"}`))
+	if r.Code != 400 || len(rec.files) != 0 {
+		t.Fatal(r.Code, r.Body.String())
+	}
+}
+
+// Lässt sich die Zwischendatei nicht schreiben (voller Speicher), meldet das Vorhören den Fehler und spielt nichts.
+func TestSoundPreviewWriteError(t *testing.T) {
+	ta := newTestApp(t, "2026-10-05 07:00:00")
+	old := dataDir
+	dataDir = t.TempDir()
+	t.Cleanup(func() { dataDir = old })
+	tmp := t.TempDir()
+	t.Setenv("TMPDIR", tmp)
+	ta.sounds = newSoundStore()
+	rec := fileRecorder{ta.pl, make(chan string, 1)}
+	ta.ann.pl = rec
+
+	// Höchstgröße für Dateien: Das Schreiben bricht nach 16 Bytes mit EFBIG ab.
+	var limit syscall.Rlimit
+	if err := syscall.Getrlimit(syscall.RLIMIT_FSIZE, &limit); err != nil {
+		t.Fatal(err)
+	}
+	if err := syscall.Setrlimit(syscall.RLIMIT_FSIZE, &syscall.Rlimit{Cur: 16, Max: limit.Max}); err != nil {
+		t.Fatal(err)
+	}
+	r := ta.apiPost((*webServer).soundRoutes, "/api/sounds/play", strings.NewReader(`{"target":"tone:beep"}`))
+	syscall.Setrlimit(syscall.RLIMIT_FSIZE, &limit)
+
+	if r.Code != 400 || !strings.Contains(r.Body.String(), "file too large") {
+		t.Fatal(r.Code, r.Body.String())
+	}
+	if left, _ := filepath.Glob(filepath.Join(tmp, "lf-preview-*")); len(left) != 0 {
+		t.Fatalf("Rest: %v", left)
 	}
 }

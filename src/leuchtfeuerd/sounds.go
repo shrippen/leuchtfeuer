@@ -6,6 +6,7 @@ import (
 	"crypto/sha256"
 	"encoding/binary"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"io"
 	"io/fs"
@@ -583,6 +584,37 @@ func (s *soundStore) soundSource(target string, original bool) (string, []byte, 
 		return filepath.Base(p), b, err
 	}
 	return "", nil, errText("Ziel tone:<Name> oder vendor:<Pfad>", "target tone:<name> or vendor:<path>")
+}
+
+// previewLifetime: so lange bleibt die Zwischendatei des Vorhörens liegen.
+const previewLifetime = 5 * time.Minute
+
+// previewSound spielt einen Klang über die Durchsage auf dem Lautsprecher vor (Ziele wie soundSource).
+func (a *app) previewSound(target string, original bool) error {
+	name, b, err := a.sounds.soundSource(target, original)
+	if err != nil {
+		return err
+	}
+	path, err := writePreview(b)
+	if err != nil {
+		return err
+	}
+	time.AfterFunc(previewLifetime, func() { os.Remove(path) })
+	return a.ann.Play(announceReq{file: path, Name: name})
+}
+
+// writePreview legt die Zwischendatei an; nach einem Fehler bleibt kein halber Rest liegen.
+func writePreview(b []byte) (string, error) {
+	f, err := os.CreateTemp("", "lf-preview-*.wav")
+	if err != nil {
+		return "", err
+	}
+	_, err = f.Write(b)
+	if err = errors.Join(err, f.Close()); err != nil {
+		os.Remove(f.Name())
+		return "", err
+	}
+	return f.Name(), nil
 }
 
 // limitReader für Uploads

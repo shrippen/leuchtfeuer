@@ -179,3 +179,31 @@ func TestServiceHeadersAndGroups(t *testing.T) {
 		t.Fatal("unbekannte Gruppe angenommen")
 	}
 }
+
+// Umschalten über die Weboberfläche: genau eine Änderungsmeldung, bei einer unbekannten Gruppe keine.
+func TestGroupSwitchReports(t *testing.T) {
+	ta := newTestApp(t, "2026-10-01 10:00:00")
+	old := servicesDir
+	servicesDir = t.TempDir()
+	t.Cleanup(func() { servicesDir = old })
+	os.WriteFile(filepath.Join(servicesDir, "snapclient.sh"), []byte("#!/bin/sh\n# group: snapcast\n# default: off\n"), 0o755)
+	reports := 0
+	t.Cleanup(ta.Listen(func(kind string, _ map[string]any) {
+		if kind == "settings" {
+			reports++
+		}
+	}))
+	post := func(body string) int {
+		return ta.apiPost((*webServer).deviceRoutes, "/api/services/group", strings.NewReader(body)).Code
+	}
+
+	if code := post(`{"group":"snapcast","enabled":true}`); code != 200 || reports != 1 || ta.cfg.Get("SERVICE_SNAPCAST", "") != "on" {
+		t.Fatalf("ein: %d, %d Meldungen", code, reports)
+	}
+	if code := post(`{"group":"snapcast","enabled":false}`); code != 200 || reports != 2 || ta.cfg.Get("SERVICE_SNAPCAST", "") != "off" {
+		t.Fatalf("aus: %d, %d Meldungen", code, reports)
+	}
+	if code := post(`{"group":"gibtsnicht","enabled":true}`); code != 400 || reports != 2 {
+		t.Fatalf("unbekannt: %d, %d Meldungen", code, reports)
+	}
+}
