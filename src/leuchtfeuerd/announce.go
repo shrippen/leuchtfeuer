@@ -36,7 +36,7 @@ type announceFail struct {
 type announceReq struct {
 	file   string // eigene WAV-Datei (nur intern: Klang anhören)
 	URL    string `json:"url"`
-	Tone   string `json:"tone"`   // Ton aus announceTones (statt URL)
+	Tone   string `json:"tone"`   // Ton aus toneNames (statt URL)
 	Volume int    `json:"volume"` // % des Reglerbereichs für diese Durchsage, 0 = wie das Gerät
 	Name   string `json:"name"`
 
@@ -60,29 +60,25 @@ func newAnnouncer(a *app, sink string) *announcer {
 	return &announcer{a: a, pl: newPlayer(map[string]string{"": sink})}
 }
 
-// announceTones: die Töne einer Durchsage, in der Reihenfolge der Anzeige. Die Oberfläche bekommt die Namen über
-// GET /api/settings, ein Test hält Home Assistant gleich.
-var announceTones = []struct {
-	name  string
-	notes []note
-}{{"chime", toneChime}, {"bell", toneBell}, {"beep", toneBeep}}
-
+// toneNames: die Töne einer Durchsage, in der Reihenfolge der Anzeige. Die Oberfläche bekommt sie über
+// GET /api/settings (announceTones), ein Test hält Home Assistant gleich.
 func toneNames() []string {
 	var out []string
-	for _, t := range announceTones {
-		out = append(out, t.name)
+	for _, t := range builtinTones {
+		if t.announce {
+			out = append(out, t.name)
+		}
 	}
 	return out
 }
 
-// toneNotes liefert nil für einen unbekannten Ton.
+// toneNotes liefert nil für einen Namen, den eine Durchsage nicht kennt.
 func toneNotes(name string) []note {
-	for _, t := range announceTones {
-		if t.name == name {
-			return t.notes
-		}
+	t := findTone(name)
+	if !t.announce {
+		return nil
 	}
-	return nil
+	return t.notes
 }
 
 func (an *announcer) check(r announceReq) error {

@@ -5,13 +5,9 @@ let lastSig = '';  // letzter gezeichneter Stand: nur bei Änderung neu zeichnen
 let sleepMin = ''; // Schlummertimer: eingetippte Minuten, bleiben beim Neuzeichnen erhalten
 let annTo = 'self'; // Durchsage: „Hier“ ('self') oder „Überall“ ('*'), bleibt beim Neuzeichnen erhalten
 
-// Beschriftung der Durchsage-Töne; die Liste selbst liefert der Dienst (GET /api/settings: announceTones).
-const ANN_TONES = { chime: ['Chime', 'Gong'], bell: ['Door bell', 'Türklingel'], beep: ['Beep', 'Piep'] };
-
-// Knopf eines Tons; ohne Beschriftung zeigt er den Namen.
+// Knopf eines Durchsage-Tons; die Liste liefert der Dienst (GET /api/settings: announceTones).
 function annChip(tone) {
-  const name = esc(tone);
-  return `<button class="chip is-filter" data-ann="${name}">${T(...(ANN_TONES[tone] || [name, name]))}</button>`;
+  return `<button class="chip is-filter" data-ann="${esc(tone)}">${T(...toneLabel(tone))}</button>`;
 }
 
 // ---------------------------------------------------------------- Ansichten

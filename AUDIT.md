@@ -39,6 +39,8 @@ Aufwand: klein. Risiko: gering; das Absenken selbst hat Tests, der gleichzeitige
 Beleg: `src/leuchtfeuerd/mixer.go:78`, `src/leuchtfeuerd/mixer.go:152`, `src/leuchtfeuerd/announce.go:185`, `src/leuchtfeuerd/announce.go:209`, `src/leuchtfeuerd/voice.go:371`, `src/leuchtfeuerd/voice.go:383`.
 
 ### 3. Die eingebauten Töne stehen im Dienst an vier Stellen
+Behoben: #108
+
 Eine Liste nennt die Namen der Töne, zwei weitere Stellen ordnen denselben Namen dieselben Noten zu, und eine vierte Liste nennt die Töne für Durchsagen. Dazu kommen zwei Listen mit Beschriftungen in der Weboberfläche. Ein neuer Ton muss überall nachgetragen werden. Fehlt er in der Weboberfläche bei den Klängen, bricht der Aufbau dieser Einstellungsseite ab, weil es keinen Ersatztext gibt.
 
 Vorschlag: Der Dienst führt eine Tabelle mit Name, Noten und der Angabe „für Durchsagen“, aus der die anderen Stellen lesen. Die Weboberfläche zeigt für unbekannte Töne den Namen, wie sie es bei den Durchsagen schon tut.
@@ -78,6 +80,8 @@ Aufwand: mittel. Risiko: gering, wenn ein Test die Zugriffsrechte prüft.
 Beleg: gemeinsame Funktion `src/leuchtfeuerd/output.go:388`; eigene Fassungen `src/leuchtfeuerd/auth.go:165`, `src/leuchtfeuerd/target_generic.go:75`, `src/leuchtfeuerd/backup.go:149`, `src/leuchtfeuerd/cfg.go:97`, `src/leuchtfeuerd/cfg.go:126`, `src/leuchtfeuerd/notice.go:70`, `src/leuchtfeuerd/secrets.go:56`, `src/leuchtfeuerd/sounds.go:347`, `src/leuchtfeuerd/sounds.go:452`, `src/leuchtfeuerd/sounds.go:533`, `src/leuchtfeuerd/sshkeys.go:99`, `src/leuchtfeuerd/store.go:200`, `src/leuchtfeuerd/tokens.go:57`.
 
 ### 6. Vier Abfragen von Gerät und Netz sind mehrfach gebaut
+Behoben: #110
+
 - **Kennung des Lautsprechers:** MQTT und die Verbindung zu anderen Lautsprechern leiten sie getrennt, aber gleich aus der WLAN-Adresse ab. Ohne WLAN heißen dadurch alle Geräte gleich. Die Gruppenfunktion umgeht das bereits mit einer eigenen Kennung.
 - **Suche im Netz:** Die Suche nach anderen Lautsprechern und die nach Home Assistant, MQTT-Server und Sendspin-Server haben fast denselben Ablauf.
 - **Soundkarten:** Die Liste der Ausgaben und die der Mikrofone lesen dieselben Systemdateien mit verschiedenen Mustern.

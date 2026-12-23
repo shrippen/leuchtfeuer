@@ -5,7 +5,7 @@ from __future__ import annotations
 import asyncio
 from dataclasses import dataclass, field
 import logging
-from typing import Any
+from typing import Any, NamedTuple
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
@@ -21,18 +21,29 @@ _LOGGER = logging.getLogger(__name__)
 type LeuchtfeuerConfigEntry = ConfigEntry[LeuchtfeuerCoordinator]
 
 
+class Station(NamedTuple):
+    """Ein gespeicherter Sender; die Kennung bleibt beim Umsortieren gleich (leer: Dienst bis 1.0.4)."""
+
+    name: str
+    station_id: str
+
+
 @dataclass
 class LeuchtfeuerData:
     """Letzter bekannter Zustand des Lautsprechers."""
 
     status: dict[str, Any] = field(default_factory=dict)
-    stations: list[str] = field(default_factory=list)
+    stations: list[Station] = field(default_factory=list)
 
 
-def stations_from_settings(settings: dict[str, Any]) -> list[str]:
-    """Sendernamen aus GET /api/settings (settings.radio[].name)."""
+def stations_from_settings(settings: dict[str, Any]) -> list[Station]:
+    """Sender aus GET /api/settings (settings.radio[]), in der Reihenfolge von /api/radio/play."""
     radio = (settings.get("settings") or {}).get("radio") or []
-    return [str(s.get("name") or s.get("url") or f"#{i + 1}") for i, s in enumerate(radio) if isinstance(s, dict)]
+    return [
+        Station(str(s.get("name") or s.get("url") or f"#{i + 1}"), str(s.get("id") or ""))
+        for i, s in enumerate(radio)
+        if isinstance(s, dict)
+    ]
 
 
 class LeuchtfeuerCoordinator(DataUpdateCoordinator[LeuchtfeuerData]):

@@ -200,5 +200,10 @@
       "name": "Briefing",
       "description": "Start the briefing."
     }
+  },
+  "exceptions": {
+    "station_gone": {
+      "message": "This station is no longer in the speaker's list."
+    }
   }
 }

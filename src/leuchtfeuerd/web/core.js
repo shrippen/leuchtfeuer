@@ -34,7 +34,7 @@ const PAGES = {};
 const TABS = [
   ['overview', 'Overview', 'Übersicht'], ['radio', 'Radio', 'Radio'], ['alarms', 'Alarms & timers', 'Wecker & Timer'], ['briefing', 'Briefing', 'Briefing'],
   ['settings', 'Settings', 'Einstellungen'], ['ha', 'Home Assistant', 'Home Assistant'], ['network', 'Network', 'Netzwerk'],
-  ['buttons', 'Buttons', 'Tasten'], ['devices', 'Speakers', 'Geräte'], ['system', 'System', 'System'],
+  ['buttons', 'Buttons', 'Tasten'], ['devices', 'Speakers', 'Lautsprecher'], ['system', 'System', 'System'],
 ];
 
 let S = null;        // Status
@@ -48,6 +48,9 @@ const CARD_TYPES = { headphones: ['Headphone jack of the Pi', 'Kopfhörerbuchse 
 const cardTitle = o => CARD_TYPES[o.type] ? T(...CARD_TYPES[o.type]) : esc(o.name);
 const cardSub = o => (CARD_TYPES[o.type] ? esc(o.name) + ' · ' : T('sound card', 'Soundkarte') + ' ') + esc(o.id.slice(5));
 const noCardHint = () => `<div class="callout callout-warn">${T('No sound card found. Plug in a USB sound card; for a HAT add its dtoverlay line to /boot/firmware/config.txt. Then restart the device.', 'Keine Soundkarte gefunden. USB-Soundkarte einstecken; bei einer HAT-Platine ihre dtoverlay-Zeile in /boot/firmware/config.txt eintragen. Dann das Gerät neu starten.')}</div>`;
+// Beschriftung der eingebauten Töne; die Listen liefert der Dienst. Ein Ton ohne Beschriftung zeigt seinen Namen.
+const TONE_LABELS = { alarm: ['Alarm', 'Wecker'], timer: ['Timer', 'Timer'], chime: ['Chime', 'Gong'], bell: ['Door bell', 'Türklingel'], beep: ['Beep', 'Piep'] };
+const toneLabel = name => TONE_LABELS[name] || [esc(name), esc(name)];
 const TONE_PROBLEMS = {
   busy: ['The card is in use by a sound server (PipeWire, PulseAudio) or another program. Stop that program. For a sound server: switch the output to "Built-in output", set ALSA_OUTPUT="pipewire" (or "pulse") in the config file and restart Leuchtfeuer.', 'Die Karte ist von einem Sound-Server (PipeWire, PulseAudio) oder einem anderen Programm belegt. Das Programm beenden. Bei einem Sound-Server: die Ausgabe auf „Eingebaute Ausgabe“ stellen, ALSA_OUTPUT="pipewire" (bzw. "pulse") in die Datei config eintragen und Leuchtfeuer neu starten.'],
   server: ['The card belongs to the sound server. The built-in output plays through it: use "Built-in output" and choose the card in the sound server.', 'Die Karte gehört dem Sound-Server. Die eingebaute Ausgabe spielt über ihn: „Eingebaute Ausgabe“ verwenden und die Karte im Sound-Server wählen.'],

@@ -6,8 +6,6 @@ import (
 	"os"
 	"sync"
 	"time"
-
-	"github.com/godbus/dbus/v5"
 )
 
 // Pairing-Fenster: Der Lautsprecher ist normalerweise weder sichtbar noch koppelbar (schon gekoppelte,
@@ -43,11 +41,7 @@ func (p *pairingWindow) isOpen() bool {
 // pairedSet liefert die Adressen aller gekoppelten Geräte.
 func pairedSet() map[string]bool {
 	set := map[string]bool{}
-	var objs map[dbus.ObjectPath]map[string]map[string]dbus.Variant
-	if err := bus.Object(bluez, "/").Call("org.freedesktop.DBus.ObjectManager.GetManagedObjects", 0).Store(&objs); err != nil {
-		return set
-	}
-	for _, ifs := range objs {
+	for _, ifs := range managedObjects() {
 		if d, ok := ifs["org.bluez.Device1"]; ok {
 			if paired, _ := d["Paired"].Value().(bool); paired {
 				if a, _ := d["Address"].Value().(string); a != "" {
