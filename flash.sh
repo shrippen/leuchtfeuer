@@ -333,7 +333,7 @@ compare_step(){
   ok "certificates untouched, image complete" "Zertifikate unberührt, Abbild vollständig"
 }
 
-RETRY_OK=2   # scripts/verify-after-flash.sh: boot blocks and certificates are right, so the flashing mode will work again
+RETRY_OK=10   # scripts/verify-after-flash.sh: boot blocks and certificates are right, so the flashing mode will work again
 differs(){
   [ "$1" = $RETRY_OK ] || leave_on "The flash differs from what it should hold." "Im Flash steht nicht, was dort stehen soll."
   end_session

@@ -6,7 +6,7 @@
 #   - factory_setting, postbootloaderB, tz_en-B, fw_stat: Daten == Sicherung
 #   - factory_setting und tail (BBT): Daten+OOB == Sicherung (nand_raw_oob.bin)
 #   - block0, pre-/post-bootloader, tz_en, bootimgs(_B), bsl, rootfs: Anfang == Abbild
-# Rückgabe: 0 alles richtig; 2 nur Teile falsch, ohne die der Flashing-Modus noch geht (neuer Anlauf nach dem Abziehen
+# Rückgabe: 0 alles richtig; 10 (kein Wert, mit dem ein Hilfsprogramm scheitert) nur Teile falsch, ohne die der Flashing-Modus noch geht (neuer Anlauf nach dem Abziehen
 # möglich); 1 alles andere: Startblöcke, Zertifikate, unveränderliche Teile oder die Prüfung selbst.
 # Gibt nur Prüfsummen/Ergebnisse aus, nie Inhalte (factory_setting enthält Geräteschlüssel).
 set -euo pipefail
@@ -68,7 +68,9 @@ for i in range(struct.unpack("<I", d[28:32])[0]):
     if name == "app":
         print("  (app: yaffs2-Abbild mit eigenem Format, nicht direkt vergleichbar)"); continue
     a = open(f"{t}/mtd{num[name]}.bin", "rb").read()
+    if name == "pre-bootloader":   # acht Kopien
+        data *= 8; size *= 8
     rest = set(a[size:]) <= {0xFF}
     res(name, a[:size] == data, "" if rest else "(Rest nicht leer)")
-sys.exit(0 if not failed else 2 if failed <= REPEATABLE else 1)
+sys.exit(0 if not failed else 10 if failed <= REPEATABLE else 1)
 EOF

@@ -101,9 +101,9 @@ check "Bootloader ohne -m: nichts geschrieben" '[ $rc != 0 ] && ! written'
 NO_SUCCESS=1; export NO_SUCCESS; run "y|$T/stick|y|flash|"; unset NO_SUCCESS
 check "kein Erfolg gemeldet: Warnung, nicht abziehen" '[ $rc != 0 ] && grep -q "Do NOT unplug" "$T/out" && [ ! -f "$T/compared" ]'
 left
-DIFFERS=2; export DIFFERS; run "y|$T/stick|y|flash|"; unset DIFFERS
+DIFFERS=10; export DIFFERS; run "y|$T/stick|y|flash|"; unset DIFFERS
 check "Vergleich scheitert ohne Startblöcke: neuer Anlauf, kein Ende im Unklaren" '[ $rc != 0 ] && grep -q "boot blocks and certificates are right" "$T/out"'
-DIFFERS=1; export DIFFERS; run "y|$T/stick|y|flash|"; unset DIFFERS
+DIFFERS=2; export DIFFERS; run "y|$T/stick|y|flash|"; unset DIFFERS
 check "Vergleich scheitert bei Startblöcken oder Zertifikaten, auch ungeplant: nicht abziehen" '[ $rc != 0 ] && grep -q "Do NOT unplug" "$T/out"'
 left
 PLAN="block0 app"; export PLAN; run "y|$T/stick|y|n|flash|"

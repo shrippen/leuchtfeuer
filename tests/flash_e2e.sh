@@ -45,8 +45,8 @@ power_cut(){
   check "Zertifikate unberührt" '[ "$(certs)" = "$before" ]'
 }
 stray(){
-  NAND_ALSO=0; export NAND_ALSO; run "y|$T/stick|y|flash|"; unset NAND_ALSO; left
-  check "block0 ungeplant gelöscht: nicht abziehen" '[ $rc != 0 ] && grep -q "Do NOT unplug" "$T/out" && ! grep -q "unplug the speaker, then" "$T/out"'
+  NAND_ALSO=3; export NAND_ALSO; run "y|$T/stick|y|flash|"; unset NAND_ALSO; left
+  check "eine der acht Kopien des pre-bootloader ungeplant gelöscht: nicht abziehen" '[ $rc != 0 ] && grep -q "Do NOT unplug" "$T/out" && ! grep -q "unplug the speaker, then" "$T/out"'
 }
 case $1 in cut) power_cut ;; stray) stray ;; esac
 [ $fail = 0 ] || { cat "$UBOOT_STATE"; tail -n 40 "$T/out"; }
