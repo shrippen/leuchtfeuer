@@ -130,11 +130,19 @@ Das kann mehrere Anläufe brauchen (das Boot-ROM setzt sich manchmal 2-3× zurü
 ```
 
 Es liest den Flash, prüft die Sicherung, kopiert sie an einen zweiten Ort, fragt nach, flasht und vergleicht das Ergebnis
-mit der Sicherung. Ohne vollständige Sicherung genau dieses Lautsprechers schreibt es nichts. Mit einer früheren Sicherung:
+mit der Sicherung. Ohne vollständige Sicherung genau dieses Lautsprechers schreibt es nichts. Geschrieben
+wird nur, was anders ist als in der Sicherung: Startblöcke, die schon stimmen, werden nie gelöscht; stimmen sie nicht, sagt es das
+und fragt. `app` (Einstellungen, WLAN, ein installiertes Leuchtfeuer) wird immer neu geschrieben: Ein Lautsprecher, auf dem
+Leuchtfeuer schon läuft, muss nicht geflasht werden, `./install.sh` aktualisiert ihn. Mit einer früheren Sicherung:
 `./flash.sh --backup backup/<zeit>`. Weiter mit Teil 3. Teil 1 und 2 sind dasselbe von Hand.
 
 > `flash.sh` ruft die Werkzeuge unten auf, die einmal an einem Gerät benutzt wurden. Der geführte Ablauf selbst ist nur mit
-> Attrappen getestet, **noch nicht an einem Lautsprecher**.
+> Attrappen getestet, **noch nicht an einem Lautsprecher**. Ob am eigenen Gerät alles bis zum Schreiben klappt, zeigt ein Lauf,
+> bei dem man auf die letzte Frage etwas anderes als `flashen` eingibt: Bis dahin ist nichts geschrieben.
+>
+> Was endgültig schiefgehen kann: ein Stromausfall in den Sekunden, in denen `block0`, die Bootloader oder `tz_en` gelöscht sind. Dass
+> der Flashing-Modus dann noch geht, hat niemand gezeigt. Ein Ausfall beim Schreiben von allem anderen ist mit einem neuen Lauf
+> von `flash.sh` behoben.
 
 ## 1. NAND sichern (Pflicht)
 
@@ -154,9 +162,13 @@ dieser Sicherung wiederherstellen.
 
 ```sh
 tools/usb-flash.sh                  # starten; dann Flashing-Modus auslösen. Lädt U-Boot in den RAM, Konsole in recon/
+tools/uboot-send.sh "help l2nand"   # muss zu -m "without erase all NAND content" antworten
 tools/uboot-send.sh "l2nand -m 83"  # flasht firmware/83_IMAGE (StockRoot 11.1842). -m = nur die beschriebenen Blöcke
-                                    # löschen. (uboot-send.sh verweigert l2nand ohne -m)
+                                    # löschen. (uboot-send.sh verweigert l2nand ohne -m und liest den
+                                    # Befehl vor dem Ausführen aus dem Bootloader zurück)
 ```
+
+Von Hand wird das ganze Abbild geschrieben, auch die Startblöcke; `flash.sh` lässt weg, was schon stimmt.
 
 Im Log auf `Congratulations! u2nand succeed!` warten. Empfohlene Prüfung, dass `factory_setting`, die B-Partitionen
 und die Bad-Block-Tabelle noch mit der Sicherung übereinstimmen:
