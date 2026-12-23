@@ -45,7 +45,7 @@ func TestVoiceSatellite(t *testing.T) {
 		if dev != "plughw:9,0" {
 			t.Errorf("Mikrofon %s", dev)
 		}
-		return exec.Command("sh", "-c", "while :; do head -c 2048 /dev/zero; sleep 0.02; done")
+		return exec.Command("sh", "-c", "while head -c 2048 /dev/zero; do sleep 0.02; done")
 	}
 	played := make(chan bool, 1)
 	v.aplay = func(rate, width, ch int) *exec.Cmd {
