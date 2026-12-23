@@ -109,6 +109,11 @@ echo 'WEB_PASSWORD_HASH="pbkdf2-sha256:1:aa:bb"' >> "$T/inst/config"; rm "$T/pw"
 check "vorhandenes Passwort bleibt" '[ ! -e "$T/pw" ] && ! grep -q "Passwort" "$T/out"'
 : > "$T/systemctl.log"; set_up --password abc && { echo "FEHLER zu kurzes Passwort angenommen"; fail=1; }
 check "zu kurzes Passwort: der Dienst läuft weiter" '! grep -q "stop" "$T/systemctl.log"'
+# Lehnt leuchtfeuerd das Passwort ab (Umlaute: die Shell zählt Bytes, leuchtfeuerd Zeichen), läuft der Dienst wieder
+echo 'exit 1' >> "$T/s/bin/leuchtfeuerd"; stub systemctl "echo \"\$@\" >> $T/systemctl.log"; : > "$T/systemctl.log"
+set_up --password äöüäö && { echo "FEHLER abgelehntes Passwort angenommen"; fail=1; }
+check "abgelehntes Passwort: der Dienst startet wieder" 'sed -n "/^stop/,\$p" "$T/systemctl.log" | grep -q "^start leuchtfeuer.service"'
+printf '#!/bin/sh\ncat > "%s/pw"\n' "$T" > "$T/s/bin/leuchtfeuerd"
 fresh set_up --password geheim123
 check "angegebenes Passwort gesetzt, nicht gezeigt" 'grep -qx geheim123 "$T/pw" && ! grep -q "geheim123\|Kein Passwort" "$T/out"'
 exit $fail

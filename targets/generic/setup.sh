@@ -122,7 +122,11 @@ fi
 newpw=0
 if [ -z "$PW" ] && ! has_pw && [ -t 1 ]; then PW=$(head -c 8 /dev/urandom | od -An -tx1 | tr -d ' \n'); newpw=1; fi
 if [ -n "$PW" ]; then
-  printf '%s\n' "$PW" | LEUCHTFEUER_DIR="$DIR" "$DIR/bin/leuchtfeuerd" -set-password -config "$DIR/config"
+  printf '%s\n' "$PW" | LEUCHTFEUER_DIR="$DIR" "$DIR/bin/leuchtfeuerd" -set-password -config "$DIR/config" || {
+    # abgelehnt: der Lautsprecher soll nicht stumm bleiben
+    [ $running = 0 ] || systemctl start leuchtfeuer.service
+    exit 1
+  }
   # gleich zeigen: Scheitert danach etwas, wüsste es sonst niemand
   if [ $newpw = 1 ]; then echo "Passwort der Weboberfläche: $PW (nur jetzt angezeigt; in den Einstellungen änderbar)"; fi
 fi
