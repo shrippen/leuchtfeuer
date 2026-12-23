@@ -42,7 +42,7 @@ function sshKeysHTML() {
   return `<div class="card" data-tier="yellow"><h3>${T('SSH keys', 'SSH-Schlüssel')}</h3>
     <p>${T('Public keys that may log in as root (ed25519, ECDSA or RSA). Active within 30 seconds. The last key stays, so access is never lost.', 'Öffentliche Schlüssel, die sich als root anmelden dürfen (ed25519, ECDSA oder RSA). Gilt binnen 30 Sekunden. Der letzte Schlüssel bleibt, damit der Zugang nie verloren geht.')}</p>
     <div class="list" id="ssh-list">${sshKeys ? sshKeys.map(k => `<div class="item"><div><div class="t">${esc(k.comment || k.type)}</div><div class="s">${esc(k.type)} · ${esc(k.fingerprint)}</div></div>
-      <button class="btn btn-outline btn-sm" data-sshdel="${esc(k.fingerprint)}" ${sshKeys.length > 1 ? '' : 'disabled'} aria-label="${tt('Delete', 'Löschen')}">${ico('trash')}</button></div>`).join('') : `<p>${T('Loading …', 'Lädt …')}</p>`}</div>
+      <button class="btn btn-outline btn-sm" data-sshdel="${esc(k.fingerprint)}" ${sshKeys.length > 1 ? '' : 'disabled'}${named(tt('Delete', 'Löschen'), k.comment || k.fingerprint)}>${ico('trash')}</button></div>`).join('') : `<p>${T('Loading …', 'Lädt …')}</p>`}</div>
     <div class="field"><label for="ssh-new">${T('Add public key (one line from .pub)', 'Öffentlichen Schlüssel hinzufügen (eine Zeile aus der .pub)')}</label><textarea class="input mono" id="ssh-new" rows="2" placeholder="ssh-ed25519 AAAA… name@rechner"></textarea></div>
     <div class="row"><button class="btn btn-accent btn-sm" id="ssh-add">${ico('plus')}${T('Add', 'Hinzufügen')}</button></div></div>`;
 }

@@ -5,7 +5,7 @@ const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
 
-process.env.TZ = 'Europe/Berlin';
+process.env.TZ = 'America/New_York'; // der Browser steht anderswo als der Lautsprecher
 let fails = 0;
 const ok = (got, want, msg) => { console.log((got === want ? 'ok     ' : 'FEHLER ') + msg + (got === want ? '' : `: ${got} statt ${want}`)); if (got !== want) fails++; };
 
@@ -15,7 +15,8 @@ const ctx = {
   S: { now: '2026-09-16T21:00:00+02:00', alarmTimes: {} }, CFG: { settings: { alarms: [] } }, draft: {}, loadCfg: async () => {}, refresh: async () => {}, api: async () => {},
 };
 vm.createContext(ctx);
-vm.runInContext(web('alarmtext.js') + web('pages/alarms.js'), ctx);
+const core = web('core.js'), clock = core.includes('const wall =') ? core.slice(core.indexOf('const wall ='), core.indexOf('const fmtTime')) : '';
+vm.runInContext(clock + web('alarmtext.js') + web('pages/alarms.js'), ctx);
 const alarm = (id, at, more = {}) => { ctx.S.alarmTimes[id] = at; return { id, enabled: true, name: 'Früh', time: '06:00', skipDate: '', ...more }; };
 const said = (a, lang) => ctx.ringText(a, lang).replace(/ /g, ' ');
 
@@ -38,12 +39,17 @@ ok(ctx.timerName({ name: 'Nudeln', total: 480 }), 'Nudeln', 'eigener Name bleibt
 async function saved(before, after) {
   ctx.CFG.settings.alarms = before;
   ctx.loadCfg = async () => { ctx.CFG.settings.alarms = after; };
-  return (await ctx.saveAlarms()).replace(/ /g, ' ');
+  const said = await ctx.saveAlarms();
+  return (said ? said() : '').replace(/ /g, ' ');
 }
 (async () => {
   const early = alarm('x', '2026-09-17T05:45:00+02:00'), late = alarm('y', '2026-09-17T06:00:00+02:00');
   ok(await saved([early], [early, late]), 'Gespeichert. Klingelt morgen um 06:00.', 'neuer Wecker: seine Zeit, nicht die des frühesten');
   ok(await saved([early], [early, { ...late, enabled: false }]), '', 'ausgeschalteter Wecker: nur „Gespeichert“');
   ok(await saved([], [early, late]), '', 'zwei auf einmal: nur „Gespeichert“');
+  // „Anstieg, Schlummern …“ bleibt offen, wenn der neue Wecker beim Speichern seine Kennung bekommt
+  vm.runInContext("moreOpen.add('neu1'); draft.alarms = [{ id: 'x' }, { id: '' }]", ctx);
+  await saved([early], [early, late]);
+  ok(vm.runInContext("moreOpen.has('y')", ctx), true, 'Aufgeklapptes bleibt nach dem Speichern offen');
   process.exit(fails ? 1 : 0);
 })();

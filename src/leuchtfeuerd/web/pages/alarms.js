@@ -27,7 +27,7 @@ function onceDate(date, time, enabled, id) {
   return past && (enabled || !date) ? nextDay(time) : date;
 }
 const skipBtn = a => {
-  if (!a.id || (a.onDate && !a.skipDate)) return '';
+  if (!a.id || !a.enabled || (a.onDate && !a.skipDate)) return '';
   const btn = (v, html, label) => `<button class="btn btn-outline btn-sm" data-askip="${esc(a.id)}" data-v="${v}"${named(label, a.name)}>${html}</button>`;
   return a.skipDate ? btn(0, T('Ring after all', 'Doch klingeln'), tt('Ring after all', 'Doch klingeln'))
     : btn(1, ico('skip') + T('Skip next', 'Nächstes Mal aussetzen'), tt('Skip next', 'Nächstes Mal aussetzen'));
@@ -132,13 +132,14 @@ function showNewAlarm() {
 }
 // nach dem Speichern: wann klingelt, was gerade geändert wurde?
 async function saveAlarms() {
-  const old = CFG.settings.alarms;
+  const old = CFG.settings.alarms, open = (draft.alarms || []).map((a, i) => moreOpen.delete('neu' + i));
   await api('/api/settings/alarms', 'PUT', draft.alarms); delete draft.alarms;
   await loadCfg(); await refresh();
+  CFG.settings.alarms.forEach((a, i) => { if (open[i]) { moreOpen.add(a.id); } }); // neue haben jetzt eine Kennung
   const changed = CFG.settings.alarms.filter(a => a.enabled && JSON.stringify(a) !== JSON.stringify(old.find(o => o.id === a.id)));
-  if (changed.length !== 1) return '';
-  const lang = tt('en', 'de'), text = ringText(changed[0], lang);
-  return text && tt(`Saved. ${text}`, `Gespeichert. ${text}`);
+  if (changed.length !== 1) return null;
+  // erst fragen, wenn alles gespeichert ist: Eine neue Zeitzone verschiebt auch den Wecker
+  return () => { const text = ringText(changed[0], tt('en', 'de')); return text && tt(`Saved. ${text}`, `Gespeichert. ${text}`); };
 }
 async function skipAlarm(id, skip) {
   await api('/api/alarms/skip', 'POST', { id, skip });

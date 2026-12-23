@@ -5,17 +5,17 @@
 const DAY_MS = 24 * 3600 * 1000;
 // Englisch so, wie der Browser es schreibt (6:00 AM oder 06:00), sonst britisch
 const localeOf = lang => lang === 'de' ? 'de-DE' : /^en/.test(navigator.language) ? navigator.language : 'en-GB';
-const longDay = (date, lang) => date.toLocaleDateString(localeOf(lang), { weekday: 'long', day: 'numeric', month: 'long' });
-// "2026-09-17" -> „Donnerstag, 17. September“; mittags, damit keine Zeitzone den Tag verschiebt
-const dayText = (day, lang) => longDay(new Date(day + 'T12:00:00'), lang);
+const LONG_DAY = { weekday: 'long', day: 'numeric', month: 'long' };
+// "2026-09-17" -> „Donnerstag, 17. September“
+const dayText = (day, lang) => wallText(day + 'T12:00:00', localeOf(lang), LONG_DAY);
 
 // „heute um 06:00“, „morgen um 06:00“, „Freitag um 06:00“, ab einer Woche mit Datum
 function whenText(iso, lang) {
-  const at = new Date(iso), de = lang === 'de', midnight = d => new Date(d).setHours(0, 0, 0, 0);
-  const days = Math.round((midnight(at) - midnight(S.now)) / DAY_MS);
+  const de = lang === 'de', dayOf = t => Date.parse(t.slice(0, 10));
+  const days = (dayOf(iso) - dayOf(S.now)) / DAY_MS;
   const day = days === 0 ? (de ? 'heute' : 'today') : days === 1 ? (de ? 'morgen' : 'tomorrow')
-    : (de ? '' : 'on ') + (days < 7 ? at.toLocaleDateString(localeOf(lang), { weekday: 'long' }) : longDay(at, lang));
-  return `${day} ${de ? 'um' : 'at'} ${at.toLocaleTimeString(localeOf(lang), { hour: '2-digit', minute: '2-digit' })}`;
+    : (de ? '' : 'on ') + wallText(iso, localeOf(lang), days < 7 ? { weekday: 'long' } : LONG_DAY);
+  return `${day} ${de ? 'um' : 'at'} ${wallText(iso, localeOf(lang), { hour: '2-digit', minute: '2-digit' })}`;
 }
 
 const ringTime = a => (S.alarmTimes || {})[a.id];

@@ -194,15 +194,19 @@ const swVal = id => $(`#${id}`).getAttribute('aria-checked') === 'true';
 const fmtDur = s => { s = Math.max(0, Math.round(s)); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60; return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(x).padStart(2, '0'); };
 const fmtUp = s => { const d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60); return d ? `${d}d ${h}h` : h ? `${h}h ${m}m` : `${m}m`; };
 const band = f => (f > 4000 ? '5 GHz' : f ? '2.4 GHz' : '–');
-const fmtTime = iso => iso ? new Date(iso).toLocaleString([], { weekday: 'short', hour: '2-digit', minute: '2-digit' }) : '–';
+// Zeiten vom Dienst gelten am Lautsprecher: so anzeigen, wie sie dort stehen, egal in welcher Zeitzone der Browser ist.
+// "2026-09-17T06:00:00+02:00" -> 06:00
+const wall = iso => new Date(iso.slice(0, 19) + 'Z');
+const wallText = (iso, locale, parts) => wall(iso).toLocaleString(locale, { ...parts, timeZone: 'UTC' });
+const fmtTime = iso => iso ? wallText(iso, [], { weekday: 'short', hour: '2-digit', minute: '2-digit' }) : '–';
 // Ab einer Woche mit Datum: „Do 06:00“ hieße sonst nächsten Donnerstag
 const WEEK_MS = 7 * 24 * 3600 * 1000;
-const fmtNext = iso => Date.parse(iso) - Date.parse(S.now) < WEEK_MS ? fmtTime(iso) : new Date(iso).toLocaleString([], { weekday: 'short', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+const fmtNext = iso => Date.parse(iso) - Date.parse(S.now) < WEEK_MS ? fmtTime(iso) : wallText(iso, [], { weekday: 'short', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
 
 // ---------------------------------------------------------------- Speichern-Leiste
 // Statt eines Knopfs je Karte sammelt eine Leiste unten alle ungespeicherten Änderungen der Ansicht. Jede Karte meldet
-// ihre Speicher-Funktion mit saver(id, fn) an; Bereich ist die Karte des Knopfs oder data-scope (Selektor). Was
-// Liefert fn einen Text, meldet ihn die Leiste statt „Gespeichert“. Was
+// ihre Speicher-Funktion mit saver(id, fn) an; Bereich ist die Karte des Knopfs oder data-scope (Selektor).
+// Liefert fn eine Funktion, meldet die Leiste nach dem Speichern aller Karten deren Text statt „Gespeichert“. Was
 // geändert wurde, steht in dirtySavers (bleibt beim Neuzeichnen erhalten), bis gespeichert oder verworfen ist.
 let SAVERS = [];
 const dirtySavers = new Set();
@@ -210,7 +214,7 @@ function saver(id, fn, okMsg) {
   const b = $('#' + id); if (!b) return;
   b.classList.add('card-save');
   let said;
-  b.onclick = () => act(async () => { said = await fn(); dirtySavers.delete(id); showSavebar(); }, () => said || okMsg);
+  b.onclick = () => act(async () => { said = await fn(); dirtySavers.delete(id); showSavebar(); }, () => (said && said()) || okMsg);
   SAVERS.push({ id, b, fn });
 }
 const scopesOf = b => b.dataset.scope ? $$(b.dataset.scope) : [b.closest('.card') || $('#view')];
@@ -236,8 +240,8 @@ async function saveAll() {
       if (s) said.push(await s.fn());
       dirtySavers.delete(id);
     }
-    toast(said.filter(Boolean).join(' ') || tt('Saved', 'Gespeichert'), 'ok');
     dirty = false; draft = {}; await refresh(); render(); leaveSavebar(LEFT.SAVE);
+    toast(said.filter(Boolean).map(f => f()).filter(Boolean).join(' ') || tt('Saved', 'Gespeichert'), 'ok');
   } catch (e) { toast(friendly(e.message), 'error'); }
   btn.classList.remove('is-busy'); showSavebar();
 }

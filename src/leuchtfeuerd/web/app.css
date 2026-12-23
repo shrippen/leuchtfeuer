@@ -81,7 +81,8 @@ textarea.input.mono{font-family:var(--font-mono);font-size:.78rem}
 .card-save{display:none!important}
 body:has(#savebar:not([hidden])) .app{padding-bottom:6rem}
 /* Meldungen stehen über der Speichern-Leiste. Am Handy hat sie zwei Zeilen und liegt über den Reitern (Kante rechnet mit einer) */
-@media (max-width:600px){:root:has(#savebar:not([hidden])){--bar-h:8rem}}
+@media (max-width:640px){:root:has(#savebar:not([hidden])){--bar-h:8rem}}
+@media (max-width:343px){:root:has(#savebar:not([hidden])){--bar-h:9.6rem}}
 .set-subs{margin-bottom:1.2rem}
 #restart:not(:empty){margin-bottom:1.2rem}
 .presets{margin-top:.4rem}

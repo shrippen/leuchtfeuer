@@ -72,7 +72,7 @@ const LIST_ENTRY = '.item, .rb, [data-ai]';
 const byNumber = e => e.id ? /-\d+$/.test(e.id) : !Object.values(e.dataset).some(v => v && !/^-?\d+$/.test(v));
 const idAbove = e => (e.parentElement.closest('[id]') || {}).id;
 // Bedienelemente eines Eintrags; er kann selbst eines sein (Auswahl der Gruppe)
-const controlsOf = item => CONTROLS_KEYED.includes(item.nodeName) ? [item] : [...item.querySelectorAll('button, input, select, a')];
+const controlsOf = item => CONTROLS_KEYED.includes(item.nodeName) ? [item] : [...item.querySelectorAll('button, input, select, a, summary')];
 
 // Element mit Fokus. Trägt sein Eintrag eine Kennung (data-key), gehört der Fokus zum Eintrag und folgt ihm. Sonst über id
 // oder data-Angaben und seine Nummer unter gleichen, außer wo in einer Liste nur die Nummer zählt und sie sich von außen geändert hat: dann die Liste.
