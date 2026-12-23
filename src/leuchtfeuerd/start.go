@@ -10,7 +10,8 @@ import (
 
 // Schritte beim Start des Dienstes; die Reihenfolge steht in main().
 
-// initPassword liefert den Hash des Passworts der Weboberfläche; fehlt eines, erzeugt es eins und protokolliert es.
+// initPassword liefert den Hash des Passworts der Weboberfläche; fehlt eines, ist er leer: Dann
+// kommt niemand herein, bis am Gerät eins gesetzt ist. Ein erzeugtes müsste irgendwo im Klartext stehen.
 func initPassword(cfg *shellConfig) string {
 	hash := cfg.Get("WEB_PASSWORD_HASH", "")
 	if plain := cfg.Get("WEB_PASSWORD", ""); plain != "" { // Altbestand: Klartext einmalig in einen Hash umwandeln
@@ -24,13 +25,8 @@ func initPassword(cfg *shellConfig) string {
 		return hash
 	}
 
-	pw := randomPassword()
-	hash, err := storePassword(cfg, pw)
-	if err != nil {
-		log.Printf("Passwort speichern: %v", err)
-	}
-	log.Printf("Weboberfläche: kein Passwort gesetzt, einmalig erzeugt: %s (ändern: scripts/set-web-password.sh)", pw)
-	return hash
+	log.Printf("Weboberfläche: %v", errNoPassword())
+	return ""
 }
 
 // startMixer richtet Tonkette und Quellen-Regler ein.

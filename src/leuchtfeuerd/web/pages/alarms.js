@@ -54,8 +54,10 @@ function viewAlarms() {
   <div class="row" style="margin-top:1.2rem"><button class="btn btn-outline btn-sm" id="a-add" data-for="a-save">${ico('plus')}${T('Add alarm', 'Wecker hinzufügen')}</button>
     <button class="btn btn-accent btn-sm" id="a-save" data-scope="[data-ai]">${ico('save')}${T('Save alarms', 'Wecker speichern')}</button></div>`;
 }
+// Die Karten in der Reihenfolge der Liste: Bei mehreren Spalten stehen sie anders im Dokument (layoutGrids).
+const alarmCards = () => $$('#view [data-ai]').sort((a, b) => a.dataset.ai - b.dataset.ai);
 function collectAlarms() {
-  return $$('#view [data-ai]').map((c, i) => ({
+  return alarmCards().map((c, i) => ({
     id: (draft.alarms[i] || {}).id || '', time: $('.a-time', c).value || '07:00',
     name: $(`#a-name-${i}`).value, enabled: swVal('a-en-' + i), source: $(`#a-src-${i}`).value,
     days: $$('.a-day[aria-pressed="true"]', c).map(b => +b.dataset.d),

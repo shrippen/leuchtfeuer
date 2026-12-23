@@ -15,13 +15,20 @@ and Prometheus can do through it as well.
 - Keys are shown once when they are created. The speaker stores only their SHA-256 (`/data/leuchtfeuer/tokens.json`).
 - Access management needs a session and never works with a key. This covers API keys (`/api/tokens*`), SSH keys
   (`/api/ssh-keys*`), other speakers (`/api/peers*`), creating a group (`/api/group/create`), the device section with the web password
-  (`PUT /api/settings/device`), backup and restore, trusting the update key (`/api/update/trust-key`).
+  (`PUT /api/settings/device`), backup and restore, the diagnostics package, trusting the update key (`/api/update/trust-key`).
 - **Cross-origin protection:** a request with a session cookie that changes something (`POST`, `PUT`) must come from
   the speaker's own page. The `Origin` (or `Referer`) host must match `Host`; otherwise the answer is `403`. Requests
   with an API key carry no cookie and are not checked.
 - **Security headers:** every response carries a strict `Content-Security-Policy`, `X-Frame-Options: DENY`,
   `X-Content-Type-Options: nosniff`, `Referrer-Policy: same-origin` and a `Permissions-Policy` that grants the
   microphone only to the page itself (for room measurement).
+
+- **Addresses you enter:** the speaker fetches calendars, podcasts, stations and Home Assistant from the address given
+  to it, also inside your network; that is what they are for. Whoever may change settings (session or a key with scope
+  `full`) can therefore make it call any address it reaches. It can read answers that way too: the briefing preview
+  shows the whole text a Home Assistant template returns, also if another device answers there. Of an error only the
+  field `message` of a JSON answer is shown. A stored Home Assistant token or MQTT password only goes to the host it was
+  entered for: a request that changes the host has to send it again. Give `full` keys only to programs you trust.
 
 **Errors:** status `400`, `401`, `403` or `5xx` with `{"error": "message"}`. Messages are bilingual in one string,
 German first: `"Dauer 1 s bis 24 h / duration 1 s to 24 h"`. Split at `" / "`; if that does not give exactly two parts,
@@ -274,7 +281,7 @@ Further helpers for the settings:
 ## Backup, update
 
 - `GET /api/backup`: download the backup, tar.gz with secrets. Session only.
-- `GET /api/diag`: diagnostics package without secrets.
+- `GET /api/diag`: diagnostics package without secrets. Session only.
 - `POST /api/restore`: upload a backup (tar.gz body). Session only.
 - `GET /api/update`: check for a new version.
 - `POST /api/update/install`: install it.

@@ -94,4 +94,26 @@ before=$(cat "$T/inst/config")
 for bad in 'a"$(id)' 'a`id`' 'a\\' 'a & b'; do set_up --name "$bad" && { echo "FEHLER angenommen: $bad"; fail=1; }; done
 set_up --card 'x"; id' && { echo "FEHLER Karte angenommen"; fail=1; }
 check "Shell-Zeichen abgelehnt, config unverändert" '[ -n "$before" ] && [ "$before" = "$(cat "$T/inst/config")" ]'
+
+# Passwort: ohne Angabe eines erzeugen, aber nur am Terminal zeigen; ohne Terminal bleibt die Anmeldung zu
+printf '#!/bin/sh\ncat > "%s/pw"\n' "$T" > "$T/s/bin/leuchtfeuerd"; chmod +x "$T/s/bin/leuchtfeuerd"
+fresh(){ rm -rf "$T/inst" "$T/pw"; "$@"; }
+at_terminal(){ python3 -c 'import os, pty, sys; sys.exit(os.waitstatus_to_exitcode(pty.spawn(sys.argv[1:])))' env PATH="$T/bin:$PATH" $SH "$T/s/setup.sh" --dir "$T/inst" > "$T/out" 2>&1 < /dev/null; }
+fresh set_up
+check "ohne Terminal: kein Passwort gesetzt, Hinweis" '[ ! -s "$T/pw" ] && grep -q -- "--password" "$T/out"'
+fresh at_terminal
+check "am Terminal: erzeugtes Passwort gesetzt und gezeigt" '[ "$(tr -d "\n" < "$T/pw" | wc -c)" = 16 ] && grep -q "Passwort der Weboberfläche: $(cat "$T/pw")" "$T/out"'
+fresh set_up; at_terminal
+check "erst ohne, dann am Terminal: Passwort nachgeholt" 'grep -q "Passwort der Weboberfläche: $(cat "$T/pw")" "$T/out"'
+echo 'WEB_PASSWORD_HASH="pbkdf2-sha256:1:aa:bb"' >> "$T/inst/config"; rm "$T/pw"; at_terminal
+check "vorhandenes Passwort bleibt" '[ ! -e "$T/pw" ] && ! grep -q "Passwort" "$T/out"'
+: > "$T/systemctl.log"; set_up --password abc && { echo "FEHLER zu kurzes Passwort angenommen"; fail=1; }
+check "zu kurzes Passwort: der Dienst läuft weiter" '! grep -q "stop" "$T/systemctl.log"'
+# Lehnt leuchtfeuerd das Passwort ab (Umlaute: die Shell zählt Bytes, leuchtfeuerd Zeichen), läuft der Dienst wieder
+echo 'exit 1' >> "$T/s/bin/leuchtfeuerd"; stub systemctl "echo \"\$@\" >> $T/systemctl.log"; : > "$T/systemctl.log"
+set_up --password äöüäö && { echo "FEHLER abgelehntes Passwort angenommen"; fail=1; }
+check "abgelehntes Passwort: der Dienst startet wieder" 'sed -n "/^stop/,\$p" "$T/systemctl.log" | grep -q "^start leuchtfeuer.service"'
+printf '#!/bin/sh\ncat > "%s/pw"\n' "$T" > "$T/s/bin/leuchtfeuerd"
+fresh set_up --password geheim123
+check "angegebenes Passwort gesetzt, nicht gezeigt" 'grep -qx geheim123 "$T/pw" && ! grep -q "geheim123\|Kein Passwort" "$T/out"'
 exit $fail
