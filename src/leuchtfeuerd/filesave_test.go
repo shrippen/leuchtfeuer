@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 )
@@ -105,5 +106,37 @@ func TestSaveErrorsShown(t *testing.T) {
 		if err == nil && !strings.Contains(logged.String(), "speichern") {
 			t.Errorf("%s: Fehler verschwiegen", name)
 		}
+	}
+}
+
+// Zurückspielen und laufendes Speichern treffen dieselbe Datei: keiner nimmt dem anderen die Zwischendatei weg.
+func TestSaveSameFileTogether(t *testing.T) {
+	const writers, rounds = 4, 300
+	path := filepath.Join(t.TempDir(), "settings.json")
+	errs := make(chan error, writers*rounds)
+
+	var wg sync.WaitGroup
+	for w := range writers {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			body := bytes.Repeat([]byte{byte('a' + w)}, 1000*(w+1))
+			for range rounds {
+				errs <- writeFileAtomic(path, body, permPrivate)
+			}
+		}()
+	}
+	wg.Wait()
+	close(errs)
+
+	failed := 0
+	for err := range errs {
+		if err != nil {
+			failed++
+		}
+	}
+	b, _ := os.ReadFile(path)
+	if whole := len(b) > 0 && len(b) == bytes.Count(b, b[:1]); failed > 0 || !whole {
+		t.Errorf("%d von %d Mal nicht gespeichert, Datei ganz: %v", failed, writers*rounds, whole)
 	}
 }
