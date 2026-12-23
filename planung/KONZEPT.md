@@ -51,9 +51,9 @@ Reihenfolge: 1.1, 1.2 und 1.3. Die Sprachsteuerung folgt danach.
 - **Vorschlag:** Neue Installationen bekommen den Schlüssel aus `docs/release-key.pub`. Bestehende bieten ihn einmal zur Bestätigung an, statt ihn still zu setzen. Dazu der Update-Hinweis, wie in der Roadmap beschrieben.
 - **Aufwand:** klein.
 
-### 1.4 „Alles stoppen“ stoppt das Briefing nicht
+### 1.4 „Alles stoppen“ stoppt das Briefing nicht (erledigt)
 
-Nach dem Code läuft der aktuelle Abschnitt weiter, etwa eine ganze Podcast-Folge (`AUDIT.md`, Fund 1). Erst Test, dann Fix; dabei die Grenzen für Timer und Schlummertimer an eine Stelle legen. **Aufwand:** klein.
+Nach dem Code läuft der aktuelle Abschnitt weiter, etwa eine ganze Podcast-Folge. Erst Test, dann Fix; dabei die Grenzen für Timer und Schlummertimer an eine Stelle legen. **Aufwand:** klein.
 
 ## Stufe 2 (1.2): Leichter Einstieg
 

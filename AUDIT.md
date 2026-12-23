@@ -1,129 +1,153 @@
-# Code-Audit Leuchtfeuer, 06.12.2026, Stand f54c44c
+# Code-Audit Leuchtfeuer, 23.12.2026, Stand 2793c3f
 
 ## Urteil
-Das Repo ist wartbar, deutlich besser als beim letzten Audit. Alle zehn Funde wurden in eigenen PRs bearbeitet (#50 bis #68). Acht davon sind ganz behoben, zwei zum größten Teil. Die Weboberfläche hat jetzt eine Datei je Seite, die Prüfung der Einstellungen steht bei jedem Bereich, und die Listen von Aktionen und Quellen hält ein Test gleich. Die Bestandsliste ist von 53 auf 41 Einträge geschrumpft, und keine Datei liegt mehr über der Grenze von 800 Zeilen. Offen ist vor allem eine Art Mangel: Einige Eingangswege (Weboberfläche, MQTT) legen noch selbst Grenzen und Schritte fest, statt sie dem zuständigen Teil zu überlassen. An einer Stelle hat das schon zu unterschiedlichem Verhalten geführt.
+Das Repo ist wartbar und steht etwas besser da als beim letzten Audit. Von den sechs alten Funden sind vier behoben, zwei zum größten Teil. Die Liste der Stellen über den Grenzen der Strukturprüfung ist trotz vieler neuer Funktionen von 41 auf 37 Einträge geschrumpft, und die längste ausgelieferte Funktion hat 97 statt 136 Zeilen. Offen ist vor allem Doppeltes: Mehrere Aufgaben, etwa sicheres Speichern oder die Suche im Netz, sind an mehreren Stellen einzeln gebaut. Auch die jüngsten Änderungen an Wecker und Flash-Schutz halten gleiches Wissen an mehreren Stellen fest (Funde 9 und 10).
 
 ## Kennzahlen
 | | letztes Audit | jetzt |
 |---|---|---|
-| Quelldateien | 198 | 238 |
-| Einträge in der Bestandsliste | 53 | 41 |
-| größte Datei (Zeilen) | 1756 (Browserprogramm der Weboberfläche) | 647 (Wecker und Timer) |
-| längste Funktion (Zeilen) | 561 (Liste aller Adressen der Weboberfläche) | 210 (Demo-Programm, wird nie ausgeliefert); im ausgelieferten Code 136 (Start des Dienstes) |
+| Quelldateien | 238 | 321 |
+| Einträge in der Bestandsliste | 41 | 37 |
+| größte Datei (Zeilen) | 647 (Wecker und Timer) | 650 (Kalender) |
+| längste Funktion (Zeilen) | 210 (Demo-Programm, wird nie ausgeliefert); im ausgelieferten Code 136 (Start des Dienstes) | 207 (Demo-Programm, wird nie ausgeliefert); im ausgelieferten Code 97 (Nachrichtenverteilung im Cast-Empfänger) |
 
-Mehr Quelldateien bedeuten hier keinen Zuwachs an Code: Große Dateien wurden geteilt, etwa eine Datei je Seite und je Adressbereich.
+Die Strukturprüfung meldet keinen Verstoß außerhalb der Bestandsliste. Shell-Skripte misst sie nur nach Dateilänge, nicht nach Länge der Funktionen. Der Bericht beruht auf dem Lesen des Codes. Die vorhandenen Tests wurden dafür nicht ausgeführt; nur das Verhalten in Fund 2 und beim Schlummertimer in Fund 4 wurde mit kurzen Versuchen nachgestellt. Die Skripte zum Bauen der Programme wurden nicht im Einzelnen geprüft.
 
 ## Funde
-Nach Nutzen je Aufwand geordnet. Die Nummern sind neu. `ARCHITECTURE.md` verweist unter „Known deviations“ noch auf die alten Funde 3 und 5, die jetzt Fund 4 und Fund 5 sind.
+Die Funde 1 bis 8 sind nach Nutzen je Aufwand geordnet. Die Funde 9 und 10 kamen zuletzt dazu und stehen deshalb am Ende, nicht weil sie weniger wichtig sind.
 
-### 1. Eingangswege legen Grenzen und Schritte selbst fest, und das Briefing hält deshalb nicht überall gleich an
-Laut Architektur übersetzt ein Eingangsweg nur. Eingangswege sind die Weboberfläche, MQTT (der Nachrichtenweg zu Home Assistant) und die Tasten. Was ein Schritt tut, steht einmal, im zuständigen Teil. An diesen Stellen ist es anders:
+### 1. Home Assistant zeigt jeden Lautsprecher als „Harman Kardon Invoke“
+Die Erweiterung für Home Assistant trägt Hersteller und Modell fest ein. Sie läuft aber auch mit einem Raspberry Pi oder einem anderen Linux-Rechner, und dort ist die Angabe falsch. Der Dienst kennt die richtigen Werte: Über MQTT, den zweiten Weg zu Home Assistant, meldet er sie schon. Das Modell steht auch im Status, den die Erweiterung abruft. Jedes weitere Gerät macht den Widerspruch größer.
 
-- **Timer:** Die Weboberfläche erlaubt 1 Sekunde bis 24 Stunden. MQTT prüft nur, dass die Zahl größer als null ist, nach oben gibt es keine Grenze. Home Assistant bietet über MQTT höchstens 600 Minuten an. Der Wecker-Teil selbst prüft nichts.
-- **Schlummertimer:** Die Grenze von 600 Minuten steht zweimal, in der Weboberfläche und in MQTT. Home Assistant bietet höchstens 180 Minuten an. Der Wecker-Teil prüft auch hier nichts.
-- **Briefing anhalten:** Das Briefing beendet beim Anhalten nur seine Abfolge, nicht den Ton, der gerade läuft. Deshalb hängt jeder Aufrufer selbst „und den Player stoppen“ an: die Weboberfläche und der Wecker an zwei Stellen. Die Aktion „Alles stoppen“ (Taste, Home Assistant) tut das nicht. Nach dem Code spielt bei „Alles stoppen“ der laufende Abschnitt des Briefings zu Ende, etwa eine ganze Podcast-Folge. Über die Weboberfläche endet er sofort.
-- Drei weitere Adressen der Weboberfläche fügen eigene Schritte hinzu. Diese Abweichung nennt `ARCHITECTURE.md` schon:
-  - „Klang anhören“ legt selbst eine Datei auf dem Gerät an und verwirft dabei einen Schreibfehler.
-  - „Sicherung zurückspielen“ startet selbst alle Dienste neu.
-  - „Dienstgruppe schalten“ meldet die Änderung selbst.
+Vorschlag: Der Dienst liefert im Status auch den Hersteller, und die Erweiterung übernimmt beide Angaben von dort. Für ältere Versionen des Dienstes bleibt ein neutraler Ersatzwert.
 
-Wer eine Grenze ändert oder einen neuen Weg anschließt, etwa die Sprachsteuerung, muss diese Kopien kennen. Vergisst er eine, verhält sich derselbe Befehl je nach Weg anders, wie oben beim Briefing.
+Aufwand: klein. Risiko: gering; einen Test für diese Angaben gibt es nicht, er gehört in den PR.
 
-Vorschlag: Die Grenzen für Timer und Schlummertimer stehen im Wecker-Teil, und das Anhalten des Briefings stoppt seinen Ton selbst. Die drei Adressen rufen je eine Funktion ihres Themas. Danach wird die Liste in `ARCHITECTURE.md` kürzer.
+Beleg: `custom_components/leuchtfeuer/const.py:6`, `custom_components/leuchtfeuer/entity.py:31`, `src/leuchtfeuerd/mqtt.go:416`, `src/leuchtfeuerd/web.go:109`, `src/leuchtfeuerd/target_generic.go:19`.
 
-Aufwand klein. Risiko gering: Für Wecker, Schlummertimer und MQTT-Befehle gibt es Tests. Für „Alles stoppen“ und das Anhalten des Briefings gibt es keinen, er käme zuerst.
+### 2. Durchsage und Sprachassistent überschreiben sich gegenseitig das Leiserstellen der Musik
+Wie weit die Musik abgesenkt ist, steht in einem einzigen Wert. Durchsage und Sprachassistent setzen ihn beide und stellen ihn am Ende beide auf null. Endet eine Durchsage, während jemand mit dem Sprachassistenten spricht, wird die Musik deshalb mitten im Gespräch wieder laut. Umgekehrt gilt dasselbe. Jede weitere Funktion, die Musik absenkt, vergrößert das Problem.
 
-Beleg: `src/leuchtfeuerd/web.go:318`, `src/leuchtfeuerd/mqtt.go:168`, `src/leuchtfeuerd/mqtt.go:373`, `src/leuchtfeuerd/web.go:462`, `src/leuchtfeuerd/mqtt.go:177`, `src/leuchtfeuerd/mqtt.go:386`, `src/leuchtfeuerd/sched.go:516`, `src/leuchtfeuerd/sched.go:561`, `src/leuchtfeuerd/briefing.go:276`, `src/leuchtfeuerd/briefing_api.go:24`, `src/leuchtfeuerd/sched.go:287`, `src/leuchtfeuerd/sched.go:378`, `src/leuchtfeuerd/app.go:311`, `src/leuchtfeuerd/sounds_api.go:60`, `src/leuchtfeuerd/backup_api.go:24`, `src/leuchtfeuerd/web.go:428`.
+Vorschlag: Der Teil, der die Lautstärken der Quellen mischt, merkt sich je Auftraggeber eine Absenkung und wendet die stärkste an.
 
-### 2. Der gemeinsame Teil nennt die Verbindung zur Herstellersoftware noch nach der Technik des Invoke
-Seit #57 weiß nur noch der Invoke-Teil, wie er mit seiner Herstellersoftware spricht. Der Name dieser Technik (WAMP, Programm „audio-ui“) steht aber noch an mehreren Stellen im gemeinsamen Teil:
+Aufwand: klein. Risiko: gering; das Absenken selbst hat Tests, der gleichzeitige Fall nicht. Ein Test dafür gehört in den PR. Weil sich das Verhalten ändert, ist das eine Fehlerbehebung und kein reiner Umbau.
 
-- Die Statusmeldung des Dienstes liefert denselben Wert zweimal: neutral als `device.linkOK` und als `wamp`. Die Weboberfläche liest `wamp`.
-- Fehlt die Angabe des Geräts, schreibt die Weboberfläche ersatzweise „audio-ui (WAMP)“ hin.
-- Der Messwert für die Überwachung heißt `wamp_connected` und ist mit „Verbindung zu audio-ui“ beschrieben. Auf anderen Geräten zeigt er immer „verbunden“.
-- Zwei Kommentare beschreiben Bluetooth-Kopplung und Quellenmeldung noch als WAMP-Nachrichten. Beides läuft längst über den lokalen Bus. Wer dort etwas ändert, sucht nach einer Nachricht, die es nicht mehr gibt.
+Beleg: `src/leuchtfeuerd/mixer.go:78`, `src/leuchtfeuerd/mixer.go:152`, `src/leuchtfeuerd/announce.go:185`, `src/leuchtfeuerd/announce.go:209`, `src/leuchtfeuerd/voice.go:371`, `src/leuchtfeuerd/voice.go:383`.
 
-Wer ein weiteres Gerät mit eigener Herstellersoftware anschließt, sieht in Oberfläche und Überwachung den Namen eines fremden Geräts.
+### 3. Die eingebauten Töne stehen im Dienst an vier Stellen
+Eine Liste nennt die Namen der Töne, zwei weitere Stellen ordnen denselben Namen dieselben Noten zu, und eine vierte Liste nennt die Töne für Durchsagen. Dazu kommen zwei Listen mit Beschriftungen in der Weboberfläche. Ein neuer Ton muss überall nachgetragen werden. Fehlt er in der Weboberfläche bei den Klängen, bricht der Aufbau dieser Einstellungsseite ab, weil es keinen Ersatztext gibt.
 
-Vorschlag: Die Weboberfläche liest `device.linkOK` und `device.link`, die Kommentare nennen den Bus. Ob das Feld `wamp` und der Messwert umbenannt oder entfernt werden, entscheidet der Eigentümer. Beide sind veröffentlicht (Doku: „für ältere Clients“).
+Vorschlag: Der Dienst führt eine Tabelle mit Name, Noten und der Angabe „für Durchsagen“, aus der die anderen Stellen lesen. Die Weboberfläche zeigt für unbekannte Töne den Namen, wie sie es bei den Durchsagen schon tut.
 
-Aufwand klein. Risiko gering. Für die Statusmeldung gibt es Testdaten in den Home-Assistant-Tests, für die Seite keinen Test.
+Aufwand: klein. Risiko: gering; das Ersetzen von Tönen hat Tests, die Seite der Weboberfläche nicht.
 
-Beleg: `src/leuchtfeuerd/web.go:61`, `src/leuchtfeuerd/web.go:105`, `src/leuchtfeuerd/web/app.js:26`, `src/leuchtfeuerd/web/pages/overview.js:101`, `src/leuchtfeuerd/metrics.go:106`, `src/leuchtfeuerd/bt.go:9`, `src/leuchtfeuerd/sources.go:18`, `docs/API.md:45`.
+Beleg: `src/leuchtfeuerd/sounds.go:36`, `src/leuchtfeuerd/sounds.go:45`, `src/leuchtfeuerd/sounds.go:560`, `src/leuchtfeuerd/announce.go:59`, `src/leuchtfeuerd/web/pages/overview.js:8`, `src/leuchtfeuerd/web/pages/settings.js:252`, `src/leuchtfeuerd/web/pages/settings.js:265`.
 
-### 3. Die Töne für Durchsagen und die Zustände des Sprachassistenten stehen ohne Test an mehreren Stellen
-Für Aktionen und Quellen prüft seit #50 und #53 ein Test, dass Dienst und Home-Assistant-Erweiterung dieselben Namen kennen. Für zwei weitere Listen fehlt das:
+### 4. Der Schlummertimer hält nicht alles an, und vier Adressen der Weboberfläche fügen eigene Schritte hinzu (Rest des alten Funds 1)
+Der Stopp-Knopf der Weboberfläche ist inzwischen in Ordnung: Seine Adresse ruft nur noch eine Funktion des Wecker-Teils auf. Was „alles anhalten“ bedeutet, steht aber weiter zweimal da, mit verschiedenem Ergebnis:
+- Die Aktion „alles anhalten“ beendet Briefing, Wecker, Timer und Radio.
+- Der Schlummertimer hat eine eigene Fassung, die Briefing und Wecker auslässt. Im Versuch wurde ein laufendes Briefing 30 Sekunden lang leiser und spielte dann in alter Lautstärke weiter. Ein klingelnder Wecker verhielt sich genauso.
 
-- **Töne einer Durchsage** („chime“, „bell“, „beep“) stehen an diesen Stellen:
-  - im Dienst einmal als Liste und einmal im Fehlertext,
-  - in der Home-Assistant-Erweiterung als Liste, in der Dienstbeschreibung und in den Übersetzungen,
-  - auf der Übersicht der Weboberfläche als drei feste Knöpfe,
-  - in der Doku.
+Kommt eine weitere Tonquelle dazu, müssen beide Stellen geprüft werden.
 
-  Ein neuer Ton heißt rund sieben Stellen ändern. Fehlt er in der Home-Assistant-Liste, lehnt Home Assistant ihn ab.
-- **Zustände des Sprachassistenten** („hört zu“, „denkt“, „spricht“) setzt der Dienst als einzelne Wörter im Code. Eine Liste dafür gibt es nicht. Die Home-Assistant-Erweiterung hält eine eigene Liste und verwirft jeden Zustand, der dort fehlt.
+Laut `ARCHITECTURE.md` soll eine Adresse der Weboberfläche nur übersetzen und keine eigenen Schritte hinzufügen. Vier tun es noch:
+- Das Vorhören eines Klangs legt selbst eine Zwischendatei an und übergeht einen Schreibfehler.
+- Das Zurückspielen einer Sicherung startet selbst alle Dienste neu, obwohl die Beschreibung der zuständigen Funktion sagt, sie tue das.
+- Das Umschalten einer Dienstgruppe meldet die Änderung selbst.
+- Die ältere Adresse für die Bluetooth-Steuerung prüft und verschickt ihre Befehle selbst, obwohl es für die Player-Tasten eine gemeinsame Funktion gibt. Im Repo ruft sie niemand mehr auf; in der Doku der Schnittstelle steht sie noch.
 
-Vorschlag: Beide Listen stehen einmal im Dienst. Ein Test vergleicht sie mit der Home-Assistant-Erweiterung, wie bei den Aktionen. Die Knöpfe der Übersicht entstehen aus der Liste.
+Vorschlag: Zuerst entscheidet der Eigentümer, was der Schlummertimer mit Briefing und Wecker machen soll. Danach nutzen beide Wege dieselbe Funktion. Die Schritte der vier Adressen wandern in Funktionen des jeweiligen Themas.
 
-Aufwand klein. Risiko gering, weil der vorhandene Test als Vorlage dient.
+Aufwand: mittel, am besten zwei kleine PRs. Risiko: gering bis mittel; für „alles anhalten“ und den Schlummertimer gibt es Tests, aber keinen für den Schlummertimer mit Briefing oder Wecker.
 
-Beleg: `src/leuchtfeuerd/announce.go:32`, `src/leuchtfeuerd/announce.go:37`, `custom_components/leuchtfeuer/const.py:48`, `custom_components/leuchtfeuer/services.yaml:15`, `custom_components/leuchtfeuer/strings.json:132`, `src/leuchtfeuerd/web/pages/overview.js:76`, `docs/API.md:117`, `src/leuchtfeuerd/voice.go:286`, `src/leuchtfeuerd/voice.go:364`, `custom_components/leuchtfeuer/const.py:66`, `custom_components/leuchtfeuer/sensor.py:49`.
+Beleg: `src/leuchtfeuerd/app.go:323`, `src/leuchtfeuerd/sources.go:314`, `src/leuchtfeuerd/sched.go:514`, `src/leuchtfeuerd/ring.go:131`, `src/leuchtfeuerd/web.go:302`, `src/leuchtfeuerd/sounds_api.go:59`, `src/leuchtfeuerd/backup_api.go:24`, `src/leuchtfeuerd/backup.go:94`, `src/leuchtfeuerd/web.go:440`, `src/leuchtfeuerd/web.go:490`, `src/leuchtfeuerd/control.go:84`, `docs/API.md:132`.
 
-### 4. Die Einrichtungshilfe holt Home Assistant und Kalender noch über das Briefing (Rest des alten Funds 3)
-Seit #55 gibt es einen eigenen Baustein für Home Assistant und eine gemeinsame Funktion zum Kalenderladen. Die Einrichtungshilfe kommt aber weiter über das Briefing an beides: Sie benutzt dessen Netzverbindung, und das Kalenderladen ist eine Funktion des Briefings. Wer das Briefing umbaut, etwa seine Verbindung oder seinen Start, ändert unbemerkt den Verbindungstest und die Kalenderprüfung der Einrichtungshilfe mit. `ARCHITECTURE.md` nennt das als bekannte Abweichung.
+### 5. Sicheres Speichern ist 13-mal einzeln gebaut
+Damit eine Datei beim Speichern nie halb geschrieben zurückbleibt, schreibt der Dienst erst eine Zwischendatei und benennt sie dann um. Dafür gibt es eine gemeinsame Funktion, die aber nur Tonausgabe, Soundkarten und Netzwerk-Ports nutzen. An 13 weiteren Stellen steht derselbe Ablauf noch einmal, mit verschiedenen Endungen. Zwei davon, die Anmeldungen und die Lautstärke auf allgemeinen Linux-Geräten, verschweigen einen Fehler. Eine Verbesserung am Speichern muss man heute überall einzeln einbauen.
 
-Vorschlag: Netzverbindung und Kalenderladen gehören zum Dienst selbst, nicht zum Briefing, und Briefing und Einrichtungshilfe benutzen sie beide.
+Vorschlag: Die gemeinsame Funktion bekommt die Zugriffsrechte als Angabe, alle Stellen nutzen sie, und Fehler kommen ins Protokoll. Wichtig ist, dass Dateien mit Geheimnissen weiter nur für den Administrator lesbar sind.
 
-Aufwand klein. Risiko gering: Für Verbindungstest und Kalenderprüfung gibt es seit #55 Tests.
+Aufwand: mittel. Risiko: gering, wenn ein Test die Zugriffsrechte prüft.
 
-Beleg: `src/leuchtfeuerd/options.go:94`, `src/leuchtfeuerd/options.go:213`, `src/leuchtfeuerd/options.go:246`, `src/leuchtfeuerd/calendar.go:13`.
+Beleg: gemeinsame Funktion `src/leuchtfeuerd/output.go:388`; eigene Fassungen `src/leuchtfeuerd/auth.go:165`, `src/leuchtfeuerd/target_generic.go:75`, `src/leuchtfeuerd/backup.go:149`, `src/leuchtfeuerd/cfg.go:97`, `src/leuchtfeuerd/cfg.go:126`, `src/leuchtfeuerd/notice.go:70`, `src/leuchtfeuerd/secrets.go:56`, `src/leuchtfeuerd/sounds.go:347`, `src/leuchtfeuerd/sounds.go:452`, `src/leuchtfeuerd/sounds.go:533`, `src/leuchtfeuerd/sshkeys.go:99`, `src/leuchtfeuerd/store.go:200`, `src/leuchtfeuerd/tokens.go:57`.
 
-### 5. Der Leuchtring über Home Assistant umgeht die Prüfung seiner Einstellungen (Rest des alten Funds 5)
-Jeder Bereich der Einstellungen hat seit #59 seine eigene Prüfung. Der MQTT-Befehl für den Leuchtring schreibt die Einstellungen aber direkt und wiederholt die Grenzen für Helligkeit und Farbe von Hand. Kommt für den Ring eine neue Regel hinzu, etwa eine neue Anzeige oder eine andere Grenze, gilt sie für Home Assistant nicht. `ARCHITECTURE.md` nennt das als bekannte Abweichung.
+### 6. Vier Abfragen von Gerät und Netz sind mehrfach gebaut
+- **Kennung des Lautsprechers:** MQTT und die Verbindung zu anderen Lautsprechern leiten sie getrennt, aber gleich aus der WLAN-Adresse ab. Ohne WLAN heißen dadurch alle Geräte gleich. Die Gruppenfunktion umgeht das bereits mit einer eigenen Kennung.
+- **Suche im Netz:** Die Suche nach anderen Lautsprechern und die nach Home Assistant, MQTT-Server und Sendspin-Server haben fast denselben Ablauf.
+- **Soundkarten:** Die Liste der Ausgaben und die der Mikrofone lesen dieselben Systemdateien mit verschiedenen Mustern.
+- **Bluetooth-Geräte:** Das Bluetooth-Programm hat eine Funktion, die die Geräteliste abfragt. An drei weiteren Stellen steht dieselbe Abfrage noch einmal.
 
-Vorschlag: Der Befehl setzt die Werte und ruft dann die Prüfung des Leuchtrings, wie die Weboberfläche.
+Eine Korrektur, etwa für Geräte mit Netzwerkkabel, muss man heute an jeder dieser Stellen einzeln machen.
 
-Aufwand klein. Risiko: Für die Prüfung des Bereichs gibt es Tests, für den MQTT-Befehl des Rings keinen.
+Vorschlag: Je Abfrage eine gemeinsame Funktion. Bei der Kennung muss der Wert für Geräte mit WLAN gleich bleiben, sonst legt Home Assistant sie über MQTT neu an.
 
-Beleg: `src/leuchtfeuerd/mqtt.go:258`, `src/leuchtfeuerd/mqtt.go:274`, `src/leuchtfeuerd/mqtt.go:277`, `src/leuchtfeuerd/viz.go:529`.
+Aufwand: mittel, je Punkt ein kleiner PR. Risiko: gering bis mittel; für andere Lautsprecher, Mikrofonliste und Ausgaben gibt es Tests, für die Suche im echten Netz nicht.
 
-### 6. Bestandsliste: was sich noch teilen lässt und was in Ordnung ist
-Die Bestandsliste ist die Liste der Stellen, die heute über den Grenzen der Strukturprüfung liegen. Sie hat 41 Einträge, 12 weniger als beim letzten Audit. Weggefallen sind unter anderem die Prüfung der Einstellungen, die Liste aller Adressen, das große Browserprogramm und das Briefing. Die Strukturprüfung meldet keinen Verstoß außerhalb der Liste.
+Beleg: Kennung `src/leuchtfeuerd/mqtt.go:35`, `src/leuchtfeuerd/peers.go:74`, `src/leuchtfeuerd/group.go:94`; Suche `src/leuchtfeuerd/peers.go:353`, `src/leuchtfeuerd/options.go:132`; Soundkarten `src/leuchtfeuerd/soundcard.go:36`, `src/leuchtfeuerd/soundcard.go:57`, `src/leuchtfeuerd/options.go:39`; Bluetooth `src/btagent/sink.go:111` (Funktion), `src/btagent/main.go:112`, `src/btagent/pairing.go:47`, `src/btagent/media.go:42`.
+
+### 7. Drei große Dateien enthalten mehrere Themen
+- **Wecker und Timer** hat 633 Zeilen. Weckzeiten, Verschieben, Klingeln und Ausblenden haben inzwischen eigene Dateien. Schlummertimer und Küchentimer stehen aber noch zwischen dem Wecker und der Prüfung seiner Einstellungen, und das Klingeln des Küchentimers liegt in einer anderen Datei als der Rest des Timers.
+- **Quellen** (528 Zeilen) enthält neben der Regel, welche Quelle spielen darf, auch die Übersetzung der Meldungen von Spotify und AirPlay und die Erkennung laufender Programme.
+- **Der Rahmen der Weboberfläche** (598 Zeilen) enthält noch die Adressen für Radio, Wecker, Timer, Lautstärke, WLAN und Bluetooth. Laut `ARCHITECTURE.md` gehören sie in je eine Datei pro Thema, wie es bei anderen Themen schon ist.
+
+Wer eines dieser Themen ändert, muss die anderen mitlesen.
+
+Vorschlag: Schlummertimer und Küchentimer, die Meldungen von Spotify und AirPlay und die Adressen je Thema in eigene Dateien verschieben, ohne den Inhalt zu ändern.
+
+Aufwand: mittel, je Datei ein PR. Risiko: gering, weil nur verschoben wird; für Wecker, Quellen und Adressen gibt es Tests.
+
+Beleg: `src/leuchtfeuerd/sched.go:476`, `src/leuchtfeuerd/sched.go:529`, `src/leuchtfeuerd/sched.go:604`, `src/leuchtfeuerd/ring.go:77`, `src/leuchtfeuerd/sources.go:352`, `src/leuchtfeuerd/sources.go:391`, `src/leuchtfeuerd/sources.go:426`, `src/leuchtfeuerd/web.go:257`.
+
+### 8. Bestandsliste: was sich noch teilen lässt und was in Ordnung ist
+Die Bestandsliste nennt die Stellen, die heute über den Grenzen der Strukturprüfung liegen. Sie hat 37 Einträge.
 
 An einer natürlichen Naht teilen lassen sich:
-- **Start des Dienstes** (136 Zeilen): Das Anlegen des ersten Passworts und das Aufräumen abgelaufener Timer sind abgeschlossene Blöcke und können eigene Funktionen werden. Damit läge der Start unter 80 Zeilen.
-- **Lesen eines Kalenders**: Der zweite Teil, der die einzelnen Angaben eines Termins übernimmt, kann eine eigene Funktion werden. Dafür gibt es Tests.
-- **Übersicht und Systemseite der Weboberfläche**: Sie bauen mehrere Karten in einer Funktion und ließen sich je Karte teilen. Weil jede Seite schon ihre eigene Datei hat, ist der Nutzen gering.
+- **Abgleich der Lautstärken je Quelle:** Die Lautstärke der Durchsagen und das Ein- und Ausblenden der Quellen sind getrennte Schritte. Am besten geschieht das zusammen mit Fund 2.
+- **Übersicht der Weboberfläche:** Eine Funktion baut Wiedergabe, Zeiten, Bluetooth und Dienste. Je Karte eine Funktion wäre leichter zu ändern.
+- **Systemseite der Weboberfläche:** Auch sie lässt sich je Karte teilen; der Nutzen ist geringer, weil sie sich seltener ändert.
 
-In Ordnung, wie sie sind:
-- die Feiertage: eine flache Tabelle,
-- die Verteilung der Aktionen und der MQTT-Befehle: ein Zweig je Name,
-- die Nachrichtenverteilung im Cast-Empfänger,
-- der Leser für WAV-Dateien,
-- die Prüfung des HTTPS-Formulars: eine Folge einzelner Prüfungen,
-- das Demo-Programm, das nie ausgeliefert wird,
-- die zwei Leseschleifen der Home-Assistant-Erweiterung,
-- die 13 Testfunktionen mit langen Prüftabellen,
-- die übrigen Einträge: Sie liegen knapp über der Grenze, mit Komplexität 16 bis 23. Komplexität zählt die Verzweigungen; erlaubt sind 15.
+In Ordnung, wie sie sind: die Tabelle der Feiertage, die Verteilung von Aktionen und MQTT-Befehlen, die Nachrichtenverteilung im Cast-Empfänger, der Leser für WAV-Dateien, die Prüfung des HTTPS-Formulars, das Demo-Programm, die Leseschleifen der Home-Assistant-Erweiterung und die Testfunktionen. Die übrigen Einträge lohnen keinen eigenen PR.
 
-Aufwand: je Naht ein kleiner PR. Risiko gering für Start und Kalender, ohne Tests für die Seiten.
+Aufwand: je Naht klein. Risiko: gering beim Abgleich der Lautstärken, der Tests hat; bei den Seiten der Weboberfläche ist eine Sichtprüfung nötig.
 
-Beleg: `src/leuchtfeuerd/main.go:17`, `src/leuchtfeuerd/main.go:62`, `src/leuchtfeuerd/main.go:112`, `src/leuchtfeuerd/ical.go:151`, `src/leuchtfeuerd/web/pages/overview.js:49`, `src/leuchtfeuerd/web/pages/system.js:30`, `structure.baseline`.
+Beleg: `structure.baseline`, `src/leuchtfeuerd/mixer.go:221`, `src/leuchtfeuerd/web/pages/overview.js:89`, `src/leuchtfeuerd/web/pages/system.js:30`.
+
+### 9. Wie der Speicher des Invoke aufgeteilt ist, steht in den Flash-Werkzeugen mehrfach
+Das Flashen beschreibt den fest eingebauten Speicher des Lautsprechers, der in benannte Bereiche geteilt ist. Dieses Wissen steht an mehreren Stellen, die von Hand gleich gehalten werden:
+- Die vollständige Aufteilung steht wortgleich in zwei Skripten: im Start der Sicherung und im Start der Prüfung nach dem Flashen.
+- Drei Programme lesen den Aufbau des Abbilds jeweils mit eigenem Code. Zwei davon wissen getrennt, dass ein Startbereich acht Kopien enthält.
+- Welche Bereiche zum Starten nötig sind, steht im Flash-Skript als Liste und in der Prüfung danach als Gegenliste. Von der Gegenliste hängt ab, ob der Nutzer nach einem Fehler den Stecker ziehen darf.
+
+Wer eine Stelle ändert und eine andere vergisst, bekommt im schlimmsten Fall einen falschen Rat, während der Lautsprecher noch zu retten wäre. Heute stimmen die Stellen überein.
+
+Vorschlag: Eine gemeinsame Datei für die Flash-Werkzeuge enthält Aufteilung, nötige Startbereiche und das Lesen des Abbilds; alle Werkzeuge benutzen sie.
+
+Aufwand: mittel. Risiko: mittel, weil ein Fehler hier einen Lautsprecher kosten kann. Es gibt Tests, darunter einen vollständigen Durchlauf mit nachgebildetem Speicher. Dieser läuft aber nur auf einem Rechner, auf dem das Original-Abbild liegt; sonst wird er übersprungen. Er muss vor und nach dem Umbau dort laufen. Nicht kurz vor einem Release umbauen.
+
+Beleg: Aufteilung `tools/usb-ramboot.sh:28`, `tools/uboot-send.sh:49`; Lesen des Abbilds `tools/flash-image.py:37`, `tools/check83.py:23`, `scripts/verify-after-flash.sh:63`; acht Kopien `tools/flash-image.py:26`, `scripts/verify-after-flash.sh:71`; Startbereiche `flash.sh:30`, `scripts/verify-after-flash.sh:44`; weitere Namenslisten `flash.sh:31`, `scripts/verify-backup.py:16`, `scripts/verify-after-flash.sh:49`; Test `tests/flash_e2e.sh:11`.
+
+### 10. Beim klingelnden Wecker stehen dieselben Regeln an mehreren Stellen
+Der Wecker hat zuletzt viel dazugelernt: Er klingelt nach einem Wechsel der Ausgabe weiter, blendet aus und stellt die Lautstärke zurück. Dabei sind Regeln doppelt entstanden:
+- **Ton beenden:** Stoppen und Schlummern führen dieselben Schritte einzeln aus: Briefing beenden, Ton anhalten, Lautstärke zurückstellen, Leuchtring aus.
+- **Wer den Weckton ablösen darf:** Timer und Briefing unterbrechen ihn nur, ein Radio ersetzt ihn endgültig. Diese Regel steht einmal für Wecker mit Sender und einmal für Wecker mit Signalton. Der Stopp-Knopf entscheidet nach denselben Angaben noch einmal selbst.
+- **Zustand:** Ob der Wecker klingelt, schlummert, ausblendet oder mit Ersatzton läuft, ergibt sich aus mehreren einzelnen Merkern, die drei Dateien setzen.
+
+Was das kostet, zeigen die letzten Änderungen: Auf die Korrektur, dass ein Wecker hörbar bleibt, folgten vier weitere Korrekturen am selben Ablauf. Jede neue Weckquelle und jede neue Art zu stoppen muss alle Stellen kennen.
+
+Vorschlag: Eine Funktion beendet den Ton für Stoppen und Schlummern, und eine Funktion beantwortet, ob der Weckton noch gebraucht wird, unterbrochen oder ersetzt ist.
+
+Aufwand: mittel. Risiko: gering bis mittel; für Klingeln, Schlummern und Ausblenden gibt es viele Tests, der Ablauf ist aber zeitabhängig.
+
+Beleg: Ton beenden `src/leuchtfeuerd/sched.go:307`, `src/leuchtfeuerd/sched.go:349`; Ablösen `src/leuchtfeuerd/sched.go:219`, `src/leuchtfeuerd/ring.go:47`, `src/leuchtfeuerd/ring.go:137`; Zustand `src/leuchtfeuerd/sched.go:14`, `src/leuchtfeuerd/sched.go:341`, `src/leuchtfeuerd/ring.go:73`, `src/leuchtfeuerd/fade.go:21`; Korrekturen 2a7e534, f24d90f, 4f1acf7, 35518f2, 5bba933.
 
 ## Seit dem letzten Audit
 - Behoben:
-  - Fund 1, Aktionen (#50): MQTT und Weboberfläche rufen die gemeinsame Stelle, und ein Test vergleicht die Namen mit Home Assistant.
-  - Fund 2, verlorene Speicherfehler (#51): Alle Stellen schreiben den Fehler ins Protokoll.
-  - Fund 4, eigener Lautstärkeweg des Cast-Empfängers (#52): Er ist entfernt.
-  - Fund 6, DNS-Anbieter (#56): Es gibt eine Tabelle im Dienst, und die Weboberfläche bekommt sie über die Schnittstelle.
-  - Fund 7, Browserprogramm (#60): Es gibt eine Datei je Seite.
-  - Fund 8, Bestandsliste (#65, #66, #68): Adressliste, Briefing und Kalenderberechnung sind geteilt.
-  - Fund 9, Namen der Quellen (#53): Es gibt eine Liste im Dienst mit Tests gegen Weboberfläche und Home Assistant.
-  - Fund 10, Invoke im gemeinsamen Teil (#57): Verbindung und Neustart der Herstellersoftware liegen im Invoke-Teil. Übrig sind die Namen in Fund 2.
+  - Fund 2, Namen nach der Technik des Invoke (370ee99, 566753c): Die alten Namen bleiben bis Version 2.0 als veraltet erhalten.
+  - Fund 3, Töne für Durchsagen und Zustände des Sprachassistenten (e37575c): Beide haben jetzt je eine Liste im Dienst. Dass die Töne insgesamt noch mehrfach stehen, ist der neue Fund 3.
+  - Fund 4, Einrichtungshilfe über das Briefing (75658a0).
+  - Fund 5, Leuchtring über Home Assistant ohne Prüfung (2b3bc27): Der Weg nutzt jetzt die gemeinsame Prüfung und hat einen Test.
 - Zum größten Teil behoben, Rest offen:
-  - Fund 3, Home Assistant und Kalender (#55): Rest ist Fund 4.
-  - Fund 5, Prüfung der Einstellungen (#59): Rest ist Fund 5.
-- `ARCHITECTURE.md` verweist unter „Known deviations“ auf die alten Funde 3 und 5. Diese Verweise müssen im PR, der diesen Bericht ablegt, auf die neuen Funde 4 und 5 zeigen.
-- Neu erfasst sind die Funde 1 bis 3. Die drei Adressen, die `ARCHITECTURE.md` schon als Abweichung nennt, sind Teil von Fund 1. Die vierte dort genannte Adresse ist das Anhalten des Briefings; sie steht ebenfalls in Fund 1.
-- Die PRs #69 bis #72 ergeben keinen eigenen Fund. Sie betreffen das Holen von Quellen beim Bauen, die Bluetooth-Lautstärke beim Wiederverbinden, die Grenzen der Kalenderberechnung und shairport-sync. Sie bringen Tests mit und bleiben unter den Grenzen der Strukturprüfung.
+  - Fund 1, Grenzen und Schritte in den Eingangswegen (7fd23ae, f24d90f): Die Grenzen liegen jetzt beim zuständigen Teil, das Briefing beendet seinen Ton selbst, und der Stopp-Knopf ruft nur noch eine Funktion auf. Der Rest ist Fund 4.
+  - Fund 6, Bestandsliste (01a80cc): Start des Dienstes und Kalender sind geteilt. Übersicht und Systemseite sind noch offen und stehen in Fund 8.
+- Neu erfasst sind die Funde 1, 2, 3, 5, 6, 7, 9 und 10.
 - Vom Eigentümer abgelehnt: keine Entscheidung festgehalten.

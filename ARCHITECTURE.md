@@ -100,6 +100,9 @@ Linux).
 
 ## Known deviations
 
-- Three HTTP handlers add steps of their own: `/api/sounds/play` manages a temporary
+- Four HTTP handlers add steps of their own: `/api/sounds/play` manages a temporary
   file, `/api/restore` restarts all services, `/api/services/group` publishes the
-  settings event (`AUDIT.md`, finding 1).
+  settings event, `/api/bluetooth/control` checks and publishes its command itself
+  (`AUDIT.md`, finding 4).
+- `web.go` still holds the addresses of radio, alarms, timers, volume, Wi-Fi and
+  Bluetooth instead of `<topic>_api.go` (`AUDIT.md`, finding 7).
