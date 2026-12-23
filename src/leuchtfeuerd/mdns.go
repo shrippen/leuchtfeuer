@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"log"
 	"net"
 	"slices"
@@ -118,6 +119,30 @@ func mdnsRegister(s mdnsService) (func(), error) {
 		return nil, err
 	}
 	return srv.Shutdown, nil
+}
+
+// browseMDNS sucht d lang nach dem Dienst-Typ und gibt jede Antwort an take; bei der Rückkehr ist take fertig.
+func browseMDNS(typ string, d time.Duration, take func(*zeroconf.ServiceEntry)) error {
+	r, err := zeroconf.NewResolver(zeroconf.SelectIfaces(mdnsIfaces()), zeroconf.SelectIPTraffic(zeroconf.IPv4))
+	if err != nil {
+		return err
+	}
+	entries := make(chan *zeroconf.ServiceEntry, 16)
+	ctx, cancel := context.WithTimeout(context.Background(), d)
+	defer cancel()
+	done := make(chan struct{})
+	go func() {
+		for e := range entries {
+			take(e)
+		}
+		close(done)
+	}()
+	if err := r.Browse(ctx, typ, "local.", entries); err != nil {
+		return err
+	}
+	<-ctx.Done()
+	<-done
+	return nil
 }
 
 func hasIPv4(addrs []net.Addr) bool {

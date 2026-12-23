@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"log"
-	"os"
 	"slices"
 	"strconv"
 	"strings"
@@ -32,11 +31,7 @@ type mqttBridge struct {
 
 func newMQTT(a *app) *mqttBridge {
 	m := &mqttBridge{app: a}
-	b, _ := os.ReadFile("/sys/class/net/" + hw.WifiIface + "/address")
-	m.id = strings.ToLower(strings.ReplaceAll(strings.TrimSpace(string(b)), ":", ""))
-	if m.id == "" {
-		m.id = "leuchtfeuer"
-	}
+	m.id = deviceID()
 	m.base = "leuchtfeuer/" + m.id
 	a.Listen(m.onEvent)
 	return m

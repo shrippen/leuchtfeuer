@@ -13,7 +13,6 @@ import (
 	"net"
 	"net/http"
 	"net/url"
-	"os"
 	"sort"
 	"strconv"
 	"strings"
@@ -71,12 +70,7 @@ type peerHub struct {
 }
 
 func newPeerHub(a *app) *peerHub {
-	b, _ := os.ReadFile("/sys/class/net/" + hw.WifiIface + "/address")
-	id := strings.ToLower(strings.ReplaceAll(strings.TrimSpace(string(b)), ":", ""))
-	if id == "" {
-		id = "leuchtfeuer"
-	}
-	return &peerHub{a: a, found: map[string]foundPeer{}, id: id, mdns: newMdnsHub()}
+	return &peerHub{a: a, found: map[string]foundPeer{}, id: deviceID(), mdns: newMdnsHub()}
 }
 
 func normPeerURL(u string) (string, error) {
@@ -351,44 +345,31 @@ func (h *peerHub) Browse() {
 }
 
 func (h *peerHub) browseOnce(d time.Duration) {
-	r, err := zeroconf.NewResolver(zeroconf.SelectIfaces(mdnsIfaces()), zeroconf.SelectIPTraffic(zeroconf.IPv4))
-	if err != nil {
-		return
-	}
-	entries := make(chan *zeroconf.ServiceEntry, 16)
-	ctx, cancel := context.WithTimeout(context.Background(), d)
-	defer cancel()
 	got := map[string]foundPeer{}
-	done := make(chan struct{})
-	go func() {
-		for e := range entries {
-			kv := map[string]string{}
-			for _, t := range e.Text {
-				if k, v, ok := strings.Cut(t, "="); ok {
-					kv[k] = v
-				}
+	take := func(e *zeroconf.ServiceEntry) {
+		kv := map[string]string{}
+		for _, t := range e.Text {
+			if k, v, ok := strings.Cut(t, "="); ok {
+				kv[k] = v
 			}
-			if kv["id"] == h.id || len(e.AddrIPv4) == 0 {
-				continue
-			}
-			scheme := kv["scheme"]
-			if scheme != "https" {
-				scheme = "http"
-			}
-			host := e.AddrIPv4[0].String()
-			u := scheme + "://" + host
-			if !(scheme == "http" && e.Port == 80) && !(scheme == "https" && e.Port == 443) {
-				u += ":" + strconv.Itoa(e.Port)
-			}
-			got[kv["id"]] = foundPeer{Name: kv["name"], URL: u, Version: kv["version"], ID: kv["id"]}
 		}
-		close(done)
-	}()
-	if err := r.Browse(ctx, "_leuchtfeuer._tcp", "local.", entries); err != nil {
+		if kv["id"] == h.id || len(e.AddrIPv4) == 0 {
+			return
+		}
+		scheme := kv["scheme"]
+		if scheme != "https" {
+			scheme = "http"
+		}
+		host := e.AddrIPv4[0].String()
+		u := scheme + "://" + host
+		if !(scheme == "http" && e.Port == 80) && !(scheme == "https" && e.Port == 443) {
+			u += ":" + strconv.Itoa(e.Port)
+		}
+		got[kv["id"]] = foundPeer{Name: kv["name"], URL: u, Version: kv["version"], ID: kv["id"]}
+	}
+	if err := browseMDNS("_leuchtfeuer._tcp", d, take); err != nil {
 		return
 	}
-	<-ctx.Done()
-	<-done
 	h.mu.Lock()
 	h.found = got
 	h.mu.Unlock()
