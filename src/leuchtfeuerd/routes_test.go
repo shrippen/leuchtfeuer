@@ -56,6 +56,7 @@ var allRoutes = []routeCase{
 	{"/api/briefing/check-calendar", http.MethodGet, 400, "", false},
 	{"/api/eq/preview", http.MethodGet, 405, "", false},
 	{"/api/voice/listen", http.MethodGet, 405, "", false},
+	{"/api/voice/allow", http.MethodGet, 405, "", false},
 	{"/api/group", "", 0, "", false},
 	{"/api/group/create", http.MethodGet, 405, "", true},
 	{"/api/group/lead", http.MethodGet, 405, "", false},

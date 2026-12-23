@@ -108,7 +108,7 @@ function fillOverview() {
     <div class="row"><button class="btn btn-outline btn-sm" id="br-go">${ico('sun')}${T('Briefing', 'Briefing')}</button>
       ${S.voice && S.voice.state !== 'off' ? `<button class="btn btn-outline btn-sm" id="vo-go" ${S.voice.connected && !S.voice.muted ? '' : 'disabled'}>${ico('mic')}${T('Listen', 'Zuhören')}</button>` : ''}</div>`;
   $('#c-voice').classList.toggle('hidden', !(S.voice && S.voice.state !== 'off'));
-  $('#c-voice').innerHTML = voiceHTML();
+  putVoiceHTML($('#c-voice'), true);
   $('#c-warn').innerHTML = pairHTML() + warnHTML();
   $('#c-now').innerHTML = nowHTML();
   $('#c-ann').innerHTML = annHTML();

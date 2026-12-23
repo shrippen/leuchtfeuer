@@ -66,7 +66,7 @@ curl -H "Authorization: Bearer $KEY" -H 'Content-Type: application/json' -d '{"v
 | `bluetooth`, `btMode` | pairing window `{open, until}`; `button` or `always` |
 | `clock` | `{offsetMs, checked, server, lastSync, synced, error, noNtpTool}` |
 | `update` | `{current, latest, available, keySet, busy, pending, rolledBack, message, newVersion, newUrl, noticeLocked, offerKey, offerKeyId}`; `newVersion`/`newUrl`: update hint, empty when none, dismissed or off; `noticeLocked`: switched off by `LEUCHTFEUER_UPDATE_CHECK=0`; `offerKey`/`offerKeyId`: key of the installed package and its fingerprint, only while no `UPDATE_PUBKEY` is set |
-| `voice` | voice assistant: `{enabled, connected, state: off\|idle\|listening\|thinking\|speaking, streaming, lastHeard, lastAnswer, error, muted}` |
+| `voice` | voice assistant: `{enabled, connected, state: off\|idle\|listening\|thinking\|speaking, streaming, lastHeard, lastAnswer, error, muted, waiting}`. `waiting`: list of refused addresses, one of which may be Home Assistant, see `POST /api/voice/allow` |
 | `briefing` | a briefing is playing |
 | `https` | `{mode, domain, state: obtaining\|ok\|error, error, issuer, notAfter, staging}` (Let's Encrypt: state of the certificate) |
 | `holiday` | name of today's public holiday in the configured region |
@@ -140,6 +140,7 @@ The metrics, all prefixed `leuchtfeuer_`:
 | `POST /api/briefing/start`, `/api/briefing/stop` | `{}` | |
 | `GET /api/briefing/preview` | | the texts and audio addresses of the briefing right now: `[{type, text, audio, error}]` |
 | `POST /api/voice/listen` | `{}` | voice assistant: listen now (push-to-talk) |
+| `POST /api/voice/allow` | `{address}` | voice assistant: accept a refused address from `voice.waiting` as Home Assistant |
 | `POST /api/measure/start` | `{"seconds": 12}` (3-40) | pink noise for room measurement, sound neutral, other sources paused |
 | `POST /api/measure/stop` | `{}` | |
 
@@ -209,7 +210,7 @@ speakers.
 | `viz` | light ring `{mode, color, rgb, brightness, rotate, timerRing}` (only meaningful with capability `ring`) |
 | `briefing` | `{lang "de"\|"en", place, lat, lon, items [{type, on, name, url, days, text, region}], then ""\|"radio:<station id>" (or `radio:<n>` as in `alarms`), tts ""\|"ha"\|"url", ttsUrl}`. Item types: `greeting weather warnings pollen calendar podcast ha text` |
 | `homeAssistant` | `{url, token, ttsEngine}`. Used by the briefing for speech (`/api/tts_get_url`) and templates (`/api/template`, admin token). |
-| `voice` | `{enabled, port 10700, mic "leuchtfeuer_mic" (or "plughw:X,Y"), mode "wake"\|"button", area, duckDB, muted}` |
+| `voice` | `{enabled, port 10700, mic "leuchtfeuer_mic" (or "plughw:X,Y"), mode "wake"\|"button", area, duckDB, muted, peer}`. `peer`: address of Home Assistant; only it and the host of `homeAssistant.url` may connect. Without the field it stays as it is. |
 | `mqtt` | `{enabled, host, port, user, pass, discovery, tls, insecure}` |
 | `wifi` | Wi-Fi guard `{enabled, intervalSec, lossPct, rttMs, prefer5GHz, penaltyMins, dryRun}` |
 | `syslog` | `{enabled, host, port 514, proto "udp"\|"tcp"}` (RFC 5424, facility local0) |
