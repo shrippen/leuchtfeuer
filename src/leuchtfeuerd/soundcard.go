@@ -32,18 +32,25 @@ var (
 	playbackRe = regexp.MustCompile(`^(\d+)-(\d+):.*:\s*playback \d+`)
 )
 
-// playbackDevs: Kartennummer -> erstes Gerät, das wiedergeben kann.
-func (m *outputMgr) playbackDevs() map[int]int {
-	b, err := os.ReadFile(filepath.Join(m.procDir, "pcm"))
+// procMatches liest /proc/asound/<file> (cards oder pcm) und gibt die Gruppen der passenden Zeilen; ohne Datei nichts.
+func procMatches(procDir, file string, re *regexp.Regexp) [][]string {
+	b, err := os.ReadFile(filepath.Join(procDir, file))
 	if err != nil {
 		return nil
 	}
-	out := map[int]int{}
+	var out [][]string
 	for _, l := range strings.Split(string(b), "\n") {
-		g := playbackRe.FindStringSubmatch(l)
-		if g == nil {
-			continue
+		if g := re.FindStringSubmatch(l); g != nil {
+			out = append(out, g)
 		}
+	}
+	return out
+}
+
+// playbackDevs: Kartennummer -> erstes Gerät, das wiedergeben kann.
+func (m *outputMgr) playbackDevs() map[int]int {
+	out := map[int]int{}
+	for _, g := range procMatches(m.procDir, "pcm", playbackRe) {
 		card, _ := strconv.Atoi(g[1])
 		dev, _ := strconv.Atoi(g[2])
 		if _, ok := out[card]; !ok {
@@ -55,17 +62,9 @@ func (m *outputMgr) playbackDevs() map[int]int {
 
 // soundCards liest die Soundkarten mit Wiedergabe (reine Mikrofone fehlen).
 func (m *outputMgr) soundCards() []soundCard {
-	b, err := os.ReadFile(filepath.Join(m.procDir, "cards"))
-	if err != nil {
-		return nil
-	}
 	devs := m.playbackDevs()
 	var out []soundCard
-	for _, l := range strings.Split(string(b), "\n") {
-		g := cardRe.FindStringSubmatch(l)
-		if g == nil {
-			continue
-		}
+	for _, g := range procMatches(m.procDir, "cards", cardRe) {
 		num, _ := strconv.Atoi(g[1])
 		dev, ok := devs[num]
 		if !ok {

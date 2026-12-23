@@ -108,9 +108,10 @@ func sinkDevices(objs map[dbus.ObjectPath]map[string]map[string]dbus.Variant) []
 	return out
 }
 
+// managedObjects: alle BlueZ-Objekte; antwortet BlueZ nicht, keine.
 func managedObjects() map[dbus.ObjectPath]map[string]map[string]dbus.Variant {
-	var objs map[dbus.ObjectPath]map[string]map[string]dbus.Variant
-	if err := bus.Object(bluez, "/").Call("org.freedesktop.DBus.ObjectManager.GetManagedObjects", 0).Store(&objs); err != nil {
+	objs, err := bluezMediaObjects()
+	if err != nil {
 		return nil
 	}
 	return objs

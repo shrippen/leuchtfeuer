@@ -193,3 +193,21 @@ func TestSoundCardToneServer(t *testing.T) {
 		t.Fatalf("Problem: %q %v", p, err)
 	}
 }
+
+// Fehlt eine der Systemdateien: keine Ausgaben; die Mikrofone nehmen ohne cards den Namen aus pcm.
+func TestSoundFilesMissing(t *testing.T) {
+	for _, missing := range []string{"cards", "pcm"} {
+		ta := newCardApp(t)
+		os.Remove(filepath.Join(ta.out.procDir, missing))
+		if c := ta.out.soundCards(); len(c) != 0 {
+			t.Errorf("ohne %s: Ausgaben %+v", missing, c)
+		}
+		in := audioInputs(ta.out.procDir)
+		if missing == "pcm" && len(in) != 1 {
+			t.Errorf("ohne pcm: Mikrofone %+v", in)
+		}
+		if missing == "cards" && (len(in) != 4 || in[1].ID != "plughw:2,0" || in[1].Name != "USB Audio") {
+			t.Errorf("ohne cards: Mikrofone %+v", in)
+		}
+	}
+}
