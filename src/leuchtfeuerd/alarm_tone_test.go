@@ -225,3 +225,17 @@ func TestTimerCutsAlarmBriefing(t *testing.T) {
 		t.Fatalf("Wecker verstummt: %+v", ta.pl)
 	}
 }
+
+// Ersetzt ein von Hand gestartetes Briefing das Weck-Briefing, klingelt danach der Weckton.
+func TestBriefingReplacesAlarmBriefing(t *testing.T) {
+	ta := ringing(t)
+	ta.brief = newBriefing(ta.app)
+	ta.sch.run.tone = false
+	ta.brief.stop, ta.brief.run = make(chan struct{}), true // das Weck-Briefing
+	time.AfterFunc(50*time.Millisecond, ta.pl.Stop)         // Gong zu Ende
+	ta.brief.play([]briefSegment{}, false)
+	ta.sch.tick()
+	if ta.pl.kind != "alarm" {
+		t.Fatalf("Wecker verstummt: %+v", ta.pl)
+	}
+}

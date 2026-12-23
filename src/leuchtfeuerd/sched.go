@@ -17,7 +17,7 @@ type alarmRun struct {
 	due       time.Time // Weckzeitpunkt, zu dem dieses Klingeln gehört (alarm_due.go)
 	Ringing   bool
 	SnoozedTo time.Time
-	prevVol   int
+	prevVol   int // Lautstärke vor dem Wecker
 	rampStop  chan struct{}
 	stream    bool               // spielt einen Stream (Sender oder Adresse)
 	streamAt  time.Time          // Start des Streams
@@ -153,6 +153,7 @@ func (s *scheduler) ring(a Alarm, due time.Time, resume bool) {
 	r := &alarmRun{Alarm: a, Started: s.app.clock(), due: due, Ringing: true, prevVol: vol, rampStop: make(chan struct{})}
 	s.mu.Lock()
 	old := s.run
+	taken := r.takeVolume(old)
 	old.stopRamp()
 	old.cancelFade()
 	s.run = r
@@ -160,12 +161,13 @@ func (s *scheduler) ring(a Alarm, due time.Time, resume bool) {
 	if old != nil && old.ID != a.ID { // abgelöst
 		s.markRung(old)
 	}
-	if a.Volume > 0 {
-		if a.RampSecs > 0 && !resume {
-			go s.ramp(r, a.Volume, a.RampSecs)
-		} else {
-			s.app.vol.SetVolume(a.Volume)
-		}
+	switch {
+	case a.Volume > 0 && a.RampSecs > 0 && !resume:
+		go s.ramp(r, a.Volume, a.RampSecs)
+	case a.Volume > 0:
+		s.app.vol.SetVolume(a.Volume)
+	case taken:
+		s.app.vol.SetVolume(r.prevVol)
 	}
 	s.app.vol.SetMute(false)
 	s.app.src.Update("alarm", "playing", map[string]string{"title": a.Name})
@@ -309,8 +311,8 @@ func (s *scheduler) endRun(restore bool) *alarmRun {
 		s.app.pl.Stop()
 	}
 	s.app.led.Off()
-	if restore && r.Volume > 0 && r.prevVol > 0 {
-		s.app.vol.SetVolume(r.prevVol)
+	if restore {
+		s.restoreVolume(r)
 	}
 	return r
 }
@@ -337,6 +339,7 @@ func (s *scheduler) Snooze() bool {
 	}
 	s.mu.Lock() // erst den Zustand, dann den Ton: sonst hielte die Prüfung das Ende für einen Abbruch
 	r.Ringing = false
+	r.stopRamp()
 	r.cancelFade()
 	r.fallback = false
 	r.tone = false
@@ -348,6 +351,7 @@ func (s *scheduler) Snooze() bool {
 	if k, _, _, _ := s.app.pl.Info(); k == "alarm" {
 		s.app.pl.Stop()
 	}
+	s.restoreVolume(r)
 	s.app.led.Off()
 	s.app.src.Update("alarm", "idle", nil)
 	s.app.emit("alarm", map[string]any{"name": r.Name, "state": "snoozed"})

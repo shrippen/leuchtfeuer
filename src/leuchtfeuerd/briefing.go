@@ -316,21 +316,15 @@ func (b *briefing) StartForAlarm(name string) {
 }
 
 func (b *briefing) play(segs []briefSegment, forAlarm bool) {
+	if !forAlarm && b.Running() { // löst es ein Weck-Briefing ab, klingelt danach der Weckton
+		b.a.sch.BriefingCut()
+	}
 	b.Stop() // ein laufendes ablösen
 	stop := make(chan struct{})
 	b.mu.Lock()
 	b.stop, b.run = stop, true
 	b.mu.Unlock()
 	a := b.a
-	cut := func() {
-		select {
-		case <-stop:
-		default:
-			if forAlarm {
-				a.sch.BriefingCut()
-			}
-		}
-	}
 	defer func() {
 		b.mu.Lock()
 		if b.stop == stop { // sonst gestoppt oder von einem neuen Briefing abgelöst
@@ -345,30 +339,11 @@ func (b *briefing) play(segs []briefSegment, forAlarm bool) {
 		segs = b.Build(a.sch.Now(), true)
 	}
 	set, _ := b.settings()
-	played := false
-	for _, s := range segs {
-		if s.url == "" {
-			continue
+	ok, played := b.playSegments(stop, segs)
+	if !ok {
+		if forAlarm && !closed(stop) {
+			a.sch.BriefingCut()
 		}
-		if !b.waitIdle(stop, 30*time.Second) {
-			cut()
-			return
-		}
-		a.pl.PlayURL("briefing", "Briefing", s.url)
-		ok, started := b.waitSegment(stop)
-		if !ok {
-			cut()
-			return
-		}
-		played = played || started
-		select {
-		case <-stop:
-			return
-		case <-time.After(400 * time.Millisecond):
-		}
-	}
-	if !b.waitIdle(stop, 10*time.Second) {
-		cut()
 		return
 	}
 	thenURL, thenIdx := b.thenStation(set)
@@ -385,6 +360,39 @@ func (b *briefing) play(segs []briefSegment, forAlarm bool) {
 	}
 	if thenIdx >= 0 {
 		a.RadioPlay(thenIdx)
+	}
+}
+
+// playSegments spielt die Abschnitte nacheinander: ok=false bei Abbruch oder anderer Wiedergabe, played = etwas lief.
+func (b *briefing) playSegments(stop chan struct{}, segs []briefSegment) (ok, played bool) {
+	for _, s := range segs {
+		if s.url == "" {
+			continue
+		}
+		if !b.waitIdle(stop, 30*time.Second) {
+			return false, played
+		}
+		b.a.pl.PlayURL("briefing", "Briefing", s.url)
+		ok, started := b.waitSegment(stop)
+		if !ok {
+			return false, played
+		}
+		played = played || started
+		select {
+		case <-stop:
+			return false, played
+		case <-time.After(400 * time.Millisecond):
+		}
+	}
+	return b.waitIdle(stop, 10*time.Second), played
+}
+
+func closed(c chan struct{}) bool {
+	select {
+	case <-c:
+		return true
+	default:
+		return false
 	}
 }
 

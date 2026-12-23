@@ -10,6 +10,7 @@ import (
 
 // StopAlarm beendet den Wecker; mit "Ausblenden" (FadeOut) wird er vorher über einige Sekunden leiser.
 func (s *scheduler) StopAlarm() bool {
+	vol, _, _ := s.app.vol.Get()
 	s.mu.Lock()
 	r := s.run
 	if r == nil || !r.Ringing || r.FadeOut <= 0 || r.fade != nil {
@@ -18,6 +19,9 @@ func (s *scheduler) StopAlarm() bool {
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	r.fade = cancel
+	if r.Volume == 0 { // während des Klingelns von Hand verstellt
+		r.prevVol = vol
+	}
 	r.stopRamp()
 	s.mu.Unlock()
 	go s.fadeAlarm(ctx, r)
@@ -25,24 +29,35 @@ func (s *scheduler) StopAlarm() bool {
 }
 
 func (s *scheduler) fadeAlarm(ctx context.Context, r *alarmRun) {
-	before, _, _ := s.app.vol.Get()
 	s.fade(ctx, r.FadeOut)
 	s.mu.Lock()
 	cur := s.run
-	snoozed := cur == r && !r.Ringing
 	s.mu.Unlock()
-	if cur != nil && cur != r { // ein anderer Wecker klingelt mit seiner Lautstärke
+	if cur != nil && cur != r { // ein anderer Wecker hat übernommen, auch die Lautstärke von vorher
 		return
 	}
-	if cur == r && !snoozed {
+	if cur == r && r.Ringing {
 		s.stopAlarmNow()
+		return
 	}
-	if !snoozed && r.Volume > 0 && r.prevVol > 0 {
-		before = r.prevVol
+	s.restoreVolume(r) // ein letzter Schritt kann das Zurückstellen überholt haben
+}
+
+// restoreVolume: Nach Klingeln oder Ausblenden gilt wieder die Lautstärke von vorher.
+func (s *scheduler) restoreVolume(r *alarmRun) {
+	if (r.Volume > 0 || r.fade != nil) && r.prevVol > 0 {
+		s.app.vol.SetVolume(r.prevVol)
 	}
-	if before > 0 {
-		s.app.vol.SetVolume(before)
+}
+
+// takeVolume: Löst r einen klingelnden Wecker ab, zählt als „vorher“ die Lautstärke von vor beiden; mit gehaltener
+// Sperre aufrufen.
+func (r *alarmRun) takeVolume(old *alarmRun) bool {
+	if old == nil || !old.Ringing || old.prevVol <= 0 || (old.Volume == 0 && old.fade == nil) {
+		return false
 	}
+	r.prevVol = old.prevVol
+	return true
 }
 
 // stopRamp beendet das Lauterwerden; mit gehaltener Sperre aufrufen.
@@ -81,6 +96,9 @@ func (s *scheduler) fade(ctx context.Context, secs int) {
 		case <-ctx.Done():
 			return
 		case <-t.C:
+			if ctx.Err() != nil {
+				return
+			}
 			s.app.vol.SetVolume(v - v*i/steps)
 		}
 	}

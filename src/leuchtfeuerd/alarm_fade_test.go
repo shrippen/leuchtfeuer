@@ -96,3 +96,28 @@ func TestFadeStopsRamp(t *testing.T) {
 	wantVolume(t, ta, 30)
 	wantVolume(t, ta, 30)
 }
+
+// Löst ein Wecker einen anderen beim Ausblenden ab, zählt die Lautstärke von vor beiden.
+func TestFadeReplacedByAlarm(t *testing.T) {
+	for _, c := range []struct{ first, second, rings int }{{0, 0, 30}, {0, 50, 50}, {40, 0, 30}, {40, 50, 50}} {
+		ta := fading(t, Alarm{Volume: c.first})
+		ta.sch.StopAlarm()
+		time.Sleep(700 * time.Millisecond)
+		ta.sch.ring(Alarm{ID: "b", Name: "Zweiter", Volume: c.second}, ta.now, false)
+		wantVolume(t, ta, c.rings)
+		ta.sch.StopAlarm()
+		wantVolume(t, ta, 30)
+	}
+}
+
+// Schlummern gibt die Lautstärke zurück; nach dem zweiten Klingeln gilt wieder die von vorher.
+func TestSnoozeRestoresVolume(t *testing.T) {
+	ta := fading(t, Alarm{Volume: 60})
+	ta.sch.Snooze()
+	wantVolume(t, ta, 30)
+	ta.at("2026-10-05 07:10:00")
+	ta.sch.tick()
+	wantVolume(t, ta, 60)
+	ta.sch.StopAlarm()
+	wantVolume(t, ta, 30)
+}
