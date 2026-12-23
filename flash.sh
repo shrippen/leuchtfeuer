@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Guided flashing of a Harman Kardon Invoke with the rooted image StockRoot (docs/INVOKE.md, parts 1 and 2):
 # back up, check the backup, copy it to a second place, only then flash, afterwards compare with the backup.
-# Without a complete, checked backup of this very speaker nothing is flashed.
+# Without a complete, checked backup of this very speaker nothing is flashed. Written is only what differs from the backup:
+# boot blocks that are right already are never erased (tools/flash-image.py).
 #
 #   ./flash.sh                     back up, then flash
 #   ./flash.sh --backup DIR        use a backup made earlier; the speaker is compared with it first
@@ -19,11 +20,16 @@ umask 077   # the backup holds the keys of the speaker
 
 BOOT_WAIT=${LEUCHTFEUER_BOOT_WAIT:-900}     # seconds for the flashing mode, which may take several attempts
 ASK_WAIT=${LEUCHTFEUER_ASK_WAIT:-180}        # seconds for the boot loader to answer after the first sign of life
-SEND_WAIT=${LEUCHTFEUER_SEND_WAIT:-10}       # seconds to hand a command to the console; it blocks when nobody reads
+SEND_WAIT=${LEUCHTFEUER_SEND_WAIT:-20}       # seconds to hand a command to the console; it blocks when nobody reads
 FLASH_WAIT=${LEUCHTFEUER_FLASH_WAIT:-2400}  # seconds for writing
+IDLE_WAIT=${LEUCHTFEUER_IDLE_WAIT:-30}      # a prompt this many seconds old: the boot loader has given up
 export ANDROID_SERIAL=invokebackup          # only the speaker in the backup ramdisk, never a phone that is plugged in too
 TOOL_GONE=60                                # seconds to wait on when the USB tool has ended
 USB_WORK=${TMPDIR:-/tmp}/invoke-flash.current   # folder of the running tools/usb-flash.sh
+HEALTH=$PWD/recon/nand-health.txt           # chip, bad blocks and unreadable places of this speaker
+BOOT_PARTS="block0 pre-bootloader post-bootloader tz_en"   # damaged, the flashing mode may be gone too
+IMAGE_PARTS="$BOOT_PARTS bootimgs bootimgs_B bsl rootfs"   # what the image holds, without app
+WRITES=""                                   # what is going to be written
 SESSION=""                                  # process group of the running USB tool
 BACKUP=""
 SKIP_COPY=0                                 # 1 = the backup is an earlier one, a second copy may exist
@@ -31,7 +37,7 @@ SKIP_COPY=0                                 # 1 = the backup is an earlier one, 
 while [ $# -gt 0 ]; do
   case $1 in
     --backup) case ${2:?} in /*) BACKUP=$2 ;; *) BACKUP=$CALLER/$2 ;; esac; shift 2 ;;
-    -h|--help) sed -n '2,13p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,14p' "$0"; exit 0 ;;
     *) echo "unknown option: $1 (see --help)" >&2; exit 2 ;;
   esac
 done
@@ -39,10 +45,21 @@ done
 end_session(){ [ -z "$SESSION" ] || kill -- "-$SESSION" 2>/dev/null || true; SESSION=""; }
 trap end_session EXIT
 
+# one at a time: two sessions would send commands to each other's speaker. The USB tool keeps the lock while it runs.
+lock(){
+  exec 9> "${TMPDIR:-/tmp}/invoke-flash.lock"
+  flock -n 9 || die "flash.sh is already running, or the USB tool of an earlier run still is" \
+    "flash.sh läuft schon, oder das USB-Werkzeug eines früheren Laufs läuft noch"
+}
+# adb leaves a server behind, which must not keep the lock
+adb(){ command adb "$@" 9>&-; }
+
 # start_session <script> [args]: the USB tool in the background, in its own group: Ctrl+C does not reach it
 start_session(){
   mkdir -p recon
-  setsid "$@" > recon/flash-guide.log 2>&1 < /dev/null &
+  local awake=(systemd-inhibit --what=sleep:idle:handle-lid-switch --who=flash.sh --why=flash)
+  "${awake[@]}" true > /dev/null 2>&1 < /dev/null || awake=()
+  setsid "${awake[@]}" "$@" > recon/flash-guide.log 2>&1 < /dev/null &
   SESSION=$!
 }
 
@@ -76,7 +93,7 @@ explain_flashing_mode(){
 check_computer(){
   say "Step 1: this computer" "Schritt 1: dieser Rechner"
   local c
-  for c in adb python3 socat curl unzip setsid; do command -v $c >/dev/null || die "$c is missing" "$c fehlt"; done
+  for c in adb python3 socat curl unzip setsid flock; do command -v $c >/dev/null || die "$c is missing" "$c fehlt"; done
   [ -f /etc/udev/rules.d/99-invoke-marvell.rules ] || [ "$(id -u)" = 0 ] ||
     warn "The udev rule is missing; without it only root may use the USB port (docs/INVOKE.md, part 0)." \
          "Die udev-Regel fehlt; ohne sie darf nur root an den USB-Port (docs/INVOKE.de.md, Teil 0)."
@@ -103,7 +120,7 @@ in_ramdisk(){ grep -qx ok <<< "$(adb shell "cat /tmp/INVOKE_BACKUP_RAMDISK" < /d
 make_backup(){
   local before after
   before=$(ls backup 2>/dev/null || true)
-  scripts/nand-backup.sh || die "the backup failed; nothing was changed on the speaker" "die Sicherung ist gescheitert; am Lautsprecher wurde nichts geändert"
+  scripts/nand-backup.sh 9>&- || die "the backup failed; nothing was changed on the speaker" "die Sicherung ist gescheitert; am Lautsprecher wurde nichts geändert"
   after=$(ls backup)
   BACKUP=$PWD/backup/$(comm -13 <(printf '%s\n' "$before" | sort) <(printf '%s\n' "$after" | sort) | tail -n 1)
 }
@@ -118,6 +135,35 @@ unchanged(){
   [ -n "$want" ] && [ "$want" = "$got" ]
 }
 
+# reads the whole chip once more, only for its messages (formats: tools/flash-image.py)
+chip_health(){
+  local n
+  n=$(sed -n 's/^mtd\([0-9]*\): .*"nand"$/\1/p' "$BACKUP/proc_mtd.txt")
+  mkdir -p recon
+  adb shell "dmesg | /bin/busybox grep 'NAND device'; nandread -d /dev/mtd/mtd$n -f /dev/null -v > /tmp/health.txt 2>&1; rc=\$?
+/bin/busybox grep -E 'badblock at|ecc failed' /tmp/health.txt; echo rc=\$rc" < /dev/null | tr -d '\r' > "$HEALTH"
+}
+
+has(){ case " $1 " in *" $2 "*) return 0 ;; esac; return 1; }
+
+# plan: what is written; what is left out must be on the speaker as it is in the backup
+plan(){
+  note "Reads the whole flash once more and looks for bad blocks." "Liest den ganzen Flash noch einmal und sucht defekte Blöcke."
+  chip_health || true
+  WRITES=$(tools/usb-flash.sh plan "$BACKUP" "$HEALTH" | tr '\n' ' ') ||
+    die "the image does not fit this speaker (reason above); nothing is flashed" "das Abbild passt nicht zu diesem Lautsprecher (Grund oben); es wird nichts geflasht"
+  WRITES=${WRITES% }
+  [ -n "$WRITES" ] || die "no plan; nothing is flashed" "kein Plan; es wird nichts geflasht"
+  local p
+  for p in $IMAGE_PARTS; do
+    has "$WRITES" "$p" || [ $SKIP_COPY = 0 ] || unchanged "$p" || out_of_date "$p"
+  done
+  ok "bad blocks: $(grep -c 'badblock at' "$HEALTH" || true)" "defekte Blöcke: $(grep -c 'badblock at' "$HEALTH" || true)"
+}
+out_of_date(){
+  die "$BACKUP is out of date ($1 has changed); start again without --backup" "$BACKUP ist überholt ($1 hat sich geändert); ohne --backup neu starten"
+}
+
 check_backup(){ [ -d "$BACKUP" ] && python3 scripts/verify-backup.py "$BACKUP"; }
 
 backup_step(){
@@ -129,8 +175,7 @@ backup_step(){
     # these stay as they are when flashing, and step 5 expects them as in the backup
     local p
     for p in postbootloaderB tz_en-B fw_stat tail; do
-      unchanged $p || die "$BACKUP is out of date ($p has changed); start again without --backup" \
-        "$BACKUP ist überholt ($p hat sich geändert); ohne --backup neu starten"
+      unchanged $p || out_of_date $p
     done
     ok "the backup belongs to this speaker and is current" "die Sicherung gehört zu diesem Lautsprecher und ist aktuell"
     SKIP_COPY=1
@@ -140,6 +185,7 @@ backup_step(){
     make_backup
     check_backup || die "the backup is not complete; nothing is flashed" "die Sicherung ist nicht vollständig; es wird nichts geflasht"
   fi
+  plan
   end_session
   ok "$BACKUP"
 }
@@ -170,16 +216,23 @@ sonst nirgends. Die Kopie enthält die Schlüssel des Lautsprechers und dein WLA
 }
 
 # ---- step 4
-console(){ cat "$(cat "$USB_WORK/.log")"; }
+FROM=0   # only what the console says after this many bytes counts
+console(){ tail -c +$((FROM + 1)) "$(cat "$USB_WORK/.log")"; }
 # written: done? Shows each new line of the console, so that an error is seen at once.
 SHOWN=0
 written(){
   local n; n=$(console | wc -l)
-  if [ "$n" -gt $SHOWN ]; then console | tail -n +$((SHOWN + 1)) | head -n $((n - SHOWN)) | tr -d '\r' >&3; SHOWN=$n; fi
+  if [ "$n" -gt $SHOWN ]; then console | tail -n +$((SHOWN + 1)) | head -n $((n - SHOWN)) | tr -d '\r\0' >&3; SHOWN=$n; fi
   says "u2nand succeed"
 }
+# over: written, or the boot loader is back at its prompt without saying so
+over(){
+  written && return
+  local age; age=$(($(date +%s) - $(stat -c %Y "$(cat "$USB_WORK/.log")")))
+  [ $age -ge "$IDLE_WAIT" ] && grep -q '|> *$' <<< "$(console | tr -d '\r\0' | tail -n 1)"
+}
 console_open(){ [ -s "$(cat "$USB_WORK/.log")" ]; }
-says(){ grep -qF "$1" <<< "$(console | tr -s ' \r\n' ' ')"; }
+says(){ grep -qF "$1" <<< "$(console | tr -d '\0' | tr -s ' \r\n' ' ')"; }
 
 # send <seconds> <command>: fails when the console is gone (the USB tool has ended, or the speaker was unplugged)
 send(){ timeout "$1" tools/uboot-send.sh "$2"; }
@@ -195,15 +248,20 @@ keeps_blocks(){
 flash_step(){
   say "Step 4: flash" "Schritt 4: Flashen"
   rm -f "$USB_WORK"   # left over from an earlier session
-  start_session tools/usb-flash.sh
+  start_session tools/usb-flash.sh "$BACKUP" "$HEALTH"
+  warn "It must be the same speaker as in step 2, with its power supply at the mains and USB straight at this computer." \
+       "Es muss derselbe Lautsprecher sein wie in Schritt 2, das Netzteil fest in der Steckdose, USB direkt an diesem Rechner."
   explain_flashing_mode
   until_ok "$BOOT_WAIT" console_open || die "no connection to the speaker; nothing was written" "keine Verbindung zum Lautsprecher; es wurde nichts geschrieben"
 
   # the boot loader itself has to say that -m keeps the other blocks (factory_setting)
   until_ok "$ASK_WAIT" keeps_blocks ||
-    die "the boot loader does not know 'l2nand -m'; nothing was written" "der Bootloader kennt 'l2nand -m' nicht; es wurde nichts geschrieben"
+    die "the boot loader did not confirm that 'l2nand -m' keeps the rest of the flash; nothing was written. Its console: $(cat "$USB_WORK/.log")" \
+        "der Bootloader hat nicht bestätigt, dass 'l2nand -m' den übrigen Flash schont; es wurde nichts geschrieben. Seine Konsole: $(cat "$USB_WORK/.log")"
   ok "connected to the boot loader" "mit dem Bootloader verbunden"
 
+  ask_boot
+  info "Written: $WRITES. Everything else stays as it is." "Geschrieben: $WRITES. Alles andere bleibt, wie es ist."
   local word a=""; word=$(t flash flashen)
   warn "Now the flash of the speaker is written. Do not unplug power or USB until I say so." \
        "Jetzt wird der Flash des Lautsprechers beschrieben. Strom und USB nicht abziehen, bis ich es sage."
@@ -211,16 +269,48 @@ flash_step(){
   [ "$a" = "$word" ] || die "aborted; nothing was written" "abgebrochen; es wurde nichts geschrieben"
 
   # from here on this script never ends the USB tool by itself, and Ctrl+C does nothing
-  trap '' INT; trap - EXIT
-  if ! send "$SEND_WAIT" "l2nand -m 83"; then
-    end_session
-    die "the connection is gone; nothing was written. Unplug the speaker and start again with --backup $BACKUP" \
-        "die Verbindung ist weg; es wurde nichts geschrieben. Lautsprecher abziehen und neu starten mit --backup $BACKUP"
-  fi
-  info "Writing; this takes some minutes. Console: $(cat "$USB_WORK/.log")" \
-       "Schreibe; das dauert einige Minuten. Konsole: $(cat "$USB_WORK/.log")"
-  until_ok "$FLASH_WAIT" written || leave_on "The boot loader did not report success." "Der Bootloader hat keinen Erfolg gemeldet."
+  trap '' INT HUP TERM; trap - EXIT
+  write_image
   ok "written" "geschrieben"
+}
+
+# the boot blocks differ from the image: the one case in which a power cut may cost the speaker
+ask_boot(){
+  local p boot=""
+  for p in $BOOT_PARTS; do if has "$WRITES" "$p"; then boot="$boot $p"; fi; done
+  [ -n "$boot" ] || return 0
+  warn "This speaker has other boot blocks than the image:$boot. They are erased and written. If the power fails in these
+seconds, the speaker may be beyond repair: that the flashing mode still works then is not proven." \
+"Dieser Lautsprecher hat andere Startblöcke als das Abbild:$boot. Sie werden gelöscht und neu geschrieben. Fällt in
+diesen Sekunden der Strom aus, ist er vielleicht nicht mehr zu retten: Dass der Flashing-Modus dann noch geht, ist nicht belegt."
+  ask_yn "Write the boot blocks?" "Die Startblöcke schreiben?" n || die "aborted; nothing was written" "abgebrochen; es wurde nichts geschrieben"
+}
+
+# writes, and again when the boot loader gives up: what is half written is best repaired in the same session
+write_image(){
+  while :; do
+    FROM=$(stat -c %s "$(cat "$USB_WORK/.log")"); SHOWN=0
+    send "$SEND_WAIT" "l2nand -m 83" || not_sent $?
+    info "Writing; this takes some minutes. Console: $(cat "$USB_WORK/.log")" \
+         "Schreibe; das dauert einige Minuten. Konsole: $(cat "$USB_WORK/.log")"
+    until_ok "$FLASH_WAIT" over || true
+    if written; then return; fi
+    over || leave_on "The boot loader did not report success." "Der Bootloader hat keinen Erfolg gemeldet."
+    warn "The boot loader has stopped without success." "Der Bootloader hat ohne Erfolg aufgehört."
+    ask_yn "Write again now? That is the best repair." "Jetzt noch einmal schreiben? Das ist die beste Reparatur." y ||
+      leave_on "The flash is incomplete." "Der Flash ist unvollständig."
+  done
+}
+
+# the command did not get through. Only when it surely never started (tools/uboot-send.sh) the speaker may be unplugged.
+GARBLED=5   # tools/uboot-send.sh: arrived differently, not run
+not_sent(){
+  [ ! -e "$USB_WORK/.written" ] || leave_on "The connection is gone; the speaker may be writing." "Die Verbindung ist weg; der Lautsprecher schreibt vielleicht gerade."
+  end_session
+  [ "$1" != $GARBLED ] || die "the boot loader did not take the command as it was sent; nothing was written. Unplug the speaker and start again with --backup $BACKUP" \
+    "der Bootloader hat den Befehl nicht so angenommen, wie er gesendet wurde; es wurde nichts geschrieben. Lautsprecher abziehen und neu starten mit --backup $BACKUP"
+  die "the connection is gone; nothing was written. Unplug the speaker and start again with --backup $BACKUP" \
+      "die Verbindung ist weg; es wurde nichts geschrieben. Lautsprecher abziehen und neu starten mit --backup $BACKUP"
 }
 
 leave_on(){
@@ -236,15 +326,26 @@ compare_step(){
   say "Step 5: compare with the backup" "Schritt 5: mit der Sicherung vergleichen"
   send 300 ramdisk || leave_on "The speaker did not start the check." "Der Lautsprecher hat die Prüfung nicht gestartet."
   until_ok 300 in_ramdisk || leave_on "The speaker did not start the check." "Der Lautsprecher hat die Prüfung nicht gestartet."
-  scripts/verify-after-flash.sh "$BACKUP" || leave_on "The flash differs from what it should hold." "Im Flash steht nicht, was dort stehen soll."
-  end_session; trap - INT
+  local rc=0
+  scripts/verify-after-flash.sh "$BACKUP" 9>&- || rc=$?
+  [ $rc = 0 ] || differs $rc
+  end_session; trap - INT HUP TERM
   ok "certificates untouched, image complete" "Zertifikate unberührt, Abbild vollständig"
+}
+
+RETRY_OK=10   # scripts/verify-after-flash.sh: boot blocks and certificates are right, so the flashing mode will work again
+differs(){
+  [ "$1" = $RETRY_OK ] || leave_on "The flash differs from what it should hold." "Im Flash steht nicht, was dort stehen soll."
+  end_session
+  die "the flash differs from what it should hold. The boot blocks and certificates are right: unplug the speaker, then ./flash.sh --backup $BACKUP" \
+      "im Flash steht nicht, was dort stehen soll. Startblöcke und Zertifikate stimmen: Lautsprecher abziehen, dann ./flash.sh --backup $BACKUP"
 }
 
 [ "$INTERACTIVE" = 1 ] || die "flash.sh needs a terminal: it asks before every step" "flash.sh braucht ein Terminal: Es fragt vor jedem Schritt"
 say "Flash a Harman Kardon Invoke" "Harman Kardon Invoke flashen"
 warn "This can brick the speaker. You do it at your own risk." "Das kann den Lautsprecher unbrauchbar machen. Du tust es auf eigene Gefahr."
 ask_yn "Continue?" "Weiter?" n || die "aborted" "abgebrochen"
+lock
 check_computer
 backup_step
 second_copy
