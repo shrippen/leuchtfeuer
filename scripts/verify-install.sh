@@ -42,6 +42,7 @@ if S 'iptables -S LEUCHTFEUER 2>/dev/null | grep -q -- "--dport 22"'; then ok "f
 for so in leuchtfeuer-viz-tap.so leuchtfeuer-eq.so; do
   if S "test -f /data/leuchtfeuer/lib/ladspa/$so"; then ok "LADSPA plugin $so" "LADSPA-Plugin $so"; else bad "LADSPA plugin $so is missing (asound-music.conf needs it: no sound without it)" "LADSPA-Plugin $so fehlt (asound-music.conf braucht es: sonst kein Ton)"; fi
 done
+if S "test -f /data/leuchtfeuer/lib/alsa/leuchtfeuer-pipe.so"; then ok "ALSA plugin leuchtfeuer-pipe.so" "ALSA-Plugin leuchtfeuer-pipe.so"; else bad "ALSA plugin leuchtfeuer-pipe.so is missing (no sound while this speaker leads a group)" "ALSA-Plugin leuchtfeuer-pipe.so fehlt (kein Ton, solange dieser Lautsprecher eine Gruppe leitet)"; fi
 if echo "$ps" | grep -q "[a]udio-ui"; then ok "vendor audio-ui" "Hersteller-Dienst audio-ui"; else bad "audio-ui is not running (no volume knob, no web interface volume)" "audio-ui läuft nicht (kein Drehrad, keine Lautstärke in der Weboberfläche)"; fi
 if S 'amixer -c 0 sget "Leuchtfeuer Music" >/dev/null 2>&1'; then ok 'volume control "Leuchtfeuer Music"' 'Lautstärkeregler "Leuchtfeuer Music"'; else bad 'volume control "Leuchtfeuer Music" is missing' 'Regler "Leuchtfeuer Music" fehlt'; fi
 if S 'amixer -c 0 sget "Quelle spotify" >/dev/null 2>&1'; then ok 'source controls ("Quelle ...")' 'Quellen-Regler ("Quelle ...")'; else bad 'source controls are missing (leuchtfeuerd creates them at start)' 'Quellen-Regler fehlen (leuchtfeuerd legt sie beim Start an)'; fi

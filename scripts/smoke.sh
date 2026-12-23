@@ -69,7 +69,7 @@ v=$(S '/data/leuchtfeuer/bin/snapclient --version 2>&1 | head -n 1')
 
 section "Sound chain" "Tonkette"
 A='export ALSA_CONFIG=/data/leuchtfeuer/asound-music.conf;'
-for p in music announce radio spotify upnp cast airplay bluetooth sendspin tidal snapcast; do
+for p in music announce radio spotify upnp cast airplay bluetooth sendspin tidal snapcast group; do
   if S "$A aplay -q -D leuchtfeuer_$p -d 1 -f S16_LE -r 44100 -c 2 /dev/zero" 2>/dev/null; then pass "PCM leuchtfeuer_$p opens (44.1 kHz)" "PCM leuchtfeuer_$p öffnet (44,1 kHz)"
   else bad "PCM leuchtfeuer_$p does not open" "PCM leuchtfeuer_$p öffnet nicht"; detail "$(S "$A aplay -D leuchtfeuer_$p -d 1 -f S16_LE -r 44100 -c 2 /dev/zero 2>&1")"; fi
 done

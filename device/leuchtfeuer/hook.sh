@@ -5,7 +5,7 @@
 #  - Firewall (Kette LEUCHTFEUER vor INPUT; FIREWALL="on|off" in config, Vorgabe je Ziel): SSH, mDNS, DHCP-Antworten,
 #    ICMP, bestehende Verbindungen, die Weboberfläche, die Ports der EINGESCHALTETEN Dienste (Kopfzeile "# ports:" der
 #    Dienstskripte), Regeln des Ziels (target_fw_rules), eigene Ports aus $D/ports.local ("tcp 1234" / "udp 5678") und
-#    die von leuchtfeuerd geschriebenen aus $D/ports.leuchtfeuerd (Sprachassistent).
+#    die von leuchtfeuerd geschriebenen aus $D/ports.leuchtfeuerd (Sprachassistent, Leitung einer Gruppe).
 #    Ändert sich etwas (Dienst an/aus, ports.local), wird die Kette neu aufgebaut, offene Ports schließen sich wieder.
 #  - Uhrzeit: sobald das Netz da ist (target_net) und dann alle 6 h einmal per NTP stellen (busybox ntpd -q, Server
 #    NTP_SERVER), falls kein Zeitdienst läuft. Wecker hängen an der richtigen Uhr.
