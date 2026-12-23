@@ -17,6 +17,8 @@ Die Strukturprüfung meldet keinen Verstoß außerhalb der Bestandsliste. Shell-
 Die Funde 1 bis 8 sind nach Nutzen je Aufwand geordnet. Die Funde 9 und 10 kamen zuletzt dazu und stehen deshalb am Ende, nicht weil sie weniger wichtig sind.
 
 ### 1. Home Assistant zeigt jeden Lautsprecher als „Harman Kardon Invoke“
+**Behoben am 23.12.2026** (bedcd6c), mit Test.
+
 Die Erweiterung für Home Assistant trägt Hersteller und Modell fest ein. Sie läuft aber auch mit einem Raspberry Pi oder einem anderen Linux-Rechner, und dort ist die Angabe falsch. Der Dienst kennt die richtigen Werte: Über MQTT, den zweiten Weg zu Home Assistant, meldet er sie schon. Das Modell steht auch im Status, den die Erweiterung abruft. Jedes weitere Gerät macht den Widerspruch größer.
 
 Vorschlag: Der Dienst liefert im Status auch den Hersteller, und die Erweiterung übernimmt beide Angaben von dort. Für ältere Versionen des Dienstes bleibt ein neutraler Ersatzwert.
@@ -26,6 +28,8 @@ Aufwand: klein. Risiko: gering; einen Test für diese Angaben gibt es nicht, er 
 Beleg: `custom_components/leuchtfeuer/const.py:6`, `custom_components/leuchtfeuer/entity.py:31`, `src/leuchtfeuerd/mqtt.go:416`, `src/leuchtfeuerd/web.go:109`, `src/leuchtfeuerd/target_generic.go:19`.
 
 ### 2. Durchsage und Sprachassistent überschreiben sich gegenseitig das Leiserstellen der Musik
+**Behoben am 23.12.2026** (a55defe), mit Test.
+
 Wie weit die Musik abgesenkt ist, steht in einem einzigen Wert. Durchsage und Sprachassistent setzen ihn beide und stellen ihn am Ende beide auf null. Endet eine Durchsage, während jemand mit dem Sprachassistenten spricht, wird die Musik deshalb mitten im Gespräch wieder laut. Umgekehrt gilt dasselbe. Jede weitere Funktion, die Musik absenkt, vergrößert das Problem.
 
 Vorschlag: Der Teil, der die Lautstärken der Quellen mischt, merkt sich je Auftraggeber eine Absenkung und wendet die stärkste an.
@@ -44,6 +48,8 @@ Aufwand: klein. Risiko: gering; das Ersetzen von Tönen hat Tests, die Seite der
 Beleg: `src/leuchtfeuerd/sounds.go:36`, `src/leuchtfeuerd/sounds.go:45`, `src/leuchtfeuerd/sounds.go:560`, `src/leuchtfeuerd/announce.go:59`, `src/leuchtfeuerd/web/pages/overview.js:8`, `src/leuchtfeuerd/web/pages/settings.js:252`, `src/leuchtfeuerd/web/pages/settings.js:265`.
 
 ### 4. Der Schlummertimer hält nicht alles an, und vier Adressen der Weboberfläche fügen eigene Schritte hinzu (Rest des alten Funds 1)
+**Schlummertimer behoben am 23.12.2026** (c168d1f, 10201de), mit Tests: Er beendet ein Briefing; ein klingelnder Wecker klingelt in voller Lautstärke weiter. Die vier Adressen sind offen.
+
 Der Stopp-Knopf der Weboberfläche ist inzwischen in Ordnung: Seine Adresse ruft nur noch eine Funktion des Wecker-Teils auf. Was „alles anhalten“ bedeutet, steht aber weiter zweimal da, mit verschiedenem Ergebnis:
 - Die Aktion „alles anhalten“ beendet Briefing, Wecker, Timer und Radio.
 - Der Schlummertimer hat eine eigene Fassung, die Briefing und Wecker auslässt. Im Versuch wurde ein laufendes Briefing 30 Sekunden lang leiser und spielte dann in alter Lautstärke weiter. Ein klingelnder Wecker verhielt sich genauso.
@@ -56,9 +62,9 @@ Laut `ARCHITECTURE.md` soll eine Adresse der Weboberfläche nur übersetzen und 
 - Das Umschalten einer Dienstgruppe meldet die Änderung selbst.
 - Die ältere Adresse für die Bluetooth-Steuerung prüft und verschickt ihre Befehle selbst, obwohl es für die Player-Tasten eine gemeinsame Funktion gibt. Im Repo ruft sie niemand mehr auf; in der Doku der Schnittstelle steht sie noch.
 
-Vorschlag: Zuerst entscheidet der Eigentümer, was der Schlummertimer mit Briefing und Wecker machen soll. Danach nutzen beide Wege dieselbe Funktion. Die Schritte der vier Adressen wandern in Funktionen des jeweiligen Themas.
+Vorschlag: Die Schritte der vier Adressen wandern in Funktionen des jeweiligen Themas.
 
-Aufwand: mittel, am besten zwei kleine PRs. Risiko: gering bis mittel; für „alles anhalten“ und den Schlummertimer gibt es Tests, aber keinen für den Schlummertimer mit Briefing oder Wecker.
+Aufwand: klein bis mittel. Risiko: gering.
 
 Beleg: `src/leuchtfeuerd/app.go:323`, `src/leuchtfeuerd/sources.go:314`, `src/leuchtfeuerd/sched.go:514`, `src/leuchtfeuerd/ring.go:131`, `src/leuchtfeuerd/web.go:302`, `src/leuchtfeuerd/sounds_api.go:59`, `src/leuchtfeuerd/backup_api.go:24`, `src/leuchtfeuerd/backup.go:94`, `src/leuchtfeuerd/web.go:440`, `src/leuchtfeuerd/web.go:490`, `src/leuchtfeuerd/control.go:84`, `docs/API.md:132`.
 
@@ -150,4 +156,5 @@ Beleg: Ton beenden `src/leuchtfeuerd/sched.go:307`, `src/leuchtfeuerd/sched.go:3
   - Fund 1, Grenzen und Schritte in den Eingangswegen (7fd23ae, f24d90f): Die Grenzen liegen jetzt beim zuständigen Teil, das Briefing beendet seinen Ton selbst, und der Stopp-Knopf ruft nur noch eine Funktion auf. Der Rest ist Fund 4.
   - Fund 6, Bestandsliste (01a80cc): Start des Dienstes und Kalender sind geteilt. Übersicht und Systemseite sind noch offen und stehen in Fund 8.
 - Neu erfasst sind die Funde 1, 2, 3, 5, 6, 7, 9 und 10.
-- Vom Eigentümer abgelehnt: keine Entscheidung festgehalten.
+- Vom Eigentümer vor 1.1.0 ausgewählt und behoben: die Funde 1 und 2 und aus Fund 4 der Schlummertimer. Die übrigen sind offen.
+- Vom Eigentümer abgelehnt: keiner.
