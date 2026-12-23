@@ -38,5 +38,5 @@ function heldControl() {
 }
 function holdControl(selector) {
   const b = selector && $(selector);
-  if (b) b.focus();
+  if (b) { b.focus({ preventScroll: true }); }
 }
