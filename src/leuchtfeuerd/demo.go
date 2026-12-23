@@ -10,6 +10,7 @@ import (
 	"flag"
 	"fmt"
 	"log"
+	"net"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -446,7 +447,7 @@ func runDemo(listen string) {
 	a.brief = newBriefing(a)
 	// Sprachassistent: mit Home Assistant verbunden, letzte Frage
 	a.voice = newVoice(a)
-	a.voice.active, a.voice.state = &wyConn{}, voiceIdle
+	a.voice.active, a.voice.state = demoHA(), voiceIdle
 	a.voice.heard, a.voice.answer = sp.Voice.Heard.in(lang), sp.Voice.Answer.in(lang)
 	// andere Lautsprecher
 	a.peers = newPeerHub(a)
@@ -510,4 +511,10 @@ func toStrings(v any) []string {
 		}
 	}
 	return out
+}
+
+// demoHA steht für das verbundene Home Assistant: Verbindet sich ein echtes, wird es wie jedes frühere getrennt.
+func demoHA() *wyConn {
+	c, _ := net.Pipe()
+	return &wyConn{c: c}
 }

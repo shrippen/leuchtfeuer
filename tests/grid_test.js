@@ -73,4 +73,12 @@ ok(!grid.classList.contains('mason') && grid.children.length === 7, 'schmal: ein
 moves = 0;
 ctx.layoutGrids();
 ok(moves === 0, 'schmal: keine Kachel wird umgehängt');
+
+// Player-Taste oder „Erlauben“ hat den Fokus: Neuzeichnen gibt ihn zurück, ohne die Seite dorthin zu blättern
+const player = fs.readFileSync(path.join(__dirname, '../src/leuchtfeuerd/web/player.js'), 'utf8');
+let how = 'nicht';
+const page = vm.createContext({ $: () => ({ focus: o => { how = o && o.preventScroll ? 'ruhig' : 'springt'; } }) });
+vm.runInContext(player.slice(player.indexOf('function holdControl')), page);
+page.holdControl('[data-src]');
+ok(how === 'ruhig', `Fokus nach dem Neuzeichnen: ${how}`);
 process.exit(fails ? 1 : 0);

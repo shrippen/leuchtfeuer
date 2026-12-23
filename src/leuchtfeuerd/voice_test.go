@@ -64,7 +64,7 @@ func TestMicStubEndsWithReader(t *testing.T) {
 func TestVoiceSatellite(t *testing.T) {
 	ta := newTestApp(t, "2026-10-05 07:00:00")
 	ta.st.Update(func(s *Settings) {
-		s.Voice = VoiceSettings{Enabled: true, Port: 0, Mic: "plughw:9,0", Mode: "wake", DuckDB: 20}
+		s.Voice = VoiceSettings{Enabled: true, Port: 0, Mic: "plughw:9,0", Mode: "wake", DuckDB: 20, Peer: "127.0.0.1"}
 	})
 	portsFile = t.TempDir() + "/ports.leuchtfeuerd"
 	v := newVoice(ta.app)
