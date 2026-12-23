@@ -56,9 +56,9 @@ func savers(t *testing.T, dir string) map[string]func() error {
 
 func tempDataDir(t *testing.T) string {
 	t.Helper()
-	old := dataDir
-	dataDir = t.TempDir()
-	t.Cleanup(func() { dataDir = old })
+	old, oldSvc := dataDir, servicesDir
+	dataDir, servicesDir = t.TempDir(), t.TempDir() // Zurückspielen startet die Dienste neu: hier gibt es keine
+	t.Cleanup(func() { dataDir, servicesDir = old, oldSvc })
 	return dataDir
 }
 
