@@ -32,5 +32,7 @@ ok(once({ skipDate: '2027-01-01' }, ''), '{"skipDate":"2027-01-01"}', 'nach Woch
 ok(once({ onDate: '2026-12-31', enabled: false, move: early }, '2026-12-31'), '{"skipDate":""}', 'wieder eingeschaltet: vergangene Verschiebung entfällt');
 ok(once({ onDate: '2026-12-31', enabled: false, move: late }, '2026-12-31'), JSON.stringify({ skipDate: '', move: late }), 'kommende Verschiebung bleibt');
 ok(once({ enabled: true, move: early }, '2026-12-31'), '{"skipDate":""}', 'heute schon früher geklingelt, dann „Einmal“ heute: vergangene Verschiebung entfällt');
+const tomorrow = { day: '2027-01-01', from: '09:00', to: '2027-01-01T09:30:00+01:00', prev: { day: '2026-12-31', ...early } };
+ok(once({ enabled: true, move: tomorrow }, '2026-12-31'), '{"skipDate":""}', 'heute früher geklingelt, morgen verschoben, dann „Einmal“ heute: beide Verschiebungen entfallen');
 ok(page.skipBtn({ id: 'a', onDate: '2027-01-01', skipDate: '2027-01-01' }).includes('data-askip'), true, 'ausgesetzter einmaliger Wecker zeigt es');
 process.exit(fails ? 1 : 0);
