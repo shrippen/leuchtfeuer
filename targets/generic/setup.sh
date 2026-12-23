@@ -128,7 +128,7 @@ if [ -n "$PW" ]; then
     exit 1
   }
   # gleich zeigen: Scheitert danach etwas, wüsste es sonst niemand
-  if [ $newpw = 1 ]; then echo "Passwort der Weboberfläche: $PW (nur jetzt angezeigt; in den Einstellungen änderbar)"; fi
+  if [ $newpw = 1 ]; then echo "Passwort der Weboberfläche: $PW (nur jetzt angezeigt; unter System > Web-Passwort änderbar)"; fi
 fi
 sed "s|^Environment=LEUCHTFEUER_DIR=.*|Environment=LEUCHTFEUER_DIR=$DIR|; s|^ExecStart=.*|ExecStart=/bin/sh $DIR/hook.sh|" \
   "$DIR/leuchtfeuer.service" > $UNIT

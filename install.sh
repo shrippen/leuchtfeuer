@@ -212,7 +212,7 @@ fi
 if [ -z "$WEBPASS" ] && [ "$INTERACTIVE" = 1 ]; then
   note "The web interface (http://$IP/) is protected by a login page. The speaker stores only a salted hash of the
 password. If you set none, a random one is generated on the first install and shown at the end; on an update the
-existing one is kept. You can change it later in the web interface (Settings) or with scripts/set-web-password.sh." \
+existing one is kept. You can change it later in the web interface (System > Web password) or with scripts/set-web-password.sh." \
        "Die Weboberfläche (http://$IP/) ist durch eine Anmeldeseite geschützt. Der Lautsprecher speichert nur einen gesalzenen
 Hash des Passworts. Ohne Eingabe wird bei der Erstinstallation ein zufälliges erzeugt und am Ende angezeigt; bei einem
 Update bleibt das vorhandene. Du kannst es später in der Weboberfläche (Einstellungen) oder mit
@@ -525,7 +525,7 @@ CFGSRV=${d_srv:-}; [ -n "$CONFIG" ] && CFGSRV=$(cfgval SENDSPIN_SERVER "$(cat "$
 if [ -n "$CFGSRV" ]; then mahint=$(t "Sendspin connects to $CFGSRV." "Sendspin verbindet sich mit $CFGSRV.")
 else mahint=$(t "if it is not found automatically, set SENDSPIN_SERVER on the speaker (see settings)." "falls er nicht automatisch gefunden wird, SENDSPIN_SERVER auf dem Lautsprecher setzen (siehe Einstellungen).")
 fi
-if [ $WEBPASS_SHOW = 1 ]; then WEBPW=$(t "password $WEBPASS (shown only now; change it in Settings)" "Passwort $WEBPASS (wird nur jetzt angezeigt; in den Einstellungen änderbar)")
+if [ $WEBPASS_SHOW = 1 ]; then WEBPW=$(t "password $WEBPASS (shown only now; change it in System > Web password)" "Passwort $WEBPASS (wird nur jetzt angezeigt; unter System > Web-Passwort änderbar)")
 else WEBPW=$(t "the password you set, or the existing one (reset: scripts/set-web-password.sh)" "das von dir gesetzte oder vorhandene Passwort (zurücksetzen: scripts/set-web-password.sh)"); fi
 info "What now:
   - Web interface: http://$IP/  (login page, $WEBPW):

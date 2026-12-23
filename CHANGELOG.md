@@ -47,7 +47,7 @@ Several speakers play the same music as a group, one command puts Leuchtfeuer on
 - An alarm whose time passed while the speaker restarted or its clock was set was lost. It now rings up to 30 minutes late.
 - The web interface no longer jumps to the top while you scroll or read; on wide windows it did so with every change the speaker reported.
 - Voice assistant: any device in the home network could connect and get the sound of the microphone, and Home Assistant was cut off. Microphone and voice timers now go only to the address of your Home Assistant. Name and abilities stay visible to all, so that it is found.
-- The web password a first start made up was written to the log in plain text, and from there into the diagnostics package and to a syslog server. The setup now shows it once instead, and the old line is left out wherever logs are read.
+- The web password a first start made up was written to the log in plain text, and from there into the diagnostics package. The setup now shows it once instead, and wherever logs are read it is taken out of the old line.
 - After five wrong passwords the login was shut for only a minute each time. The wait now doubles, up to one hour, and tries sent at the same moment or from another IPv6 address of the same network no longer get past it.
 - Whoever could change settings could have the stored Home Assistant token or MQTT password sent to a computer of their own by changing only the address. If the address points to another computer, the token or password must now be entered again.
 - Security update of the Go network library (GO-2026-7051).
@@ -57,7 +57,7 @@ Several speakers play the same music as a group, one command puts Leuchtfeuer on
 - Speakers without a release signing key cannot install this version from the web interface; the card "Update" in the settings says so. Update once by hand: on the Invoke with `./install.sh --prebuilt`, on other Linux with the install command from the installation guide. Then confirm the key in Settings > Backup & update; later updates work from there. With Tidal Connect on the Invoke, build and run `./install.sh` without `--prebuilt` instead: the release package has no Tidal, and `--prebuilt` removes it.
 - Servers that speak only the old, unencrypted Sendspin no longer connect. Update Music Assistant first.
 - Voice assistant: if no matching address of Home Assistant is entered, the speaker asks once after the update. Until you choose "Allow" on the overview, the voice assistant is disconnected.
-- If you installed 1.0.4 or older without a password of your own and still use the one made up then, change it in Settings: it is in old logs.
+- Raspberry Pi and other Linux: if you installed 1.0.4 or older without a password of your own and still use the one made up then, change it in System > Web password. It is in old logs.
 - Without a web password the login stays shut and names the command that sets one. `/api/diag` needs a login; an API key is no longer enough.
 
 All changes: https://github.com/shrippen/leuchtfeuer/compare/v1.0.4...v1.1.0
@@ -107,7 +107,7 @@ Mehrere Lautsprecher spielen als Gruppe dieselbe Musik, ein Befehl bringt Leucht
 - Ein Wecker, dessen Zeit während eines Neustarts oder beim Stellen der Uhr verging, fiel aus. Er klingelt jetzt bis zu 30 Minuten verspätet.
 - Die Weboberfläche springt beim Blättern und Lesen nicht mehr nach oben; in breiten Fenstern tat sie das bei jeder Änderung, die der Lautsprecher meldete.
 - Sprachassistent: Jedes Gerät im Heimnetz konnte sich verbinden und bekam den Ton des Mikrofons, Home Assistant wurde dabei getrennt. Mikrofon und Sprach-Timer gibt es jetzt nur noch für die Adresse deines Home Assistant. Name und Fähigkeiten bleiben für alle sichtbar, damit es den Lautsprecher findet.
-- Das beim ersten Start erzeugte Web-Passwort stand im Klartext im Protokoll und kam von dort ins Diagnosepaket und zum Syslog-Server. Jetzt zeigt es die Einrichtung einmal an, und die alte Zeile fehlt überall, wo Protokolle gelesen werden.
+- Das beim ersten Start erzeugte Web-Passwort stand im Klartext im Protokoll und kam von dort ins Diagnosepaket. Jetzt zeigt es die Einrichtung einmal an, und wo Protokolle gelesen werden, ist es aus der alten Zeile entfernt.
 - Nach fünf falschen Passwörtern war die Anmeldung immer nur eine Minute gesperrt. Die Sperre verdoppelt sich jetzt, höchstens auf eine Stunde, und gleichzeitige Versuche oder eine andere IPv6-Adresse im selben Netz umgehen sie nicht mehr.
 - Wer Einstellungen ändern durfte, konnte sich das gespeicherte Token von Home Assistant oder das MQTT-Passwort an einen eigenen Rechner schicken lassen, indem er nur die Adresse änderte. Zeigt die Adresse auf einen anderen Rechner, muss das Token oder Passwort jetzt neu eingegeben werden.
 - Sicherheitsupdate der Go-Netzwerkbibliothek (GO-2026-7051).
@@ -117,7 +117,7 @@ Mehrere Lautsprecher spielen als Gruppe dieselbe Musik, ein Befehl bringt Leucht
 - Lautsprecher ohne Signaturschlüssel können diese Version nicht über die Weboberfläche installieren; die Karte „Update“ in den Einstellungen sagt es. Aktualisiere einmal von Hand: am Invoke mit `./install.sh --prebuilt`, auf anderem Linux mit dem Installationsbefehl aus der Installationsanleitung. Bestätige danach den Schlüssel unter Einstellungen > Sichern & Update; spätere Updates gehen dann von dort. Mit Tidal Connect auf dem Invoke stattdessen bauen und `./install.sh` ohne `--prebuilt` ausführen: Das Release-Paket enthält kein Tidal, und `--prebuilt` entfernt es.
 - Server, die nur das alte, unverschlüsselte Sendspin sprechen, verbinden sich nicht mehr. Aktualisiere zuerst Music Assistant.
 - Sprachassistent: Ist keine passende Adresse von Home Assistant eingetragen, fragt der Lautsprecher nach dem Update einmal nach. Bis du auf der Übersicht „Erlauben“ wählst, ist der Sprachassistent getrennt.
-- Wer 1.0.4 oder älter ohne eigenes Passwort installiert hat und noch das damals erzeugte nutzt, sollte es in den Einstellungen ändern: Es steht in alten Protokollen.
+- Raspberry Pi und anderes Linux: Wer 1.0.4 oder älter ohne eigenes Passwort installiert hat und noch das damals erzeugte nutzt, sollte es unter System > Web-Passwort ändern. Es steht in alten Protokollen.
 - Ohne Web-Passwort bleibt die Anmeldung zu und nennt den Befehl, der eines setzt. `/api/diag` braucht eine Anmeldung; ein API-Schlüssel reicht nicht mehr.
 
 ## [1.0.4] — 2026-12-06

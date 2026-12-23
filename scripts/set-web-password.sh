@@ -6,7 +6,7 @@
 #   LEUCHTFEUER_WEB_PASSWORD=secret ./scripts/set-web-password.sh --ip 192.168.1.50 --key ~/.ssh/id_ed25519.pub
 #   ./scripts/set-web-password.sh --ip IP --key KEY --random     generate a random password and print it
 #
-# The password is also changeable in the web interface (Settings). Rule: at least 6 characters. The speaker stores only a salted
+# The password is also changeable in the web interface (System > Web password). Rule: at least 6 characters. The speaker stores only a salted
 # PBKDF2 hash (WEB_PASSWORD_HASH in /data/leuchtfeuer/config), never the password itself.
 set -euo pipefail
 cd "$(dirname "$0")/.."
