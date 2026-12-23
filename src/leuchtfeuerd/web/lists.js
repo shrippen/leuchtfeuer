@@ -15,25 +15,28 @@ function focusEntry(l, i) {
 
 function removeEntry(l, i, what) {
   l.keep();
-  const before = JSON.stringify(l.get()), untouched = !dirtySavers.has(l.saver), wasDirty = dirty;
+  const untouched = !dirtySavers.has(l.saver), wasDirty = dirty;
   const [item] = l.get().splice(i, 1);
   markDirtyIds([l.saver]);
+  const edit = edits;
   render();
   focusEntry(l, i);
 
   const undo = () => {
+    if (!l.get()) { render(); } // Entwurf inzwischen gespeichert: das Zeichnen legt ihn neu an
     l.keep();
     l.get().splice(i, 0, item);
-    // Alles wie zuvor: nichts mehr zu speichern. Ist das Löschen schon gespeichert, muss auch das Rückgängig gespeichert werden.
-    const back = untouched && dirtySavers.has(l.saver) && JSON.stringify(l.get()) === before;
+    // Seit dem Löschen nichts geändert, auch nicht neben der Liste: nichts mehr zu speichern. Ist das Löschen schon gespeichert, muss auch das Rückgängig gespeichert werden.
+    const back = untouched && dirtySavers.has(l.saver) && edits === edit;
     if (back) { dirtySavers.delete(l.saver); dirty = wasDirty; } else { markDirtyIds([l.saver]); }
     render();
     focusEntry(l, i);
   };
-  toast(tt(`${what} removed`, `${what} entfernt`), 'ok', { label: tt('Undo', 'Rückgängig'), fn: undo });
+  toast(tt(`${what} removed`, `${what} entfernt`), 'ok', { label: tt('Undo', 'Rückgängig'), fn: undo, draft: true });
 }
-// Rückgängig gilt nur für den Entwurf, aus dem gelöscht wurde: nach „Verwerfen“ oder auf einer anderen Seite nicht mehr
-const dropUndo = () => $$('#toasts .toast-action').forEach(b => b.closest('.toast').remove());
+// Rückgängig gilt nur für den Entwurf, aus dem gelöscht wurde: nach „Verwerfen“ oder auf einer anderen Seite nicht mehr.
+// Andere Meldungen mit Knopf nehmen etwas schon Gespeichertes zurück und bleiben.
+const dropUndo = () => $$('#toasts [data-draft]').forEach(b => b.closest('.toast').remove());
 
 // Verschieben mit den Pfeilen; der Fokus geht mit. Am Ende der Liste ist der Pfeil gesperrt: dann der Eintrag.
 function moveEntry(l, i, step, arrow) {

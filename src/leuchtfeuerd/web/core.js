@@ -87,6 +87,7 @@ function toast(msg, kind, action) {
     const b = document.createElement('button');
     b.type = 'button'; b.className = 'toast-action'; b.textContent = action.label;
     b.onclick = () => { d.remove(); action.fn(); };
+    if (action.draft) { b.dataset.draft = ''; }
     d.appendChild(b);
   }
   $('#toasts').appendChild(d);
@@ -208,7 +209,8 @@ function saver(id, fn, okMsg) {
 }
 const scopesOf = b => b.dataset.scope ? $$(b.dataset.scope) : [b.closest('.card') || $('#view')];
 const currentSavers = () => SAVERS.map(s => s.id);
-function markDirtyIds(ids) { ids.forEach(id => dirtySavers.add(id)); if (ids.length) dirty = true; showSavebar(); }
+let edits = 0; // zählt die Änderungen: war seit einem Zeitpunkt noch eine?
+function markDirtyIds(ids) { edits++; ids.forEach(id => dirtySavers.add(id)); if (ids.length) dirty = true; showSavebar(); }
 function markDirty(el) {
   if (!el || el.closest('[data-nodirty]')) return;
   const f = el.closest('[data-for]');
@@ -228,11 +230,11 @@ async function saveAll() {
       dirtySavers.delete(id);
     }
     toast(tt('Saved', 'Gespeichert'), 'ok');
-    dirty = false; draft = {}; await refresh(); render(); leaveSavebar();
+    dirty = false; draft = {}; await refresh(); render(); leaveSavebar(LEFT.SAVE);
   } catch (e) { toast(friendly(e.message), 'error'); }
   btn.classList.remove('is-busy'); showSavebar();
 }
-function discardAll() { dirtySavers.clear(); dirty = false; draft = {}; dropUndo(); render(); leaveSavebar(); }
+function discardAll() { dirtySavers.clear(); dirty = false; draft = {}; dropUndo(); render(); leaveSavebar(LEFT.DISCARD); }
 const unsaved = () => [...dirtySavers].some(id => SAVERS.some(s => s.id === id));
 window.addEventListener('beforeunload', e => { if (unsaved()) { e.preventDefault(); e.returnValue = ''; } });
 

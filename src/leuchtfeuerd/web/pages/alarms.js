@@ -97,6 +97,13 @@ function collectAlarms() {
     ...keepOnce(draft.alarms[i], date(i, time), swVal('a-en-' + i)),
   })).map((a, i) => a.source === 'url' ? { ...a, source: 'url:' + $(`#a-url-${i}`).value.trim() } : a);
 }
+// Aussetzen und Verschieben sind sofort gespeichert. Der Entwurf übernimmt nur sie: Ungespeichertes bleibt stehen
+function takeOnce() {
+  draft.alarms.forEach(a => {
+    const now = CFG.settings.alarms.find(x => a.id && x.id === a.id);
+    if (now) { Object.assign(a, { skipDate: now.skipDate, move: now.move }); }
+  });
+}
 function bindAlarms() {
   bindSw($('#view'));
   $$('.a-day').forEach(b => b.onclick = () => b.setAttribute('aria-pressed', b.getAttribute('aria-pressed') !== 'true'));
@@ -123,8 +130,8 @@ function bindAlarms() {
   saver('tz-save', async () => { await api('/api/settings/timezone', 'PUT', { timezone: $('#tz').value }); await loadCfg(); }, tt('Saved', 'Gespeichert'));
   saver('hol-save', async () => { await api('/api/settings/holidays', 'PUT', { region: $('#hol').value }); await loadCfg(); }, tt('Saved', 'Gespeichert'));
   $$('.a-src').forEach(sel => sel.onchange = () => $('#a-urlf-' + sel.id.split('-').pop()).classList.toggle('hidden', sel.value !== 'url'));
-  bindMove(() => { delete draft.alarms; render(); });
-  $$('[data-askip]').forEach(b => b.onclick = () => act(async () => { await api('/api/alarms/skip', 'POST', { id: b.dataset.askip, skip: b.dataset.v === '1' }); delete draft.alarms; await loadCfg(); render(); }));
+  bindMove(() => { keep(); takeOnce(); render(); });
+  $$('[data-askip]').forEach(b => b.onclick = () => act(async () => { await api('/api/alarms/skip', 'POST', { id: b.dataset.askip, skip: b.dataset.v === '1' }); await loadCfg(); keep(); takeOnce(); render(); }));
 }
 
 function tickAlarms() {

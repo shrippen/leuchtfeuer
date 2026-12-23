@@ -10,10 +10,10 @@ const ok = (got, want, msg) => { console.log((got === want ? 'ok     ' : 'FEHLER
 // Eine gezeichnete Liste: je Eintrag die Zeile und zwei Pfeile; der Fokus ist der Name dessen, was ihn bekam
 let focus = '', undo = null, typed = null;
 const ctx = {
-  draft: { list: [] }, dirtySavers: new Set(), dirty: false,
+  draft: { list: [] }, dirtySavers: new Set(), dirty: false, edits: 0,
   tt: en => en, toast: (_msg, _kind, action) => { undo = action.fn; },
-  markDirtyIds: ids => { ids.forEach(id => ctx.dirtySavers.add(id)); ctx.dirty = true; },
-  render: () => { focus = 'verloren'; },
+  markDirtyIds: ids => { ids.forEach(id => ctx.dirtySavers.add(id)); ctx.dirty = true; ctx.edits++; },
+  render: () => { focus = 'verloren'; ctx.draft.list = ctx.draft.list || ctx.stored; },
   $$: () => [],
   $: css => {
     if (css === '#page-title') return { focus: () => { focus = 'Überschrift'; } };
@@ -55,9 +55,22 @@ ok(focus, 'Überschrift', 'Liste leer: Fokus auf der Überschrift');
 start(['A', 'B', 'C']);
 ctx.removeEntry(list, 0, 'x');
 typed = { i: 1, name: 'C2' };
+ctx.markDirtyIds(['save']); // meldet jedes Feld beim Tippen
 undo();
 ok(names(), 'A B C2', 'danach Eingetipptes bleibt beim Rückgängig');
 ok(unsaved(), true, 'und ist weiter zu speichern');
+
+start(['A', 'B']);
+ctx.removeEntry(list, 0, 'x');
+ctx.markDirtyIds(['save']); // ein Feld außerhalb der Liste mit demselben Speichern-Knopf (Briefing: Sprache)
+undo();
+ok(unsaved(), true, 'Geändertes neben der Liste bleibt zu speichern');
+
+start(['A', 'B']);
+ctx.removeEntry(list, 0, 'x');
+ctx.dirtySavers.clear(); ctx.stored = [{ name: 'B' }]; ctx.draft.list = undefined; // gespeichert, ohne neu zu zeichnen (Briefing-Vorschau)
+try { undo(); } catch (e) { ctx.draft.list = [{ name: e.message }]; }
+ok(names(), 'A B', 'Rückgängig, wenn der Entwurf schon weg ist');
 
 start(['A', 'B']);
 ctx.markDirtyIds(['save']); // vorher schon etwas geändert

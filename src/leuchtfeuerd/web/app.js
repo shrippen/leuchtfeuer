@@ -55,17 +55,23 @@ $('#view').addEventListener('input', e => { if (e.target.id !== 'vol' && e.targe
 $('#view').addEventListener('change', e => { if (e.target.id !== 'vol' && e.target.id !== 'vol2') { dirty = true; markDirty(e.target); } });
 $('#view').addEventListener('click', e => { const t = e.target.closest('.switch, .seg button, .a-day, .chip[data-set], #r-add, #a-add, #b-add, #bi-add, #rq-add, [data-rsadd], [data-geo], .ring-pick [data-led]'); if (t) markDirty(t); }, true);
 // Mit den Änderungen verschwindet die Leiste und mit ihr der Fokus: zurück in das Feld, aus dem er kam
-let beforeSavebar = null, byKey = false;
+const LEFT = { SAVE: 'save', DISCARD: 'discard' };
+let beforeSavebar = {}, byKey = false;
 $('#savebar').addEventListener('focusin', e => {
-  if ($('#view').contains(e.relatedTarget)) beforeSavebar = heldFocus($('#view'), CHANGED.HERE, e.relatedTarget);
+  const from = e.relatedTarget;
+  if ($('#view').contains(from)) {
+    // Verwerfen kann Einträge zurückbringen: Hinter derselben Nummer steckt dann der Knopf eines anderen
+    const back = from.tagName === 'BUTTON' ? CHANGED.OUTSIDE : CHANGED.HERE;
+    beforeSavebar = { [LEFT.SAVE]: heldFocus($('#view'), CHANGED.HERE, from), [LEFT.DISCARD]: heldFocus($('#view'), back, from) };
+  }
   byKey = e.target.matches(':focus-visible');
 });
-function leaveSavebar() {
+function leaveSavebar(how) {
   // nur mit der Tastatur: Nach einem Tipp aufs Handy klappte sonst dessen Tastatur auf
   if (!byKey || dirtySavers.size) return;
-  holdFocus($('#view'), beforeSavebar);
+  holdFocus($('#view'), beforeSavebar[how]);
   if (!$('#view').contains(document.activeElement)) $('#page-title').focus();
-  beforeSavebar = null;
+  beforeSavebar = {};
 }
 $('#sb-save').onclick = saveAll;
 $('#sb-discard').onclick = discardAll;
