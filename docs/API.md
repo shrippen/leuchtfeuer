@@ -15,7 +15,7 @@ and Prometheus can do through it as well.
 - Keys are shown once when they are created. The speaker stores only their SHA-256 (`/data/leuchtfeuer/tokens.json`).
 - Access management needs a session and never works with a key. This covers API keys (`/api/tokens*`), SSH keys
   (`/api/ssh-keys*`), other speakers (`/api/peers*`), creating a group (`/api/group/create`), the device section with the web password
-  (`PUT /api/settings/device`), backup and restore, trusting the update key (`/api/update/trust-key`).
+  (`PUT /api/settings/device`), backup and restore, the diagnostics package, trusting the update key (`/api/update/trust-key`).
 - **Cross-origin protection:** a request with a session cookie that changes something (`POST`, `PUT`) must come from
   the speaker's own page. The `Origin` (or `Referer`) host must match `Host`; otherwise the answer is `403`. Requests
   with an API key carry no cookie and are not checked.
@@ -274,7 +274,7 @@ Further helpers for the settings:
 ## Backup, update
 
 - `GET /api/backup`: download the backup, tar.gz with secrets. Session only.
-- `GET /api/diag`: diagnostics package without secrets.
+- `GET /api/diag`: diagnostics package without secrets. Session only.
 - `POST /api/restore`: upload a backup (tar.gz body). Session only.
 - `GET /api/update`: check for a new version.
 - `POST /api/update/install`: install it.
