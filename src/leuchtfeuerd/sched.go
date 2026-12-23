@@ -19,11 +19,8 @@ type alarmRun struct {
 	SnoozedTo time.Time
 	prevVol   int // Lautstärke vor dem Wecker
 	rampStop  chan struct{}
-	stream    bool               // spielt einen Stream (Sender oder Adresse)
+	sound     alarmSound         // womit er klingelt (ring.go)
 	streamAt  time.Time          // Start des Streams
-	fallback  bool               // klingelt mit dem Ersatzton
-	tone      bool               // spielt den Signalton
-	replaced  bool               // etwas anderes hat den Ton ersetzt (dropAlarmSound)
 	fade      context.CancelFunc // bricht das Ausblenden ab; nil = blendet nicht aus
 	reason    string             // warum (reasonStationGone ...)
 }
@@ -200,10 +197,7 @@ func (s *scheduler) ring(a Alarm, due time.Time, resume bool) {
 	case "":
 		s.playTone(r)
 	default:
-		s.mu.Lock()
-		r.stream, r.streamAt = true, s.app.clock()
-		s.mu.Unlock()
-		s.app.pl.PlayURL("alarm", a.Name, url)
+		s.playStream(r, url)
 	}
 	s.app.led.Animate("alarm", true)
 	s.app.emit("alarm", map[string]any{"name": a.Name, "state": "ringing"})
@@ -212,7 +206,7 @@ func (s *scheduler) ring(a Alarm, due time.Time, resume bool) {
 // checkAlarmStream: Ersatzton, wenn der Weck-Stream nicht startet oder vorzeitig endet.
 func (s *scheduler) checkAlarmStream(r *alarmRun) {
 	s.mu.Lock()
-	need := r.Ringing && r.stream && !r.fallback && s.run == r
+	need := r.Ringing && r.sound == soundStream && s.run == r
 	at := r.streamAt
 	s.mu.Unlock()
 	if !need {
@@ -220,22 +214,21 @@ func (s *scheduler) checkAlarmStream(r *alarmRun) {
 	}
 	kind, _, state, _ := s.app.pl.Info()
 	why := ""
-	switch {
-	case kind == "timer" || kind == "briefing" || kind == "" && s.briefing():
-		return
-	case kind == "":
-		why = "Stream beendet"
-	case kind != "alarm":
+	switch s.audible(kind) {
+	case audibleOther:
 		s.dropAlarmSound(r)
-		return
-	case state != "playing" && s.app.clock().Sub(at) > alarmStreamWait:
-		why = "Stream startet nicht"
+	case audibleNone:
+		why = "Stream beendet"
+	case audibleAlarm:
+		if state != "playing" && s.app.clock().Sub(at) > alarmStreamWait {
+			why = "Stream startet nicht"
+		}
 	}
 	if why == "" {
 		return
 	}
 	s.mu.Lock()
-	r.fallback, r.reason = true, reasonStreamFailed
+	r.reason = reasonStreamFailed
 	s.mu.Unlock()
 	log.Printf("Wecker %q: %s, Ersatzton", r.Name, why)
 	s.playTone(r)
@@ -256,14 +249,11 @@ func (s *scheduler) BriefingDone(why, thenURL string) {
 	case why != "":
 		log.Printf("Wecker %q: Briefing: %s, Ersatzton", r.Name, why)
 		s.mu.Lock()
-		r.fallback, r.reason = true, why
+		r.reason = why
 		s.mu.Unlock()
 		s.playTone(r)
 	case thenURL != "":
-		s.mu.Lock()
-		r.stream, r.streamAt = true, s.app.clock()
-		s.mu.Unlock()
-		s.app.pl.PlayURL("alarm", r.Name, thenURL)
+		s.playStream(r, thenURL)
 	default:
 		s.stopAlarmNow()
 	}
@@ -296,38 +286,26 @@ func (s *scheduler) ramp(r *alarmRun, target, secs int) {
 	}
 }
 
-func (s *scheduler) endRun(restore bool) *alarmRun {
+func (s *scheduler) stopAlarmNow() bool {
 	s.mu.Lock()
 	r := s.run
-	restore = restore && r != nil && r.Ringing // geschlummert: schon zurückgegeben (Snooze)
+	if r == nil {
+		s.mu.Unlock()
+		return false
+	}
+	ringing := r.Ringing
 	s.run = nil
 	r.stopRamp()
 	r.cancelFade()
 	s.mu.Unlock()
-	if r == nil {
-		return nil
-	}
+
 	s.markRung(r)
-	defer s.app.src.Update("alarm", "idle", nil)
-	if s.app.brief != nil {
-		s.app.brief.Stop()
-	}
-	if k, _, _, _ := s.app.pl.Info(); k == "alarm" {
-		s.app.pl.Stop()
-	}
-	s.app.led.Off()
-	if restore {
+	s.silence()
+	if ringing { // geschlummert: schon zurückgegeben (Snooze)
 		s.restoreVolume(r)
 	}
-	return r
-}
-
-func (s *scheduler) stopAlarmNow() bool {
-	r := s.endRun(true)
-	if r != nil {
-		s.app.emit("alarm", map[string]any{"name": r.Name, "state": "stopped"})
-	}
-	return r != nil
+	s.app.emit("alarm", map[string]any{"name": r.Name, "state": "stopped"})
+	return true
 }
 
 // Snooze stoppt den Ton und lässt den Wecker nach Snooze-Minuten erneut klingeln.
@@ -346,19 +324,11 @@ func (s *scheduler) Snooze() bool {
 	r.Ringing = false
 	r.stopRamp()
 	r.cancelFade()
-	r.fallback = false
-	r.tone = false
+	r.sound = soundNone
 	r.SnoozedTo = s.Now().Add(time.Duration(mins) * time.Minute)
 	s.mu.Unlock()
-	if s.app.brief != nil {
-		s.app.brief.Stop()
-	}
-	if k, _, _, _ := s.app.pl.Info(); k == "alarm" {
-		s.app.pl.Stop()
-	}
+	s.silence()
 	s.restoreVolume(r)
-	s.app.led.Off()
-	s.app.src.Update("alarm", "idle", nil)
 	s.app.emit("alarm", map[string]any{"name": r.Name, "state": "snoozed"})
 	return true
 }

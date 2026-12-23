@@ -133,6 +133,8 @@ Aufwand: mittel. Risiko: mittel, weil ein Fehler hier einen Lautsprecher kosten 
 Beleg: Aufteilung `tools/usb-ramboot.sh:28`, `tools/uboot-send.sh:49`; Lesen des Abbilds `tools/flash-image.py:37`, `tools/check83.py:23`, `scripts/verify-after-flash.sh:63`; acht Kopien `tools/flash-image.py:26`, `scripts/verify-after-flash.sh:71`; Startbereiche `flash.sh:30`, `scripts/verify-after-flash.sh:44`; weitere Namenslisten `flash.sh:31`, `scripts/verify-backup.py:16`, `scripts/verify-after-flash.sh:49`; Test `tests/flash_e2e.sh:11`.
 
 ### 10. Beim klingelnden Wecker stehen dieselben Regeln an mehreren Stellen
+Behoben: #109
+
 Der Wecker hat zuletzt viel dazugelernt: Er klingelt nach einem Wechsel der Ausgabe weiter, blendet aus und stellt die Lautstärke zurück. Dabei sind Regeln doppelt entstanden:
 - **Ton beenden:** Stoppen und Schlummern führen dieselben Schritte einzeln aus: Briefing beenden, Ton anhalten, Lautstärke zurückstellen, Leuchtring aus.
 - **Wer den Weckton ablösen darf:** Timer und Briefing unterbrechen ihn nur, ein Radio ersetzt ihn endgültig. Diese Regel steht einmal für Wecker mit Sender und einmal für Wecker mit Signalton. Der Stopp-Knopf entscheidet nach denselben Angaben noch einmal selbst.

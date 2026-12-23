@@ -121,7 +121,7 @@ func (s *scheduler) fadeToSleep() {
 	defer cancel()
 	f := &sleepFading{vol: v, cancel: cancel, done: make(chan struct{})}
 	s.mu.Lock()
-	if r := s.run; r != nil && r.Ringing && !r.replaced {
+	if r := s.run; r != nil && r.Ringing && r.sound != soundReplaced {
 		s.mu.Unlock()
 		return
 	}
