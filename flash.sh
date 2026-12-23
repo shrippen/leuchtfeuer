@@ -234,8 +234,9 @@ over(){
 console_open(){ [ -s "$(cat "$USB_WORK/.log")" ]; }
 says(){ grep -qF "$1" <<< "$(console | tr -d '\0' | tr -s ' \r\n' ' ')"; }
 
-# send <seconds> <command>: fails when the console is gone (the USB tool has ended, or the speaker was unplugged)
-send(){ timeout "$1" tools/uboot-send.sh "$2"; }
+# send <seconds> <command>: fails when the console is gone (the USB tool has ended, or the speaker was unplugged).
+# -k: this script ignores TERM while writing, and a command may inherit that; then only KILL ends it
+send(){ timeout -k 2 "$1" tools/uboot-send.sh "$2"; }
 
 # asks again until the boot loader is up and answers
 keeps_blocks(){
