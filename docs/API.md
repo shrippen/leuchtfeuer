@@ -25,10 +25,10 @@ and Prometheus can do through it as well.
 
 - **Addresses you enter:** the speaker fetches calendars, podcasts, stations and Home Assistant from the address given
   to it, also inside your network; that is what they are for. Whoever may change settings (session or a key with scope
-  `full`) can therefore make it call any address it reaches. From the answer it takes only what the function needs, such
-  as the result of a Home Assistant template; an error page is not passed on. A stored Home Assistant token or MQTT
-  password only goes to the host it was entered for: a request that changes the host has to send it again. Give `full`
-  keys only to programs you trust.
+  `full`) can therefore make it call any address it reaches. It can read answers that way too: the briefing preview
+  shows the whole text a Home Assistant template returns, also if another device answers there. Of an error only the
+  field `message` of a JSON answer is shown. A stored Home Assistant token or MQTT password only goes to the host it was
+  entered for: a request that changes the host has to send it again. Give `full` keys only to programs you trust.
 
 **Errors:** status `400`, `401`, `403` or `5xx` with `{"error": "message"}`. Messages are bilingual in one string,
 German first: `"Dauer 1 s bis 24 h / duration 1 s to 24 h"`. Split at `" / "`; if that does not give exactly two parts,
