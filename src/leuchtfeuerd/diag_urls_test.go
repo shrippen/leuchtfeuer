@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 // diagFiles packt das Diagnosepaket aus: Name → Inhalt.
@@ -93,7 +94,7 @@ func TestShortenURLs(t *testing.T) {
 	for in, want := range map[string]string{
 		`"HTTPS://a.example/x?k=1"`:                                                 `"https://a.example/…"`,
 		`a 'http://b.example/x y' c`:                                                `a 'http://b.example/…' c`,
-		`http://ich:geheim@a.example:8000 und weiter`:                               `http://a.example:8000/… und weiter`,
+		`http://ich:geheim@a.example:8000 und weiter`:                               `(entfernt)`,
 		`"http://ich:12/x@a.example"} http://b.example`:                             `"(entfernt)`, // 12 ist das Passwort, kein Port
 		`Rechner 10.0.0.2:8123, 12:30 Uhr, a@b.example`:                             `Rechner 10.0.0.2:8123, 12:30 Uhr, a@b.example`,
 		`parse "https://ich:12\"geheim@k.example/a.ics": net/url: invalid userinfo`: `parse "(entfernt)`,
@@ -101,8 +102,10 @@ func TestShortenURLs(t *testing.T) {
 		`{"contentId":"https://a.example/x\"geheim"} danach`:                        `{"contentId":"https://a.example/…"} danach`,
 		`msg="{\"url\":\"http://a.example/x\\\"geheim\",\"t\":1}"`:                  `msg="{\"url\":\"http://a.example/…\",\"t\":1}"`,
 		`parse "https://ich: :geheim": invalid port ": :geheim" after host`:         `parse "(entfernt)`,
+		`url:http://a.example?voice=Anna Neural&key=geheim`:                         `url:http://a.example/…`,
+		`Webradio http://a.example#x y=geheim: aufgegeben`:                          `Webradio http://a.example/…`,
 		`'http://a.example/it's?key=geheim' x`:                                      `'http://a.example/…' x`,
-		`http://10.0.0.2:8123 nicht erreichbar`:                                     `http://10.0.0.2:8123/… nicht erreichbar`,
+		`http://10.0.0.2:8123 nicht erreichbar`:                                     `(entfernt)`,
 		`http://ich:ge heim@a.example`:                                              `(entfernt)`,
 		"http://a.example/x\nzweite Zeile":                                          "http://a.example/…\nzweite Zeile",
 		`"http://a.example/1", "http://b.example/2"`:                                `"http://a.example/…", "http://b.example/…"`,
@@ -119,5 +122,15 @@ func TestDiagHidesConfigSecrets(t *testing.T) {
 		if out := string(hideSecrets([]byte(line + "\nDEVICE_NAME=\"A\"\n"))); strings.Contains(out, "geheim") || !strings.Contains(out, `DEVICE_NAME="A"`) {
 			t.Errorf("%s: %s", line, out)
 		}
+	}
+}
+
+// Ein Gerät im Netz kann lange Zeilen ins Protokoll bringen; das Paket muss trotzdem fertig werden.
+func TestShortenURLsFast(t *testing.T) {
+	line := []byte(`"http://a/` + strings.Repeat(`\`, maxLogTail))
+	start := time.Now()
+	shortenURLs(line)
+	if d := time.Since(start); d > time.Second {
+		t.Fatalf("%v für %d KiB", d, len(line)>>10)
 	}
 }

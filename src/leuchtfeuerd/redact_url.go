@@ -61,34 +61,24 @@ func shortenLine(line string) string {
 // addressEnd: Ein " in der Adresse selbst steht maskiert da, mit mehr Backslashes davor als das öffnende
 // ("http://a.example/x\"y"). Im Zweifel gehört eher zu viel zur Adresse als zu wenig.
 func addressEnd(line string, start int) int {
-	before := byte(' ')
-	if start > 0 {
-		before = line[start-1]
+	if start == 0 {
+		return len(line)
 	}
-	switch before {
+	switch line[start-1] {
 	case '\'':
 		if last := strings.LastIndexByte(line, '\''); last >= start {
 			return last
 		}
-		return len(line)
 	case '"':
 		depth := backslashes(line[:start-1])
 		for i := start; i < len(line); i++ {
-			if n := backslashes(line[start:i]); line[i] == '"' && n <= depth {
+			if line[i] != '"' {
+				continue
+			}
+			if n := backslashes(line[start:i]); n <= depth {
 				return i - n
 			}
 		}
-		return len(line)
-	}
-	return plainEnd(line, start)
-}
-
-// plainEnd: "http://10.0.0.2:8123 nicht erreichbar" endet am Leerzeichen, denn der Rechner kann keines enthalten; mit
-// einem "@" dahinter stand es im Passwort. Der Text danach bleibt in diesem Fall stehen.
-func plainEnd(line string, start int) int {
-	host, rest, ok := strings.Cut(line[start:], " ")
-	if ok && strings.Count(host, "/") == 2 && !strings.Contains(rest, "@") {
-		return start + len(host)
 	}
 	return len(line)
 }
