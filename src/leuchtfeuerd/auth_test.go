@@ -1,11 +1,16 @@
 package main
 
 import (
+	"fmt"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"testing"
+	"time"
 )
 
 func TestPasswordHash(t *testing.T) {
@@ -64,4 +69,89 @@ func TestStoreAndLogin(t *testing.T) {
 			t.Fatalf("Sitzung blieb gültig: %d", r2.StatusCode)
 		}
 	}
+}
+
+// tryLogin meldet sich von ip mit einem falschen (oder dem richtigen) Passwort an und liefert den Status.
+func tryLogin(l *loginState, ip, pw string) int {
+	r := httptest.NewRequest(http.MethodPost, "/api/login", strings.NewReader(`{"password":"`+pw+`"}`))
+	r.RemoteAddr = net.JoinHostPort(ip, "50000")
+	rw := httptest.NewRecorder()
+	l.login(rw, r)
+	return rw.Code
+}
+
+// Die Sperre verdoppelt sich mit jedem weiteren Block falscher Versuche, bis zur Obergrenze.
+func TestLoginLockGrows(t *testing.T) {
+	l := testLogin()
+	const ip = "192.168.1.66"
+	for _, want := range []time.Duration{time.Minute, 2 * time.Minute, 4 * time.Minute, 8 * time.Minute, 16 * time.Minute, 32 * time.Minute, time.Hour, time.Hour} {
+		for i := 0; i < maxFailures; i++ {
+			if got := tryLogin(l, ip, "falsch"); got != http.StatusUnauthorized {
+				t.Fatalf("Versuch %d vor der Sperre von %v: %d", i+1, want, got)
+			}
+		}
+		f := l.fails[ip]
+		if got := time.Until(f.until).Round(time.Minute); got != want {
+			t.Fatalf("Sperre %v statt %v", got, want)
+		}
+		if got := tryLogin(l, ip, "geheim1"); got != http.StatusTooManyRequests {
+			t.Fatalf("während der Sperre: %d", got)
+		}
+		f.until = time.Now() // Sperre abgelaufen
+	}
+	if got := tryLogin(l, ip, "geheim1"); got != http.StatusOK || l.fails[ip] != nil {
+		t.Fatalf("richtig nach der Sperre: %d, gemerkt: %+v", got, l.fails[ip])
+	}
+}
+
+// Gleichzeitige Versuche zählen, bevor geprüft wird: Sonst ginge ein ganzer Schwung an der Sperre vorbei.
+func TestLoginParallelGuesses(t *testing.T) {
+	l := testLogin()
+	l.wait = func(time.Duration) { time.Sleep(20 * time.Millisecond) }
+	var tried atomic.Int32
+	var wg sync.WaitGroup
+	for range 40 {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			if tryLogin(l, "192.168.1.66", "falsch") == http.StatusUnauthorized {
+				tried.Add(1)
+			}
+		}()
+	}
+	wg.Wait()
+	if n := tried.Load(); n > maxFailures {
+		t.Fatalf("%d Passwörter geprüft statt höchstens %d", n, maxFailures)
+	}
+}
+
+// Ein Gerät wechselt seine IPv6-Adresse beliebig oft, aber nicht sein Netz.
+func TestLoginLockIPv6(t *testing.T) {
+	l := testLogin()
+	for i := range maxFailures {
+		tryLogin(l, fmt.Sprintf("2001:db8:1:2::%d", i+1), "falsch")
+	}
+	if got := tryLogin(l, "2001:db8:1:2:ffff::9", "falsch"); got != http.StatusTooManyRequests {
+		t.Fatalf("neue Adresse im selben Netz: %d", got)
+	}
+	if got := tryLogin(l, "2001:db8:1:3::1", "falsch"); got != http.StatusUnauthorized {
+		t.Fatalf("anderes Netz: %d", got)
+	}
+}
+
+// Vergessen wird erst nach einem Tag ohne Fehlversuch, sonst begänne die Sperre immer wieder bei einer Minute.
+func TestLoginFailuresKept(t *testing.T) {
+	l := testLogin()
+	l.fails["a"] = &failure{locks: 3, last: time.Now().Add(-23 * time.Hour)}
+	l.fails["b"] = &failure{locks: 3, last: time.Now().Add(-25 * time.Hour)}
+	l.cleanup()
+	if l.fails["a"] == nil || l.fails["b"] != nil {
+		t.Fatalf("gemerkt: %v", l.fails)
+	}
+}
+
+func testLogin() *loginState {
+	l := newLoginState(hashPassword("geheim1"))
+	l.wait = func(time.Duration) {}
+	return l
 }
