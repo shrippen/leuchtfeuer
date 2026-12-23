@@ -116,6 +116,7 @@ let laying = false, laidWidth = 0;
 function layoutGrids() {
   const view = $('#view'); if (!view) return;
   laying = true;
+  const held = document.activeElement;
   laidWidth = view.clientWidth;
   const gap = 1.2 * parseFloat(getComputedStyle(document.documentElement).fontSize);
   $$('.grid:not(.kpis)', view).forEach(g => {
@@ -140,6 +141,7 @@ function layoutGrids() {
     });
   });
   laying = false;
+  if (held && held !== document.activeElement && view.contains(held)) held.focus({ preventScroll: true });
 }
 const gridObs = new MutationObserver(() => { if (laying) return; layoutGrids(); gridObs.takeRecords(); });
 if ($('#view')) {
