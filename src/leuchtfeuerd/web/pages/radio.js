@@ -6,6 +6,8 @@ let playSig = '';  // Stand des Players beim Öffnen: ändert er sich, zeichnet 
 // Der Entwurf beginnt mit dem Gespeicherten; nach dem Speichern wieder, denn die Seite bleibt stehen
 const savedRadio = () => JSON.parse(JSON.stringify(CFG.settings.radio));
 
+const startsText = name => tt(`Starting: ${name}`, `Startet: ${name}`);
+
 function viewRadio() {
   const R = draft.radio || (draft.radio = savedRadio());
   const cur = S.player.kind === 'radio' ? S.player.name : '';
@@ -17,8 +19,8 @@ function viewRadio() {
     <div class="list" id="r-list">${R.map((p, i) => `<div class="item" data-i="${i}" data-di="${i}" data-key="${esc(p.id || '')}">
       <div class="stack"><div class="field"><label for="r-name-${i}">${grip()}${i < 5 ? `<span class="pill" data-state="applied">${i + 1}</span> ` : ''}${T('Name', 'Name')}</label><input class="input r-name" id="r-name-${i}" value="${esc(p.name)}"></div>
       <div class="field"><label for="r-url-${i}">${T('Stream address', 'Stream-Adresse')}</label><input class="input r-url" id="r-url-${i}" value="${esc(p.url)}" placeholder="https://"></div>
-      ${cur === p.name ? `<span class="pill" data-state="applied">${stateLabel(S.player.state)}</span>` : ''}</div>
-      <div class="stack"><button class="btn btn-outline btn-sm" data-play="${i}"${named(tt('Play', 'Abspielen'), p.name)}>${ico('play')}${T('Play', 'Abspielen')}</button>
+      ${cur === p.name ? `<span class="pill" id="r-now" data-state="applied">${stateLabel(S.player.state)}</span>` : ''}</div>
+      <div class="stack"><button class="btn btn-outline btn-sm" data-play="${i}"${named(tt('Play', 'Abspielen'), p.name)}${cur === p.name ? ' aria-describedby="r-now"' : ''}>${ico('play')}${T('Play', 'Abspielen')}</button>
       <div class="row"><button class="btn btn-outline btn-sm" data-mv="${i}" data-d="-1"${named(tt('Up', 'Nach oben'), p.name)} ${i ? '' : 'disabled'}>${ico('arrowUp')}</button>
       <button class="btn btn-outline btn-sm" data-mv="${i}" data-d="1"${named(tt('Down', 'Nach unten'), p.name)} ${i < R.length - 1 ? '' : 'disabled'}>${ico('arrowDown')}</button>
       <button class="btn btn-outline btn-sm" data-del="${i}"${named(tt('Delete', 'Löschen'), p.name)}>${ico('trash')}</button></div></div></div>`).join('')}</div>
@@ -48,19 +50,19 @@ function bindRadio() {
   bindDrag($('#r-list'), keep, () => draft.radio, 'r-save');
   const rf = $('#r-find'); if (rf) rf.onclick = () => { $('#rs-q').value = ''; search(); };
   $$('[data-mv]').forEach(b => b.onclick = () => moveEntry(list, +b.dataset.mv, +b.dataset.d, 'data-mv'));
-  $$('[data-play]').forEach(b => b.onclick = () => act(async () => {
-    keep();
+  $$('[data-play]').forEach(b => b.onclick = () => { let name; act(async () => {
+    keep(); name = draft.radio[+b.dataset.play].name; // die Antwort kommt vielleicht erst nach einem Seitenwechsel
     const saved = JSON.stringify(CFG.settings.radio.map(p => [p.name, p.url])) === JSON.stringify(draft.radio.map(p => [p.name, p.url]));
     if (!saved) { await saveCard('r-save'); }
     await api('/api/radio/play', 'POST', { index: +b.dataset.play });
-  }));
+  }, () => startsText(name)); });
   const showResults = () => {
     const box = $('#rs-list');
     box.innerHTML = rsResults.map((r, i) => `<div class="item" data-key="${esc(r.stationuuid)}"><div><div class="t">${esc(r.name)}</div>
       <div class="s">${esc(r.countrycode || '')} · ${esc(r.codec || '?')} ${r.bitrate ? r.bitrate + ' kbit/s' : ''}${r.tags ? ' · ' + esc(r.tags.split(',').slice(0, 3).join(', ')) : ''}</div></div>
       <div class="row"><button class="btn btn-outline btn-sm" data-rsplay="${i}"${named(tt('Listen', 'Anhören'), r.name)}>${ico('play')}</button>
       <button class="btn btn-outline btn-sm" data-rsadd="${i}" ${draft.radio.some(p => p.url === r.url) ? 'disabled' : ''}${named(tt('Add', 'Hinzufügen'), r.name)}>${ico('plus')}${T('Add', 'Hinzufügen')}</button></div></div>`).join('') || `<p>${T('Nothing found.', 'Nichts gefunden.')}</p>`;
-    $$('[data-rsplay]', box).forEach(b => b.onclick = () => { const r = rsResults[+b.dataset.rsplay]; act(() => api('/api/radio/url', 'POST', { name: r.name, url: r.url, uuid: r.stationuuid })); });
+    $$('[data-rsplay]', box).forEach(b => b.onclick = () => { const r = rsResults[+b.dataset.rsplay]; act(() => api('/api/radio/url', 'POST', { name: r.name, url: r.url, uuid: r.stationuuid }), startsText(r.name)); });
     $$('[data-rsadd]', box).forEach(b => b.onclick = () => {
       const r = rsResults[+b.dataset.rsadd]; keep();
       draft.radio.push({ name: r.name, url: r.url, uuid: r.stationuuid }); markDirtyIds(['r-save']); render();

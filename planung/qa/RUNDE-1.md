@@ -289,7 +289,7 @@ Im Nachtest nicht berührt: Q1-08, Q1-14 (im PR von Hand am Browser geprüft) un
 
 ## Neue Funde
 
-In frischer Sitzung nachgestellt oder auf dem genannten Bild zu sehen, Q1-23 am Code geprüft. Alle **offen**.
+In frischer Sitzung nachgestellt oder auf dem genannten Bild zu sehen, Q1-23 am Code geprüft. Alle behoben in #148.
 
 | Id | Fund | Art, Stufe | Beleg |
 |---|---|---|---|

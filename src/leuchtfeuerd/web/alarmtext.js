@@ -28,6 +28,22 @@ function ringText(a, lang) {
   const rings = (lang === 'de' ? (skip ? 'Klingelt wieder ' : 'Klingelt ') : (skip ? 'Rings again ' : 'Rings ')) + whenText(at, lang) + '.';
   return skip ? skip + ' ' + rings : rings;
 }
+// nach dem Speichern: wann er klingelt, und was dem entgegensteht (ein früherer Wecker, kein Feiertagskalender)
+function savedText(a, lang) {
+  const text = ringText(a, lang), de = lang === 'de', at = a.enabled && ringTime(a);
+  if (!at) return text;
+  const said = [text], ms = b => Date.parse(ringTime(b));
+  if (!a.onDate && noCalendar(a.skipHolidays, CFG.settings.holidays)) { said.push(de ? NO_CALENDAR[1] : NO_CALENDAR[0]); }
+  const first = CFG.settings.alarms.filter(b => b.enabled && ringTime(b) && ringTime(b).slice(0, 10) === at.slice(0, 10) && ms(b) < ms(a)).sort((x, y) => ms(x) - ms(y))[0];
+  if (first) {
+    const name = first.name || (de ? 'Wecker' : 'Alarm'), time = wallText(ringTime(first), localeOf(lang), { hour: '2-digit', minute: '2-digit' });
+    said.push(de ? `Vorher klingelt schon „${name}“ um ${time}.` : `“${name}” rings before that, at ${time}.`);
+  }
+  return said.join(' ');
+}
+const NO_CALENDAR = ['It also rings on public holidays: no holiday calendar is chosen.', 'Er klingelt auch an Feiertagen: Es ist kein Feiertagskalender gewählt.'];
+const noCalendar = (skipHolidays, region) => skipHolidays && !region;
+
 const ringHTML = a => T(esc(ringText(a, 'en')), esc(ringText(a, 'de')));
 
 // Ohne Namen heißt ein Timer nach seiner Dauer („8:00“): das liest sich wie eine Uhrzeit. Dann „Timer 8 min“

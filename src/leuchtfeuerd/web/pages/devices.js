@@ -46,7 +46,8 @@ function groupHTML() {
   }
   if (!group.canJoin) return `<p>${T('Groups need the program <code>snapclient</code>, which is not installed here.', 'Gruppen brauchen das Programm <code>snapclient</code>; es ist hier nicht installiert.')}</p>`;
   if (!peersData.peers.length) return `<p>${T('Add another speaker first.', 'Zuerst einen anderen Lautsprecher eintragen.')}</p>`;
-  return `<p>${T('Play the same music on several speakers at the same time. Music that is playing stops; start it again on the leading speaker.', 'Auf mehreren Lautsprechern gleichzeitig dieselbe Musik. Laufende Musik endet dabei; danach auf dem leitenden Lautsprecher neu starten.')}</p>
+  const me = esc(CFG.device.name);
+  return `<p>${T(`This speaker (“${me}”) leads: the chosen ones play the same music at the same time. Music that is playing stops; start it again here.`, `Dieser Lautsprecher („${me}“) führt: Die gewählten spielen gleichzeitig dieselbe Musik. Laufende Musik endet dabei; danach hier neu starten.`)}</p>
     <div class="chips">${peersData.peers.map((p, i) => `<button type="button" class="chip is-filter gr-peer" data-i="${i}" data-key="group ${esc(p.url)}" aria-pressed="${groupPick.has(p.url)}" ${p.online ? '' : 'disabled'}>${esc(p.name)}</button>`).join('')}</div>
     <div class="row"><button class="btn btn-accent btn-sm" id="gr-create">${ico('play')}${T('Play together', 'Gemeinsam spielen')}</button></div>`;
 }

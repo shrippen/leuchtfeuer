@@ -94,11 +94,12 @@ vm.createContext(page);
 vm.runInContext(part('core.js', 'const unsaved =', ';\n') + (web('core.js').includes('const hasDraft') ? part('core.js', 'const hasDraft =', ';\n') : '') + part('app.js', 'async function pollCfg', '\n}\n'), page);
 
 // Knöpfe, die vor dem Abspielen speichern: danach ist nichts mehr ungespeichert, sonst hielte „Rückgängig“ das Löschen für ungespeichert
+let said = ''; // Meldung nach dem Abspielen; der Entwurf kann dann schon weg sein (Seite gewechselt)
 async function playSaves(file, from, button, draft) {
   const els = {}, el = css => els[css] = els[css] || { classList: { add() {}, remove() {}, toggle() {} }, dataset: { play: 0 }, addEventListener() {} };
   const sent = [];
   const c = { SAVERS: [], dirtySavers: new Set(['r-save', 'bi-save']), dirty: true, edits: 0, draft, CFG: { settings: { radio: [] } }, T: en => en, tt: en => en,
-    $: el, $$: css => css === '[data-play]' ? [el(css)] : [], act: async fn => { await fn(); }, keep: () => draft.briefing, refresh: async () => {}, render: () => {}, showSavebar: () => {}, toast: () => {},
+    $: el, $$: css => css === '[data-play]' ? [el(css)] : [], act: async (fn, okMsg) => { await fn(); const d = c.draft; c.draft = {}; said = typeof okMsg === 'function' ? okMsg() : okMsg; c.draft = d; }, startsText: n => 'Startet: ' + n, keep: () => draft.briefing, refresh: async () => {}, render: () => {}, showSavebar: () => {}, toast: () => {},
     loadCfg: async () => { c.dirty = false; c.CFG = { settings: { radio: ['neu'], briefing: ['neu'] } }; }, api: async (url, method) => { sent.push(`${method || 'GET'} ${url}`); return []; }, list: {}, moveEntry: () => {} };
   vm.createContext(c);
   vm.runInContext(part('core.js', 'function saver(', '\n}\n') + (web('core.js').includes('async function saveCard') ? part('core.js', 'async function saveCard', '\n}\n') : ''), c);
@@ -108,9 +109,10 @@ async function playSaves(file, from, button, draft) {
   return [sent.join(', '), [...c.dirtySavers].join(' '), JSON.stringify(draft)].join(' | ');
 }
 const BRIEFING = [['const savedBriefing =', ';\n'], ['  const save = async', ';\n'], ["  saver('bi-save'", ';\n'], ["  $('#bi-play').onclick", ';\n'], ["  $('#bi-prev').onclick", '\n  };\n']];
-const RADIO = [['const savedRadio =', ';\n'], ["  $$('[data-play]')", '\n  }));\n'], ["  saver('r-save'", ';\n']];
+const RADIO = [['const savedRadio =', ';\n'], ["  $$('[data-play]')", 'startsText(name)); });\n'], ["  saver('r-save'", ';\n']];
 (async () => {
   ok(await playSaves('pages/radio.js', RADIO, '[data-play]', { radio: [{ name: 'A', url: 'a' }] }), 'PUT /api/settings/radio, POST /api/radio/play | bi-save | {"radio":["neu"]}', 'Sender abspielen speichert und räumt die Leiste');
+  ok(said, 'Startet: A', 'Abspielen meldet den Sender, auch nach einem Seitenwechsel');
   ok(await playSaves('pages/briefing.js', BRIEFING, '#bi-play', { briefing: {} }), 'PUT /api/settings/briefing, POST /api/briefing/start | r-save | {"briefing":["neu"]}', 'Briefing abspielen ebenso');
   ok(await playSaves('pages/briefing.js', BRIEFING, '#bi-prev', { briefing: {} }), 'PUT /api/settings/briefing, GET /api/briefing/preview | r-save | {"briefing":["neu"]}', 'Vorschau ebenso');
   await vm.runInContext('pollCfg()', page);
