@@ -120,8 +120,26 @@ run('dirtySavers.clear()');
 ok(run(`savedText(A[1], 'de')`) === 'Klingelt morgen um 06:00. Vorher klingelt schon „Drehtag“ um 05:45.', 'Wecker: ein früherer am selben Tag wird genannt');
 ok(run(`savedText(A[0], 'de')`) === 'Klingelt morgen um 05:45.', 'Wecker: ein späterer nicht');
 ok(run(`savedText({ ...A[0], skipHolidays: true }, 'de')`).includes('kein Feiertagskalender'), 'Wecker: Feiertage ohne Kalender, beim Speichern');
+ok(!run(`savedText({ ...A[0], skipHolidays: true, onDate: '2026-09-17' }, 'de')`).includes('Feiertag'), 'Wecker: ein einmaliger beachtet keine Feiertage, also kein Hinweis');
 run(`CFG.settings.holidays = 'DE'`);
 ok(!run(`savedText({ ...A[0], skipHolidays: true }, 'de')`).includes('Feiertagskalender'), 'Wecker: mit Kalender kein Hinweis');
+
+// Q1-26, Q1-28, Q1-29 und die Auswahl der Feiertage
+nodes['#a-h-0'] = node(); nodes['#a-name-0'] = { value: 'Früh' };
+ctx.card = { querySelector: () => ({ value: '06:30' }) };
+run('retitle(card, 0)');
+ok(nodes['#a-h-0'].textContent === 'Früh, 06:30', 'Wecker: der Titel folgt der eingestellten Zeit');
+let entered = 0;
+const field = node(); ctx.field = field; ctx.enter = () => { entered++; };
+run('onEnter(field, enter)');
+for (const e of [{ key: 'a' }, { key: 'Enter' }, { key: 'Enter', repeat: true }]) { if (field.onkeydown) { field.onkeydown(e); } }
+ok(entered === 1, 'Timer: Enter startet einmal, auch gehalten');
+run(`CFG.settings.timezone = 'Europe/Berlin'; draft = { holidays: 'DE-HH', timezone: 'Europe/Wien' }`);
+const alarms = run('viewAlarms()');
+ok(/id="tz-save" data-scope="#tz-box"/.test(alarms) && /id="hol-save" data-scope="#hol-box"/.test(alarms), 'Zeitzone und Feiertage zählen getrennt');
+ok(alarms.includes('value="DE-HH" selected') && alarms.includes('value="Europe/Wien"'), 'Ungespeicherte Feiertage und Zeitzone überstehen das Neuzeichnen');
+// Q1-35
+ok(fs.readFileSync(path.join(web, 'app.css'), 'utf8').includes('@media (max-width:600px){#r-list .item{grid-template-columns:minmax(0,1fr)}}'), 'Radio: am Handy volle Breite');
 
 // Q1-25: Welcher Sender spielt, gehört zu seinem Knopf
 run(`CFG.settings.radio = [{ id: '1', name: 'Radio Elbe', url: 'u' }, { id: '2', name: 'Hafenfunk', url: 'v' }]; S.player = { kind: 'radio', name: 'Radio Elbe', state: 'playing' }; draft = {}`);
@@ -132,11 +150,21 @@ ok(/id="r-now"[^>]*>.*spielt/.test(radio) && /data-play="0"[^>]*aria-describedby
   // Q1-23: Ein Dienst, der sich nicht neu starten lässt, hält die übrigen nicht auf
   const asked = [], realFetch = ctx.fetch;
   ctx.fetch = async (url, o) => { const { name } = JSON.parse(o.body); asked.push(name); const bad = name === 'a'; return { ok: !bad, status: bad ? 400 : 200, json: async () => (bad ? { error: 'A läuft nicht / A is not running' } : {}) }; };
-  run(`S.sys.services = ['a', 'b', 'c'].map(name => ({ name, title: name, running: true, uses: 'NAME' })); needRestart = ['NAME']`);
+  run(`S.sys.services = ['a', 'b', 'c'].map(name => ({ name, title: name, running: true, uses: 'NAME' })); needsRestart(['NAME'])`);
   nodes['#restart'] = node(); nodes['#rs-go'] = node(); nodes['#rs-later'] = node();
   const said = await run(`restartAll(restartSvcs()).then(() => '', e => e.message)`);
   ok(asked.join() === 'a,b,c', 'Neustart: alle Dienste, auch nach einem Fehler');
   ok(/Not restarted: A is not running/.test(said) && run('restartSvcs().map(v => v.name).join()') === 'a', 'Neustart: nennt den gescheiterten, nur er bleibt im Hinweis');
+  run(`S.sys.services[2].uses = 'SERVER'; needsRestart(['SERVER'])`);
+  ok(run('restartSvcs().map(v => v.name).join()') === 'a,c', 'Neustart: eine neue Änderung holt die schon neu gestarteten nicht zurück');
+
+  // Q1-32: Ein zweiter Schlüssel für Home Assistant nur nach Rückfrage
+  const calls = [];
+  ctx.fetch = async (url, o) => { calls.push((o && o.method) || 'GET'); return { ok: true, status: 200, json: async () => ((o && o.method) === 'POST' ? { token: 'lf_x' } : [{ name: 'Home Assistant' }]) }; };
+  let asks = 0;
+  ctx.confirm = () => { asks++; return false; };
+  await run('createHAKey()');
+  ok(asks === 1 && !calls.includes('POST'), 'Home Assistant: zweiter Schlüssel erst nach Rückfrage');
   ctx.fetch = realFetch;
 
   replies = { '/api/group/create': { error: 'Gruppe geht nicht / group failed' }, '/api/peers': { peers: [{ url: 'u', name: 'B', online: true }], found: [] }, '/api/group': { canJoin: true } };

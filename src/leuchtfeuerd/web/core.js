@@ -188,6 +188,8 @@ const kpi = (v, en, de) => `<div class="kpi"><b>${v}</b><span>${T(en, de)}</span
 function seg(id, opts, val) {
   return `<div class="seg" id="${id}" role="group">${opts.map(([v, en, de]) => `<button type="button" data-v="${v}" aria-pressed="${v === val}">${T(en, de)}</button>`).join('')}</div>`;
 }
+// Enter in einem Feld; gehalten zählt es nur einmal
+function onEnter(field, fn) { field.onkeydown = e => { if (e.key === 'Enter' && !e.repeat) { fn(); } }; }
 function bindSw(root = document) {
   $$('.switch', root).forEach(b => b.onclick = () => { b.setAttribute('aria-checked', b.getAttribute('aria-checked') !== 'true'); b.dispatchEvent(new Event('change')); });
 }
@@ -328,8 +330,8 @@ async function discoverInto(kind, box, fill) {
 }
 
 // Dienste, die eine geänderte Einstellung nur beim Start lesen (# uses in ihrem Skript): Hinweis mit Neustart-Knopf
-let needRestart = [], restartFailed = null; // nach einem gescheiterten Versuch: nur noch diese
-const restartSvcs = () => (S.sys.services || []).filter(v => v.running && (!restartFailed || restartFailed.includes(v.name)) && (v.uses || '').split(/\s+/).some(k => needRestart.includes(k)));
+let needRestart = []; // Namen der Dienste
+const restartSvcs = () => (S.sys.services || []).filter(v => v.running && needRestart.includes(v.name));
 // Einer, der sich nicht neu starten lässt, hält die übrigen nicht auf; nur er bleibt im Hinweis
 async function restartAll(list) {
   const failed = [];
@@ -337,8 +339,8 @@ async function restartAll(list) {
     try { await api('/api/services/restart', 'POST', { name: v.name }); }
     catch (e) { failed.push({ name: v.name, why: errMsg(e.message) }); }
   }
-  if (!failed.length) { needRestart = []; restartFailed = null; renderRestart(); return; }
-  restartFailed = failed.map(f => f.name); renderRestart();
+  needRestart = failed.map(f => f.name); renderRestart();
+  if (!failed.length) return;
   const rest = failed.length < list.length ? tt(' The others are restarting.', ' Die übrigen starten neu.') : '';
   throw new Error(`${tt('Not restarted', 'Nicht neu gestartet')}: ${failed.map(f => f.why).join('; ')}.${rest}`);
 }
@@ -348,7 +350,7 @@ function renderRestart() {
   box.innerHTML = `<div class="callout callout-warn"><b>${T('Restart needed', 'Neustart nötig')}:</b> ${T('the change applies after restarting', 'die Änderung gilt nach dem Neustart von')} ${list.map(v => esc(errMsg(v.title))).join(', ')}.
     <div class="row" style="margin-top:.6rem"><button class="btn btn-accent btn-sm" id="rs-go">${ico('restart')}${T('Restart now', 'Jetzt neu starten')}</button><button class="btn btn-quiet btn-sm" id="rs-later">${T('Later', 'Später')}</button></div></div>`;
   $('#rs-go').onclick = () => act(() => restartAll(list), tt('Restarting, back within 30 s', 'Startet neu, in 30 s wieder da'));
-  $('#rs-later').onclick = () => { needRestart = []; restartFailed = null; renderRestart(); };
+  $('#rs-later').onclick = () => { needRestart = []; renderRestart(); };
 }
 // Update-Hinweis (notice.go): „Ausblenden“ merkt sich der Lautsprecher bis zur nächsten Version
 function renderUpdateHint() {
@@ -359,4 +361,7 @@ function renderUpdateHint() {
     <button type="button" class="callout-x" id="nv-x" aria-label="${tt('Hide until the next version', 'Bis zur nächsten Version ausblenden')}" title="${tt('Hide until the next version', 'Bis zur nächsten Version ausblenden')}">✕</button></div>` : '';
   const x = $('#nv-x'); if (x) x.onclick = () => act(() => api('/api/update/dismiss', 'POST', {}));
 }
-function needsRestart(keys) { restartFailed = null; needRestart = [...new Set([...needRestart, ...keys])]; renderRestart(); }
+function needsRestart(keys) {
+  const readers = (S.sys.services || []).filter(v => (v.uses || '').split(/\s+/).some(k => keys.includes(k)));
+  needRestart = [...new Set([...needRestart, ...readers.map(v => v.name)])]; renderRestart();
+}

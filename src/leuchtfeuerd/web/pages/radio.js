@@ -50,12 +50,12 @@ function bindRadio() {
   bindDrag($('#r-list'), keep, () => draft.radio, 'r-save');
   const rf = $('#r-find'); if (rf) rf.onclick = () => { $('#rs-q').value = ''; search(); };
   $$('[data-mv]').forEach(b => b.onclick = () => moveEntry(list, +b.dataset.mv, +b.dataset.d, 'data-mv'));
-  $$('[data-play]').forEach(b => b.onclick = () => act(async () => {
-    keep();
+  $$('[data-play]').forEach(b => b.onclick = () => { let name; act(async () => {
+    keep(); name = draft.radio[+b.dataset.play].name; // die Antwort kommt vielleicht erst nach einem Seitenwechsel
     const saved = JSON.stringify(CFG.settings.radio.map(p => [p.name, p.url])) === JSON.stringify(draft.radio.map(p => [p.name, p.url]));
     if (!saved) { await saveCard('r-save'); }
     await api('/api/radio/play', 'POST', { index: +b.dataset.play });
-  }, () => startsText(draft.radio[+b.dataset.play].name)));
+  }, () => startsText(name)); });
   const showResults = () => {
     const box = $('#rs-list');
     box.innerHTML = rsResults.map((r, i) => `<div class="item" data-key="${esc(r.stationuuid)}"><div><div class="t">${esc(r.name)}</div>

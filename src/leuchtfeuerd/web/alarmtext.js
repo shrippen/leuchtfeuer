@@ -33,7 +33,7 @@ function savedText(a, lang) {
   const text = ringText(a, lang), de = lang === 'de', at = a.enabled && ringTime(a);
   if (!at) return text;
   const said = [text], ms = b => Date.parse(ringTime(b));
-  if (noCalendar(a.skipHolidays, CFG.settings.holidays)) { said.push(de ? NO_CALENDAR[1] : NO_CALENDAR[0]); }
+  if (!a.onDate && noCalendar(a.skipHolidays, CFG.settings.holidays)) { said.push(de ? NO_CALENDAR[1] : NO_CALENDAR[0]); }
   const first = CFG.settings.alarms.filter(b => b.enabled && ringTime(b) && ringTime(b).slice(0, 10) === at.slice(0, 10) && ms(b) < ms(a)).sort((x, y) => ms(x) - ms(y))[0];
   if (first) {
     const name = first.name || (de ? 'Wecker' : 'Alarm'), time = wallText(ringTime(first), localeOf(lang), { hour: '2-digit', minute: '2-digit' });

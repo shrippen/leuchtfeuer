@@ -41,6 +41,8 @@ function isEdited(a) {
 }
 // Was gespeichert ist, klingelt so; ungespeicherte Änderungen kennt der Dienst noch nicht
 const ringLine = a => isEdited(a) ? T('After saving, this line says when it rings.', 'Nach dem Speichern steht hier, wann er klingelt.') : ringHTML(a);
+// gewählt, auch wenn noch nicht gespeichert
+const holidayRegion = () => draft.holidays ?? CFG.settings.holidays;
 const alarmTitle = (name, time) => `${name || tt('Alarm', 'Wecker')}, ${time}`;
 // selten Gebrauchtes; aufgeklappt bleibt aufgeklappt, auch nach dem Neuzeichnen (Kennung, neue Wecker ohne: Nummer)
 const moreOpen = new Set();
@@ -62,7 +64,7 @@ function whenHTML(a, i) {
       <div class="field wide ${only('once')}" data-rep="once"><label for="a-date-${i}">${T('Date (the alarm switches itself off afterwards)', 'Datum (danach schaltet sich der Wecker aus)')}</label><input class="input date-field" id="a-date-${i}" type="date" min="${S.now.slice(0, 10)}" value="${esc(a.onDate || '')}"></div>
       <div class="field wide ${only('days')}" data-rep="days"><span class="field-label">${T('Days (none = every day)', 'Tage (keine = täglich)')}</span>
         <div class="chips">${DAYS.map(([d, en, de]) => `<button type="button" class="chip is-filter a-day" data-d="${d}" aria-pressed="${(a.days || []).includes(d)}">${T(en, de)}</button>`).join('')}</div></div>
-      <div class="wide ${only('days')}" data-rep="days">${sw('a-hol-' + i, a.skipHolidays, 'Not on public holidays', 'Nicht an Feiertagen')}<p class="small" id="a-nohol-${i}" role="status">${noCalendar(a.skipHolidays, CFG.settings.holidays) ? T(...NO_CALENDAR) : ''}</p></div>`;
+      <div class="wide ${only('days')}" data-rep="days">${sw('a-hol-' + i, a.skipHolidays, 'Not on public holidays', 'Nicht an Feiertagen')}<p class="small" id="a-nohol-${i}" role="status">${noCalendar(a.skipHolidays, holidayRegion()) ? T(...NO_CALENDAR) : ''}</p></div>`;
 }
 function viewAlarms() {
   const A = draft.alarms || (draft.alarms = JSON.parse(JSON.stringify(CFG.settings.alarms)));
@@ -95,11 +97,11 @@ function viewAlarms() {
       <div class="list" id="t-list">${timersHTML()}</div></div>
     <div class="card"><h3>${T('Time zone', 'Zeitzone')}</h3>
       <p>${T('Alarms, timers and the briefing use this time zone, whatever the system clock of the device is set to.', 'Wecker, Timer und Briefing nutzen diese Zeitzone, egal worauf die Systemuhr des Geräts eingestellt ist.')}</p>
-      <div class="stack" id="tz-box"><div class="row"><input class="input" id="tz" list="tzs" aria-label="${tt('Time zone', 'Zeitzone')}" value="${esc(CFG.settings.timezone)}" style="max-width:16rem"><datalist id="tzs">${timeZones().map(z => `<option value="${z}">`).join('')}</datalist>
+      <div class="stack" id="tz-box"><div class="row"><input class="input" id="tz" list="tzs" aria-label="${tt('Time zone', 'Zeitzone')}" value="${esc(draft.timezone ?? CFG.settings.timezone)}" style="max-width:16rem"><datalist id="tzs">${timeZones().map(z => `<option value="${z}">`).join('')}</datalist>
         <button class="btn btn-outline btn-sm" id="tz-save" data-scope="#tz-box">${ico('save')}${T('Save', 'Speichern')}</button></div>
       ${browserTZ() && browserTZ() !== CFG.settings.timezone ? `<p class="small">${T('This browser uses', 'Dieser Browser nutzt')} <button type="button" class="chip is-filter" id="tz-mine">${esc(browserTZ())}</button></p>` : ''}</div>
       <p class="mono small">${T('Speaker time', 'Zeit am Lautsprecher')}: <span id="spk-time">${fmtTime(S.now)}</span>${S.clock && S.clock.checked ? ` · ${T('deviation', 'Abweichung')} ${(S.clock.offsetMs / 1000).toFixed(1)} s` : ''}</p>
-      <div class="field" id="hol-box"><label for="hol">${T('Public holidays (for "not on holidays")', 'Feiertage (für „nicht an Feiertagen“)')}</label><div class="row"><select class="select" id="hol" style="max-width:16rem">${holidayOptions(CFG.settings.holidays)}</select>
+      <div class="field" id="hol-box"><label for="hol">${T('Public holidays (for "not on holidays")', 'Feiertage (für „nicht an Feiertagen“)')}</label><div class="row"><select class="select" id="hol" style="max-width:16rem">${holidayOptions(holidayRegion())}</select>
         <button class="btn btn-outline btn-sm" id="hol-save" data-scope="#hol-box">${ico('save')}${T('Save', 'Speichern')}</button></div>${S.holiday ? `<p class="small">${T('Today', 'Heute')}: ${esc(S.holiday)}</p>` : ''}</div></div>
   </div>
   <h3 class="mono muted small" style="margin:1.6rem 0 .6rem">${T('ALARMS', 'WECKER')}</h3>
@@ -153,6 +155,8 @@ async function skipAlarm(id, skip) {
   await loadCfg(); await refresh();
   draft.alarms = collectAlarms(); takeOnce(); render();
 }
+// Titel für den Vorleser: die eingestellte Zeit, nicht die gespeicherte
+function retitle(card, i) { $('#a-h-' + i).textContent = alarmTitle($('#a-name-' + i).value, $('.a-time', card).value || '07:00'); }
 // „Nicht an Feiertagen“ ohne gewählten Kalender bewirkt nichts: gleich beim Einschalten sagen
 function showNoCalendar() {
   alarmCards().forEach((c, i) => {
@@ -163,12 +167,12 @@ function showNoCalendar() {
 function bindAlarms() {
   bindSw($('#view'));
   $$('.a-day').forEach(b => b.onclick = () => b.setAttribute('aria-pressed', b.getAttribute('aria-pressed') !== 'true'));
-  $('#hol').addEventListener('change', showNoCalendar);
+  $('#hol').addEventListener('change', () => { draft.holidays = $('#hol').value; showNoCalendar(); });
+  $('#tz').addEventListener('input', () => { draft.timezone = $('#tz').value; });
   alarmCards().forEach((c, i) => {
     bindSeg(c);
     $('#a-hol-' + i).addEventListener('change', showNoCalendar);
-    // Titel für den Vorleser: die eingestellte Zeit, nicht die gespeicherte
-    c.addEventListener('input', () => { $('#a-h-' + i).textContent = alarmTitle($('#a-name-' + i).value, $('.a-time', c).value || '07:00'); });
+    c.addEventListener('input', () => retitle(c, i));
     $('#a-rep-' + i).addEventListener('change', () => {
       const rep = segVal('a-rep-' + i), date = $('#a-date-' + i);
       date.value = date.value || nextDay($('.a-time', c).value || '07:00');
@@ -187,10 +191,10 @@ function bindAlarms() {
   bindTimerCancel();
   const startTimer = () => act(() => api('/api/timers', 'POST', { name: $('#t-name').value, seconds: Math.round($('#t-min').value * 60) }), tt('Timer started', 'Timer gestartet'));
   $('#t-start').onclick = startTimer;
-  ['#t-name', '#t-min'].forEach(f => { $(f).onkeydown = e => { if (e.key === 'Enter') { startTimer(); } }; });
-  const tm = $('#tz-mine'); if (tm) tm.onclick = () => { $('#tz').value = browserTZ(); dirty = true; };
-  saver('tz-save', async () => { await api('/api/settings/timezone', 'PUT', { timezone: $('#tz').value }); await loadCfg(); }, tt('Saved', 'Gespeichert'));
-  saver('hol-save', async () => { await api('/api/settings/holidays', 'PUT', { region: $('#hol').value }); await loadCfg(); }, tt('Saved', 'Gespeichert'));
+  ['#t-name', '#t-min'].forEach(f => onEnter($(f), startTimer));
+  const tm = $('#tz-mine'); if (tm) tm.onclick = () => { $('#tz').value = draft.timezone = browserTZ(); dirty = true; };
+  saver('tz-save', async () => { await api('/api/settings/timezone', 'PUT', { timezone: $('#tz').value }); delete draft.timezone; await loadCfg(); }, tt('Saved', 'Gespeichert'));
+  saver('hol-save', async () => { await api('/api/settings/holidays', 'PUT', { region: $('#hol').value }); delete draft.holidays; await loadCfg(); }, tt('Saved', 'Gespeichert'));
   $$('.a-src').forEach(sel => sel.onchange = () => $('#a-urlf-' + sel.id.split('-').pop()).classList.toggle('hidden', sel.value !== 'url'));
   bindMove(() => { keep(); takeOnce(); render(); });
   $$('[data-askip]').forEach(b => b.onclick = () => act(() => skipAlarm(b.dataset.askip, b.dataset.v === '1'), () => ringText(CFG.settings.alarms.find(a => a.id === b.dataset.askip) || {}, tt('en', 'de'))));
