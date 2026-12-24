@@ -77,17 +77,16 @@ controls, the sound plugin and the visualizer tap, which ends at the device's ou
 
 ## Quick start
 
-**Any Linux** (Raspberry Pi, mini PC), see [docs/INSTALL.md](docs/INSTALL.md), also for a Raspberry Pi without screen and keyboard:
+**Debian 12+ or Raspberry Pi OS 12+** (Raspberry Pi, mini PC); other distributions and a Raspberry Pi without screen and keyboard: [docs/INSTALL.md](docs/INSTALL.md).
 
 ```sh
 curl -fsSL https://shrippen.github.io/leuchtfeuer/get.sh | sudo sh
-# other distributions: the guide
 ```
 
 Then open `http://<device>:8080/`.
 
-**Harman Kardon Invoke:** back up and flash the speaker first, then `./install.sh` (it asks and explains every step).
-Everything is in **[docs/INVOKE.md](docs/INVOKE.md)**.
+**Harman Kardon Invoke:** `./flash.sh` backs up and flashes the speaker; after connecting it to your Wi-Fi, `./install.sh`
+installs (both ask and explain every step). The guided `flash.sh` run has not yet been tried on a real speaker. Everything is in **[docs/INVOKE.md](docs/INVOKE.md)**.
 
 ## Development
 

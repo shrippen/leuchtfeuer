@@ -81,17 +81,17 @@ Einzelheiten: [ARCHITECTURE.md](ARCHITECTURE.md) (englisch).
 
 ## Schnellstart
 
-**Jedes Linux** (Raspberry Pi, Mini-PC), siehe [INSTALL.de.md](INSTALL.de.md), auch für einen Raspberry Pi ohne Bildschirm und Tastatur:
+**Debian ab 12 oder Raspberry Pi OS ab 12** (Raspberry Pi, Mini-PC); andere Distributionen und Raspberry Pi ohne Bildschirm und Tastatur: [INSTALL.de.md](INSTALL.de.md).
 
 ```sh
 curl -fsSL https://shrippen.github.io/leuchtfeuer/get.sh | sudo sh
-# andere Distributionen: siehe Anleitung
 ```
 
 Danach `http://<gerät>:8080/` öffnen.
 
-**Harman Kardon Invoke:** zuerst den Lautsprecher sichern und flashen, dann `./install.sh` (fragt und erklärt jeden
-Schritt). Alles steht in **[INVOKE.de.md](INVOKE.de.md)**.
+**Harman Kardon Invoke:** `./flash.sh` sichert und flasht den Lautsprecher; ist er danach im WLAN, installiert `./install.sh`
+(beide fragen und erklären jeden Schritt). Der geführte Ablauf von `flash.sh` ist an einem echten Lautsprecher noch nicht
+erprobt. Alles steht in **[INVOKE.de.md](INVOKE.de.md)**.
 
 ## Entwicklung
 
