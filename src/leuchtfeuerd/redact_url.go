@@ -18,11 +18,14 @@ const removed = "(entfernt)"
 // Anfang einer Adresse; JSON schreibt "/" auch als "\/"
 var urlStart = regexp.MustCompile(`(?i)\b[a-z][a-z0-9+.-]*:(?:\\*/){2}`)
 
+// So sieht ein Rechner aus, auch mit Port oder als IPv6-Adresse. Bei "http://a.example&key=x" hielte Go alles für seinen Namen.
+var plainHost = regexp.MustCompile(`^[\pL\pN._:\[\]-]+$`)
+
 // cutURL kürzt eine einzelne Adresse. Ein "@" hinter dem Rechner heißt meist: Im Passwort steht ein "/", und was wie der
 // Rechner aussieht, ist der Name ("http://ich:12/x@radio.example").
 func cutURL(raw string) (string, bool) {
 	u, err := url.Parse(strings.TrimSpace(raw))
-	if err != nil || u.Host == "" || strings.Contains(u.Path+u.RawQuery+u.Fragment, "@") {
+	if err != nil || !plainHost.MatchString(u.Host) || strings.Contains(u.Path+u.RawQuery+u.Fragment, "@") {
 		return removed, false
 	}
 	return u.Scheme + "://" + u.Host + "/…", true
@@ -114,7 +117,7 @@ func shortenTree(key string, v any) any {
 			cut, _ := cutURL(v)
 			return cut
 		}
-		return string(shortenURLs([]byte(v)))
+		return shortenLine(v) // als Ganzes: auch eine Adresse mit Zeilenumbruch endet erst mit dem Text
 	}
 	return v
 }

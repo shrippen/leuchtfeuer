@@ -105,6 +105,7 @@ func TestShortenURLs(t *testing.T) {
 		`url:http://a.example?voice=Anna Neural&key=geheim`:                         `url:http://a.example/…`,
 		`Webradio http://a.example#x y=geheim: aufgegeben`:                          `Webradio http://a.example/…`,
 		`'http://a.example/it's?key=geheim' x`:                                      `'http://a.example/…' x`,
+		`url:http://a.example&key=geheim`:                                           `url:(entfernt)`,
 		`http://10.0.0.2:8123 nicht erreichbar`:                                     `(entfernt)`,
 		`http://ich:ge heim@a.example`:                                              `(entfernt)`,
 		"http://a.example/x\nzweite Zeile":                                          "http://a.example/…\nzweite Zeile",
@@ -121,6 +122,18 @@ func TestDiagHidesConfigSecrets(t *testing.T) {
 	for _, line := range []string{`ACME_DNS_TOKEN="geheim"`, `# ACME_DNS_TOKEN="geheim"`, "\tACME_DNS_TOKEN=geheim", `export MQTT_PASS=geheim`, `ACME_DNS_USER="geheim"`, `# ACME_NETCUP_CUSTOMER="1"  ACME_NETCUP_PASSWORD="geheim"   nur netcup`, `A="1"; MQTT_PASS2=geheim`} {
 		if out := string(hideSecrets([]byte(line + "\nDEVICE_NAME=\"A\"\n"))); strings.Contains(out, "geheim") || !strings.Contains(out, `DEVICE_NAME="A"`) {
 			t.Errorf("%s: %s", line, out)
+		}
+	}
+}
+
+// Ein Zeilenumbruch in der Adresse trennt sie im Protokoll: gar nicht erst annehmen; in den Einstellungen gilt sie als eine
+func TestAddressWithLineBreak(t *testing.T) {
+	for _, u := range []string{"http://a.example/x\n?key=geheim", "https://a.example/\r?key=geheim"} {
+		if isHTTPURL(u) {
+			t.Errorf("%q angenommen", u)
+		}
+		if out := string(diagJSON(map[string]string{"source": "url:" + u})); strings.Contains(out, "geheim") {
+			t.Errorf("%q: %s", u, out)
 		}
 	}
 }
