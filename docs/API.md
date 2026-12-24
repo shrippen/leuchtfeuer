@@ -200,7 +200,7 @@ part of the copyable settings sections.
 
 `GET /api/settings` returns `{settings, device, actions, holidayRegions, sourceNames, services, groups, podcasts,
 copySections, buttonNames, announceTones, version}`. `announceTones` names the built-in tones of `POST /api/announce`. `settings.setupDone` is false only on a fresh installation (the web interface then opens its setup assistant); `services[].uses` lists the config keys a service reads only at start (`DEVICE_NAME`, `SENDSPIN_SERVER`). Secrets come back empty: the MQTT password, the Home Assistant token and the keys of other
-speakers.
+speakers. Addresses come back in full, passwords inside them included, also to a key with scope `read`: with a calendar's secret address its reader can open the calendar.
 
 `PUT /api/settings/<section>` replaces one section. Sending a secret empty keeps the stored one.
 
@@ -287,7 +287,7 @@ Further helpers for the settings:
 ## Backup, update
 
 - `GET /api/backup`: download the backup, tar.gz with secrets. Session only. `?lang=en` gives the file an English name.
-- `GET /api/diag`: diagnostics package without secrets. Session only. `?lang=en` as above.
+- `GET /api/diag`: diagnostics package without secrets; of every address only the machine is kept. Session only. `?lang=en` as above.
 - `POST /api/restore`: upload a backup (tar.gz body). Session only.
 - `GET /api/update`: check for a new version.
 - `POST /api/update/install`: install it.
