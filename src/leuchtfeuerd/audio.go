@@ -156,7 +156,7 @@ func (p *player) runURL(s *playSession, kind, url string, retry bool) {
 		// Datei oder einmalige Wiedergabe: Ende ist Ende. Webradio: Ende oder Fehler -> neu verbinden.
 		if !retry || fails > maxReconnects {
 			if retry {
-				log.Printf("Webradio %s: aufgegeben nach %d Versuchen", url, fails-1)
+				log.Printf("Webradio %q: aufgegeben nach %d Versuchen", url, fails-1)
 			}
 			p.set(s, func() {
 				p.sess, p.cmd = nil, nil
@@ -165,7 +165,7 @@ func (p *player) runURL(s *playSession, kind, url string, retry bool) {
 			return
 		}
 		wait := p.backoff(fails)
-		log.Printf("Webradio %s: %s, neuer Versuch in %v", url, res, wait)
+		log.Printf("Webradio %q: %s, neuer Versuch in %v", url, res, wait)
 		if !p.set(s, func() { p.State, p.cmd = "reconnecting", nil }) {
 			return
 		}

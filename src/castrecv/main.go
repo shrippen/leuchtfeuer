@@ -227,7 +227,7 @@ func (c *conn) handle(m *castMessage) {
 		case "LOAD":
 			media, _ := req["media"].(map[string]any)
 			url, _ := media["contentId"].(string)
-			log.Printf("LOAD %s (%v)", url, media["contentType"])
+			log.Printf("LOAD %q (%v)", url, media["contentType"])
 			if url == "" {
 				reply(nsMedia, map[string]any{"type": "LOAD_FAILED", "requestId": reqID})
 				return

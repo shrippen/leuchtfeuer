@@ -6,7 +6,9 @@ import (
 	"compress/gzip"
 	"encoding/json"
 	"io"
+	"log"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -105,6 +107,7 @@ func TestShortenURLs(t *testing.T) {
 		`url:http://a.example?voice=Anna Neural&key=geheim`:                         `url:http://a.example/…`,
 		`Webradio http://a.example#x y=geheim: aufgegeben`:                          `Webradio http://a.example/…`,
 		`'http://a.example/it's?key=geheim' x`:                                      `'http://a.example/…' x`,
+		`url:http://a.example&key=geheim`:                                           `url:(entfernt)`,
 		`http://10.0.0.2:8123 nicht erreichbar`:                                     `(entfernt)`,
 		`http://ich:ge heim@a.example`:                                              `(entfernt)`,
 		"http://a.example/x\nzweite Zeile":                                          "http://a.example/…\nzweite Zeile",
@@ -125,6 +128,18 @@ func TestDiagHidesConfigSecrets(t *testing.T) {
 	}
 }
 
+// Ein Zeilenumbruch in der Adresse trennt sie im Protokoll: gar nicht erst annehmen; in den Einstellungen gilt sie als eine
+func TestAddressWithLineBreak(t *testing.T) {
+	for _, u := range []string{"http://a.example/x\n?key=geheim", "https://a.example/\r?key=geheim"} {
+		if isHTTPURL(u) {
+			t.Errorf("%q angenommen", u)
+		}
+		if out := string(diagJSON(map[string]string{"source": "url:" + u})); strings.Contains(out, "geheim") {
+			t.Errorf("%q: %s", u, out)
+		}
+	}
+}
+
 // Ein Gerät im Netz kann lange Zeilen ins Protokoll bringen; das Paket muss trotzdem fertig werden.
 func TestShortenURLsFast(t *testing.T) {
 	line := []byte(`"http://a/` + strings.Repeat(`\`, maxLogTail))
@@ -132,5 +147,34 @@ func TestShortenURLsFast(t *testing.T) {
 	shortenURLs(line)
 	if d := time.Since(start); d > time.Second {
 		t.Fatalf("%v für %d KiB", d, len(line)>>10)
+	}
+}
+
+// Ein früher gespeicherter Sender kann noch einen Zeilenumbruch in der Adresse haben: im Protokoll bleibt sie in einer Zeile.
+func TestRadioLogsOneLine(t *testing.T) {
+	var out bytes.Buffer
+	old := log.Writer()
+	log.SetOutput(&out)
+	t.Cleanup(func() { log.SetOutput(old) })
+
+	p := newPlayer(map[string]string{"": "null"})
+	p.backoff = func(int) time.Duration { return time.Millisecond }
+	p.gst = func(url, sink string) *exec.Cmd { return exec.Command("sh", "-c", "exit 1") }
+	p.PlayURL("radio", "Alt", "http://a.example/x\n?key=geheim")
+	waitFor(t, "Player gibt auf", func() bool { k, _, _, _ := p.Info(); return k == "" })
+	log.SetOutput(old)
+
+	if s := string(shortenURLs(out.Bytes())); strings.Contains(s, "geheim") || !strings.Contains(s, `"http://a.example/…": aufgegeben`) {
+		t.Fatalf("Protokoll: %s", s)
+	}
+}
+
+func TestCalendarAddressOneLine(t *testing.T) {
+	it := BriefItem{Type: "calendar", On: true, URL: "webcal://a.example/x\n?key=1"}
+	if it.check(1) == nil {
+		t.Error("Kalenderadresse mit Zeilenumbruch angenommen")
+	}
+	if it.URL = "webcal://a.example/x.ics"; it.check(1) != nil {
+		t.Error("webcal:// abgelehnt")
 	}
 }
