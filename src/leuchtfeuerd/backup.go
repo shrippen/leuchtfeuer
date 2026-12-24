@@ -3,7 +3,6 @@ package main
 import (
 	"archive/tar"
 	"compress/gzip"
-	"encoding/json"
 	"fmt"
 	"io"
 	"io/fs"
@@ -173,7 +172,10 @@ func restartAllServices() {
 	}
 }
 
-var secretKeys = regexp.MustCompile(`(?m)^((?:WEB_PASSWORD_HASH|WEB_PASSWORD|UPDATE_PUBKEY|[A-Z_]*(?:PASS|SECRET|TOKEN|KEY)[A-Z_]*)=).*$`)
+// Ab dem ersten Geheimnis fällt der Rest der Zeile weg, auch in Kommentaren: # NAME="x"  PASSWORT="…"
+var secretKeys = regexp.MustCompile(`(?m)([A-Z0-9_]*(?:PASS|SECRET|TOKEN|KEY|USER)[A-Z0-9_]*=).*$`)
+
+func hideSecrets(b []byte) []byte { return secretKeys.ReplaceAll(b, []byte("${1}\""+removed+"\"")) }
 
 // redacted: der Status für ein Paket zum Weitergeben, ohne den Kopplungscode.
 func (s statusResp) redacted() statusResp {
@@ -185,20 +187,18 @@ func (s statusResp) redacted() statusResp {
 func (w *webServer) writeDiag(out io.Writer) error {
 	gz := gzip.NewWriter(out)
 	tw := tar.NewWriter(gz)
-	st, _ := json.MarshalIndent(w.status().redacted(), "", "  ")
-	tarFile(tw, "status.json", st, 0o644)
-	set := w.app.st.Redacted()
-	sb, _ := json.MarshalIndent(set, "", "  ")
-	tarFile(tw, "leuchtfeuerd.json", sb, 0o644)
+	add := func(name string, b []byte) { tarFile(tw, name, shortenURLs(b), 0o644) }
+	tarFile(tw, "status.json", diagJSON(w.status().redacted()), 0o644)
+	tarFile(tw, "leuchtfeuerd.json", diagJSON(w.app.st.Redacted()), 0o644)
 	if b, err := os.ReadFile(w.app.cfg.path); err == nil {
-		tarFile(tw, "config", secretKeys.ReplaceAll(b, []byte("${1}\"(entfernt)\"")), 0o644)
+		add("config", hideSecrets(b))
 	}
-	tarFile(tw, "VERSION", []byte(currentVersion()+"\n"), 0o644)
+	add("VERSION", []byte(currentVersion()+"\n"))
 	logs, _ := filepath.Glob(filepath.Join(logDir, "*.log*"))
 	logs = append(logs, hookLog)
 	for _, l := range logs {
 		if b, err := readLog(l); err == nil {
-			tarFile(tw, "log/"+filepath.Base(l), b, 0o644)
+			add("log/"+filepath.Base(l), b)
 		}
 	}
 	for name, cmd := range map[string][]string{
@@ -206,7 +206,7 @@ func (w *webServer) writeDiag(out io.Writer) error {
 		"amixer.txt": {"amixer", "-c", "0", "contents"}, "free.txt": {"free"},
 	} {
 		if b, err := exec.Command(cmd[0], cmd[1:]...).CombinedOutput(); err == nil || len(b) > 0 {
-			tarFile(tw, "system/"+name, b, 0o644)
+			add("system/"+name, b)
 		}
 	}
 	if err := tw.Close(); err != nil {
