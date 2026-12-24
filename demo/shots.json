@@ -56,7 +56,7 @@
     },
     {
       "name": "settings",
-      "url": "{base}/#/settings",
+      "url": "{base}/#/settings/services",
       "wait": "#svc-list",
       "settle": 600,
       "full_page": true

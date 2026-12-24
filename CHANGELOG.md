@@ -48,7 +48,7 @@ Several speakers play the same music as a group, one command puts Leuchtfeuer on
 - The web interface no longer jumps to the top while you scroll or read; on wide windows it did so with every change the speaker reported.
 - Voice assistant: any device in the home network could connect and get the sound of the microphone, and Home Assistant was cut off. Microphone and voice timers now go only to the address of your Home Assistant. Name and abilities stay visible to all, so that it is found.
 - The web password a first start made up was written to the log in plain text, and from there into the diagnostics package. The setup now shows it once instead, and wherever logs are read it is taken out of the old line.
-- The diagnostics package contained the full addresses of calendars, stations and text-to-speech, with keys and passwords in them. Now only the server name is left of each address, also in old log lines. When a station does not work, its full address is therefore missing too.
+- The diagnostics package contained the full addresses of calendars, podcasts, stations and text-to-speech, with keys and passwords in them. Now only the server name is left of each address, also in old log lines. When a station does not work, its full address is therefore missing too.
 - After five wrong passwords the login was shut for only a minute each time. The wait now doubles, up to one hour, and tries sent at the same moment or from another IPv6 address of the same network no longer get past it.
 - Whoever could change settings could have the stored Home Assistant token or MQTT password sent to a computer of their own by changing only the address. If the address points to another computer, the token or password must now be entered again.
 - Security update of the Go network library (GO-2026-7051).
@@ -59,7 +59,7 @@ Several speakers play the same music as a group, one command puts Leuchtfeuer on
 - Servers that speak only the old, unencrypted Sendspin no longer connect. Update Music Assistant first.
 - Voice assistant: if no matching address of Home Assistant is entered, the speaker asks once after the update. Until you choose "Allow" on the overview, the voice assistant is disconnected.
 - Raspberry Pi and other Linux: if you installed 1.0.4 or older without a password of your own and still use the one made up then, change it in System > Web password. It is in old logs.
-- If you gave away a diagnostics package of 1.0.4 or older and use calendars in the briefing, renew the secret calendar address at your provider. The same goes for passwords and keys in station addresses.
+- If you gave away a diagnostics package of 1.0.4 or older and use calendars in the briefing, renew the secret calendar address at your provider. The same goes for passwords and keys in the addresses of stations, podcasts and text-to-speech.
 - Without a web password the login stays shut and names the command that sets one. `/api/diag` needs a login; an API key is no longer enough.
 
 All changes: https://github.com/shrippen/leuchtfeuer/compare/v1.0.4...v1.1.0
@@ -110,7 +110,7 @@ Mehrere Lautsprecher spielen als Gruppe dieselbe Musik, ein Befehl bringt Leucht
 - Die Weboberfläche springt beim Blättern und Lesen nicht mehr nach oben; in breiten Fenstern tat sie das bei jeder Änderung, die der Lautsprecher meldete.
 - Sprachassistent: Jedes Gerät im Heimnetz konnte sich verbinden und bekam den Ton des Mikrofons, Home Assistant wurde dabei getrennt. Mikrofon und Sprach-Timer gibt es jetzt nur noch für die Adresse deines Home Assistant. Name und Fähigkeiten bleiben für alle sichtbar, damit es den Lautsprecher findet.
 - Das beim ersten Start erzeugte Web-Passwort stand im Klartext im Protokoll und kam von dort ins Diagnosepaket. Jetzt zeigt es die Einrichtung einmal an, und wo Protokolle gelesen werden, ist es aus der alten Zeile entfernt.
-- Das Diagnosepaket enthielt die vollständigen Adressen von Kalendern, Sendern und Sprachausgabe, samt Schlüsseln und Passwörtern darin. Jetzt bleibt von jeder Adresse nur der Rechnername, auch in alten Protokollzeilen. Spielt ein Sender nicht, fehlt damit auch seine ganze Adresse.
+- Das Diagnosepaket enthielt die vollständigen Adressen von Kalendern, Podcasts, Sendern und Sprachausgabe, samt Schlüsseln und Passwörtern darin. Jetzt bleibt von jeder Adresse nur der Rechnername, auch in alten Protokollzeilen. Spielt ein Sender nicht, fehlt damit auch seine ganze Adresse.
 - Nach fünf falschen Passwörtern war die Anmeldung immer nur eine Minute gesperrt. Die Sperre verdoppelt sich jetzt, höchstens auf eine Stunde, und gleichzeitige Versuche oder eine andere IPv6-Adresse im selben Netz umgehen sie nicht mehr.
 - Wer Einstellungen ändern durfte, konnte sich das gespeicherte Token von Home Assistant oder das MQTT-Passwort an einen eigenen Rechner schicken lassen, indem er nur die Adresse änderte. Zeigt die Adresse auf einen anderen Rechner, muss das Token oder Passwort jetzt neu eingegeben werden.
 - Sicherheitsupdate der Go-Netzwerkbibliothek (GO-2026-7051).
@@ -121,7 +121,7 @@ Mehrere Lautsprecher spielen als Gruppe dieselbe Musik, ein Befehl bringt Leucht
 - Server, die nur das alte, unverschlüsselte Sendspin sprechen, verbinden sich nicht mehr. Aktualisiere zuerst Music Assistant.
 - Sprachassistent: Ist keine passende Adresse von Home Assistant eingetragen, fragt der Lautsprecher nach dem Update einmal nach. Bis du auf der Übersicht „Erlauben“ wählst, ist der Sprachassistent getrennt.
 - Raspberry Pi und anderes Linux: Wer 1.0.4 oder älter ohne eigenes Passwort installiert hat und noch das damals erzeugte nutzt, sollte es unter System > Web-Passwort ändern. Es steht in alten Protokollen.
-- Wer ein Diagnosepaket von 1.0.4 oder älter weitergegeben hat und Kalender im Briefing nutzt, sollte die geheime Kalenderadresse beim Anbieter erneuern. Dasselbe gilt für Passwörter und Schlüssel in Senderadressen.
+- Wer ein Diagnosepaket von 1.0.4 oder älter weitergegeben hat und Kalender im Briefing nutzt, sollte die geheime Kalenderadresse beim Anbieter erneuern. Dasselbe gilt für Passwörter und Schlüssel in den Adressen von Sendern, Podcasts und Sprachausgabe.
 - Ohne Web-Passwort bleibt die Anmeldung zu und nennt den Befehl, der eines setzt. `/api/diag` braucht eine Anmeldung; ein API-Schlüssel reicht nicht mehr.
 
 ## [1.0.4] — 2026-12-06
