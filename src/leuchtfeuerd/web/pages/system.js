@@ -30,13 +30,15 @@ function httpsStatusHTML() {
 const deleteKeyQuestion = name => tt(`Delete the key “${name}”? Programs using it lose access.`, `Den Schlüssel „${name}“ löschen? Programme damit verlieren den Zugang.`);
 function apiKeysHTML() {
   return `<div class="card" data-tier="yellow"><h3>${T('API keys', 'API-Schlüssel')}${hp('apikey')}</h3>
-    <p>${T('For Home Assistant, scripts, other speakers and Prometheus: header "Authorization: Bearer &lt;key&gt;". "read" may only read (status, metrics). Keys cannot manage access. See docs/API.md.', 'Für Home Assistant, Skripte, andere Lautsprecher und Prometheus: Kopfzeile „Authorization: Bearer &lt;Schlüssel&gt;“. „lesen“ darf nur lesen (Status, Metriken). Schlüssel können den Zugang nicht verwalten. Siehe docs/API.md.')}</p>
+    <p>${T('For Home Assistant, scripts, other speakers and Prometheus: header "Authorization: Bearer &lt;key&gt;". "read" may only read (status, metrics); Home Assistant and other speakers need "full". Keys cannot manage access. See docs/API.md.', 'Für Home Assistant, Skripte, andere Lautsprecher und Prometheus: Kopfzeile „Authorization: Bearer &lt;Schlüssel&gt;“. „lesen“ darf nur lesen (Status, Metriken); Home Assistant und andere Lautsprecher brauchen „voll“. Schlüssel können den Zugang nicht verwalten. Siehe docs/API.md.')}</p>
+    <p class="small">${T('Example, the state as JSON:', 'Beispiel, der Zustand als JSON:')}</p>
+    <div class="log">curl -H "Authorization: Bearer ${T('&lt;key&gt;', '&lt;Schlüssel&gt;')}" ${esc(location.origin)}/api/status</div>
     ${newKeyHTML(newToken)}
     <div class="list" id="tk-list">${tokensList ? tokensList.map(k => `<div class="item"><div><div class="t">${esc(k.name)} <span class="pill" data-state="${k.scope === 'full' ? 'pending' : 'applied'}">${k.scope === 'full' ? T('full', 'voll') : T('read', 'lesen')}</span></div>
       <div class="s">${T('created', 'angelegt')} ${new Date(k.created).toLocaleDateString()} · ${k.lastUsed && k.lastUsed > '0001-01-02' ? T('last used', 'zuletzt benutzt') + ' ' + new Date(k.lastUsed).toLocaleString() : T('never used', 'nie benutzt')}</div></div>
       <button class="btn btn-outline btn-sm" data-tkdel="${esc(k.id)}"${named(tt('Delete', 'Löschen'), k.name)}>${ico('trash')}</button></div>`).join('') || `<p class="small">${T('No keys.', 'Keine Schlüssel.')}</p>` : `<p>${T('Loading …', 'Lädt …')}</p>`}</div>
-    <div class="row"><label class="sr-only" for="tk-name">${tt('Name of the key', 'Name des Schlüssels')}</label><input class="input" id="tk-name" placeholder="${tt('Name, e.g. Home Assistant', 'Name, z. B. Home Assistant')}" style="flex:1 1 100%">
-      ${seg('tk-scope', [['full', 'full', 'voll'], ['read', 'read', 'lesen']], 'full')}
+    <div class="row"><label class="sr-only" for="tk-name">${tt('Name of the key', 'Name des Schlüssels')}</label><input class="input" id="tk-name" placeholder="${tt('Name, e.g. my script', 'Name, z. B. Mein Skript')}" style="flex:1 1 100%">
+      ${seg('tk-scope', [['full', 'full', 'voll'], ['read', 'read', 'lesen']], 'read')}
       <button class="btn btn-accent btn-sm" id="tk-add">${ico('key')}${T('Create', 'Anlegen')}</button></div></div>`;
 }
 function sshKeysHTML() {

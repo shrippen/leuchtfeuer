@@ -108,7 +108,7 @@ async function playSaves(file, from, button, draft) {
   return [sent.join(', '), [...c.dirtySavers].join(' '), JSON.stringify(draft)].join(' | ');
 }
 const BRIEFING = [['const savedBriefing =', ';\n'], ['  const save = async', ';\n'], ["  saver('bi-save'", ';\n'], ["  $('#bi-play').onclick", ';\n'], ["  $('#bi-prev').onclick", '\n  };\n']];
-const RADIO = [['const savedRadio =', ';\n'], ["  $$('[data-play]')", '\n  }));\n'], ["  saver('r-save'", ';\n']];
+const RADIO = [['const savedRadio =', ';\n'], ["  $$('[data-play]')", '.name)));\n'], ["  saver('r-save'", ';\n']];
 (async () => {
   ok(await playSaves('pages/radio.js', RADIO, '[data-play]', { radio: [{ name: 'A', url: 'a' }] }), 'PUT /api/settings/radio, POST /api/radio/play | bi-save | {"radio":["neu"]}', 'Sender abspielen speichert und räumt die Leiste');
   ok(await playSaves('pages/briefing.js', BRIEFING, '#bi-play', { briefing: {} }), 'PUT /api/settings/briefing, POST /api/briefing/start | r-save | {"briefing":["neu"]}', 'Briefing abspielen ebenso');

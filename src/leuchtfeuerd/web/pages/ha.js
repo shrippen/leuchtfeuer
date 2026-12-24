@@ -11,8 +11,10 @@ function freeKeyName(base, taken) {
   for (let i = 2; used.has(name.toLowerCase()); i++) { name = `${base} ${i}`; }
   return name;
 }
+const HA_KEY = 'Home Assistant';
 async function createHAKey() {
-  const name = freeKeyName('Home Assistant', (await api('/api/tokens')).map(k => k.name));
+  const taken = (await api('/api/tokens')).map(k => k.name), name = freeKeyName(HA_KEY, taken);
+  if (name !== HA_KEY && !confirm(tt(`There is already a key “${HA_KEY}”. Create another one with full access, “${name}”?`, `Es gibt schon einen Schlüssel „${HA_KEY}“. Noch einen mit vollem Zugriff anlegen, „${name}“?`))) { return; }
   haKey = (await api('/api/tokens', 'POST', { name, scope: 'full' })).token;
   tokensList = null; // die Seite System lädt die Liste neu
   // nur diesen Kasten füllen: ungespeicherte Eingaben der anderen Karten bleiben

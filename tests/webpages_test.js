@@ -1,6 +1,6 @@
 'use strict';
 // Prüft Beschriftungen und Hinweise der Seiten Übersicht, Einstellungen, Netzwerk, Home Assistant, System und
-// Lautsprecher (QA-Runde 1): node tests/webpages_test.js
+// Lautsprecher, Wecker und Radio (QA-Runde 1 und Nachtest): node tests/webpages_test.js
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
@@ -14,12 +14,12 @@ const node = () => ({ classList: { add() {}, remove() {}, toggle() {} }, dataset
 let replies = {};
 const ctx = {
   document: { documentElement: { lang: 'en' }, addEventListener() {}, createElement: node, querySelector: s => nodes[s] || null, querySelectorAll: s => nodes[s + '[]'] || [] },
-  window: { addEventListener() {} }, setInterval() {}, setTimeout() {}, location: { host: 'x' },
+  navigator: { language: 'de-DE' }, window: { addEventListener() {} }, setInterval() {}, setTimeout() {}, location: { host: 'x', origin: 'http://x' },
   fetch: async url => { const r = replies[url] || {}; return { ok: !r.error, status: r.error ? 400 : 200, json: async () => r }; },
 };
 vm.createContext(ctx);
 const web = path.join(__dirname, '..', 'src', 'leuchtfeuerd', 'web');
-for (const file of ['core.js', 'pages/settings.js', 'pages/overview.js', 'pages/network.js', 'pages/ha.js', 'pages/system.js', 'pages/devices.js']) {
+for (const file of ['core.js', 'alarmtext.js', 'pages/alarms.js', 'pages/radio.js', 'pages/settings.js', 'pages/overview.js', 'pages/network.js', 'pages/ha.js', 'pages/system.js', 'pages/devices.js']) {
   vm.runInContext(fs.readFileSync(path.join(web, file), 'utf8'), ctx, { filename: file });
 }
 const run = code => { try { return vm.runInContext(code, ctx); } catch (e) { return 'FEHLT: ' + e.message; } };
@@ -27,7 +27,7 @@ const run = code => { try { return vm.runInContext(code, ctx); } catch (e) { ret
 run(`var render = () => {}, renderBottomNav = () => {};
   S = { device: { capabilities: ['dhcpName'] }, viz: {}, wifi: { log: [] }, sys: { services: [] }, update: {}, mqtt: false, voice: null, quiet: false, output: null, player: {}, alarm: {} };
   CFG = { device: { name: 'Workshop', dhcpHostname: 'leuchtfeuer', sendspinServer: '', snapcastServer: '' }, sourceNames: [], services: [{ name: 'snapclient', group: 'snapcast' }], groups: [{ group: 'snapcast', enabled: true }],
-    settings: { viz: {}, eq: {}, quiet: {}, mqtt: {}, homeAssistant: {}, voice: {}, wifi: {}, radio: [], syslog: {}, peers: [] }, https: {}, copySections: [] };`);
+    settings: { viz: {}, eq: {}, quiet: {}, mqtt: {}, homeAssistant: {}, voice: {}, wifi: {}, radio: [], syslog: {}, peers: [] }, https: {}, copySections: [], holidayRegions: ['DE', 'DE-BW', 'DE-HH', 'DE-TH'] };`);
 const view = (sub, code) => run(`setSub = '${sub}'; ${code}`);
 
 // Q1-07: Kompressor und Ruhezeit
@@ -88,7 +88,57 @@ const fonts = [...fs.readFileSync(path.join(kante, 'fonts.css'), 'utf8').matchAl
 const missing = fonts.filter(f => !fs.existsSync(path.join(kante, f)));
 ok(fonts.length && !missing.length, 'Schriften sind vollständig' + (missing.length ? ', es fehlen: ' + missing.join(' ') : ''));
 
+// ---- Nachtest
+// Q1-24: Der Verweis zur Ruhezeit sagt tagsüber, ob sie an ist
+run(`CFG.settings.quiet = { enabled: true, from: '22:00' }`);
+ok(run('quietLineHTML()').includes('Ruhezeit ab 22:00'), 'Übersicht: Ruhezeit an, mit Beginn');
+run(`CFG.settings.quiet = {}`);
+ok(run('quietLineHTML()').includes('Ruhezeit ist aus'), 'Übersicht: Ruhezeit aus');
+
+// Q1-32, Q1-33: neuer Schlüssel
+ok(/data-v="read" aria-pressed="true"/.test(keys), 'API-Schlüssel: „lesen“ ist vorgewählt');
+ok(keys.includes('http://x/api/status'), 'API-Schlüssel: Beispiel mit Adresse');
+
+// Q1-34: wer führt
+run(`CFG.device.name = 'Werkstatt'; group = { canJoin: true }`);
+ok(run('groupHTML()').includes('Dieser Lautsprecher („Werkstatt“) führt'), 'Gruppe: sagt, wer führt');
+
+// Q1-30: Namen der Bundesländer
+ok(run(`holidayOptions('DE-HH')`).includes('<option value="DE-HH" selected>Hamburg</option>'), 'Feiertage: Land mit Namen');
+const regions = fs.readFileSync(path.join(web, '../holidays.go'), 'utf8').match(/"DE-[A-Z]{2}"/g).map(JSON.parse);
+ok(regions.length >= 16 && regions.every(r => run(`!!REGION_NAMES['${r}']`)), 'Feiertage: jedes Land hat einen Namen');
+
+// Q1-22, Q1-26, Q1-31: Wecker
+run(`S.now = '2026-09-16T18:20:00+02:00'; S.alarmTimes = { a: '2026-09-17T05:45:00+02:00', b: '2026-09-17T06:00:00+02:00', c: '2026-09-18T05:00:00+02:00' };
+  CFG.settings.alarms = [{ id: 'a', name: 'Drehtag', time: '05:45', enabled: true, days: [5, 1], volume: 30 }, { id: 'b', name: 'Wecker', time: '06:00', enabled: true }, { id: 'c', time: '05:00', enabled: true }];
+  var A = CFG.settings.alarms, taken = a => ({ days: [], onDate: '', skipDate: '', sunriseMin: 0, skipHolidays: false, move: undefined, ...a });
+  dirtySavers.add('a-save');`);
+ok(run('ringLine(taken({ ...A[0], days: [1, 5] }))').includes('morgen um 05:45'), 'Wecker: ein unveränderter sagt weiter, wann er klingelt');
+ok(run('ringLine(taken({ ...A[0], time: "05:50" }))').includes('Nach dem Speichern'), 'Wecker: ein geänderter erst nach dem Speichern');
+ok(run(`S.timers = []; draft = {}; tickAlarms(); 'lief'`) === 'lief', 'Wecker: Anzeige läuft weiter, während gespeichert wird (kein Entwurf)');
+run('dirtySavers.clear()');
+ok(run(`savedText(A[1], 'de')`) === 'Klingelt morgen um 06:00. Vorher klingelt schon „Drehtag“ um 05:45.', 'Wecker: ein früherer am selben Tag wird genannt');
+ok(run(`savedText(A[0], 'de')`) === 'Klingelt morgen um 05:45.', 'Wecker: ein späterer nicht');
+ok(run(`savedText({ ...A[0], skipHolidays: true }, 'de')`).includes('kein Feiertagskalender'), 'Wecker: Feiertage ohne Kalender, beim Speichern');
+run(`CFG.settings.holidays = 'DE'`);
+ok(!run(`savedText({ ...A[0], skipHolidays: true }, 'de')`).includes('Feiertagskalender'), 'Wecker: mit Kalender kein Hinweis');
+
+// Q1-25: Welcher Sender spielt, gehört zu seinem Knopf
+run(`CFG.settings.radio = [{ id: '1', name: 'Radio Elbe', url: 'u' }, { id: '2', name: 'Hafenfunk', url: 'v' }]; S.player = { kind: 'radio', name: 'Radio Elbe', state: 'playing' }; draft = {}`);
+const radio = run('viewRadio()');
+ok(/id="r-now"[^>]*>.*spielt/.test(radio) && /data-play="0"[^>]*aria-describedby="r-now"/.test(radio) && !/data-play="1"[^>]*aria-describedby/.test(radio), 'Radio: „spielt“ gehört zum Knopf des Senders');
+
 (async () => {
+  // Q1-23: Ein Dienst, der sich nicht neu starten lässt, hält die übrigen nicht auf
+  const asked = [], realFetch = ctx.fetch;
+  ctx.fetch = async (url, o) => { const { name } = JSON.parse(o.body); asked.push(name); const bad = name === 'a'; return { ok: !bad, status: bad ? 400 : 200, json: async () => (bad ? { error: 'A läuft nicht / A is not running' } : {}) }; };
+  run(`S.sys.services = ['a', 'b', 'c'].map(name => ({ name, title: name, running: true, uses: 'NAME' })); needRestart = ['NAME']`);
+  nodes['#restart'] = node(); nodes['#rs-go'] = node(); nodes['#rs-later'] = node();
+  const said = await run(`restartAll(restartSvcs()).then(() => '', e => e.message)`);
+  ok(asked.join() === 'a,b,c', 'Neustart: alle Dienste, auch nach einem Fehler');
+  ok(/Not restarted: A is not running/.test(said) && run('restartSvcs().map(v => v.name).join()') === 'a', 'Neustart: nennt den gescheiterten, nur er bleibt im Hinweis');
+  ctx.fetch = realFetch;
+
   replies = { '/api/group/create': { error: 'Gruppe geht nicht / group failed' }, '/api/peers': { peers: [{ url: 'u', name: 'B', online: true }], found: [] }, '/api/group': { canJoin: true } };
   const chip = Object.assign(node(), { dataset: { i: '0' } }), create = node(), box = node(), toasts = node();
   Object.assign(nodes, { '#gr-create': create, '#toasts': toasts, '.gr-peer[]': [chip] });

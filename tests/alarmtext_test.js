@@ -44,7 +44,7 @@ async function saved(before, after) {
 }
 (async () => {
   const early = alarm('x', '2026-09-17T05:45:00+02:00'), late = alarm('y', '2026-09-17T06:00:00+02:00');
-  ok(await saved([early], [early, late]), 'Gespeichert. Klingelt morgen um 06:00.', 'neuer Wecker: seine Zeit, nicht die des frühesten');
+  ok(await saved([early], [early, late]), 'Gespeichert. Klingelt morgen um 06:00. Vorher klingelt schon „Früh“ um 05:45.', 'neuer Wecker: seine Zeit zuerst, dann der frühere');
   ok(await saved([early], [early, { ...late, enabled: false }]), '', 'ausgeschalteter Wecker: nur „Gespeichert“');
   ok(await saved([], [early, late]), '', 'zwei auf einmal: nur „Gespeichert“');
   // „Anstieg, Schlummern …“ bleibt offen, wenn der neue Wecker beim Speichern seine Kennung bekommt

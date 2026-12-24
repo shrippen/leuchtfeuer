@@ -302,6 +302,15 @@ const COUNTRIES = ['DE', 'AT', 'CH', 'LU', 'BE', 'NL', 'DK', 'SE', 'NO', 'FI', '
 const myCountry = () => { const c = ((navigator.language || '').split('-')[1] || '').toUpperCase(); return COUNTRIES.includes(c) ? c : document.documentElement.lang === 'de' ? 'DE' : ''; };
 const countryName = c => { try { return new Intl.DisplayNames([document.documentElement.lang || 'en'], { type: 'region' }).of(c); } catch (e) { return c; } };
 
+// Feiertagskalender: Kennung aus holidays.go -> Name
+const REGION_NAMES = { DE: ['Germany (nationwide)', 'Deutschland (bundesweit)'], 'DE-BW': ['Baden-Württemberg', 'Baden-Württemberg'], 'DE-BY': ['Bavaria', 'Bayern'],
+  'DE-BE': ['Berlin', 'Berlin'], 'DE-BB': ['Brandenburg', 'Brandenburg'], 'DE-HB': ['Bremen', 'Bremen'], 'DE-HH': ['Hamburg', 'Hamburg'], 'DE-HE': ['Hesse', 'Hessen'],
+  'DE-MV': ['Mecklenburg-Western Pomerania', 'Mecklenburg-Vorpommern'], 'DE-NI': ['Lower Saxony', 'Niedersachsen'], 'DE-NW': ['North Rhine-Westphalia', 'Nordrhein-Westfalen'],
+  'DE-RP': ['Rhineland-Palatinate', 'Rheinland-Pfalz'], 'DE-SL': ['Saarland', 'Saarland'], 'DE-SN': ['Saxony', 'Sachsen'], 'DE-ST': ['Saxony-Anhalt', 'Sachsen-Anhalt'],
+  'DE-SH': ['Schleswig-Holstein', 'Schleswig-Holstein'], 'DE-TH': ['Thuringia', 'Thüringen'] };
+const holidayOptions = chosen => `<option value="">${tt('None', 'Keine')}</option>` +
+  CFG.holidayRegions.map(r => `<option value="${r}" ${chosen === r ? 'selected' : ''}>${REGION_NAMES[r] ? tt(...REGION_NAMES[r]) : r}</option>`).join('');
+
 const browserTZ = () => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch (e) { return ''; } };
 // alle Zeitzonen, die der Browser kennt (ältere Browser: eine kurze Liste)
 const timeZones = () => { try { return Intl.supportedValuesOf('timeZone'); } catch (e) { return ['Europe/Berlin', 'Europe/Vienna', 'Europe/Zurich', 'Europe/London', 'Europe/Paris', 'America/New_York', 'America/Chicago', 'America/Los_Angeles', 'UTC']; } };
@@ -319,15 +328,27 @@ async function discoverInto(kind, box, fill) {
 }
 
 // Dienste, die eine geänderte Einstellung nur beim Start lesen (# uses in ihrem Skript): Hinweis mit Neustart-Knopf
-let needRestart = [];
-const restartSvcs = () => (S.sys.services || []).filter(v => v.running && (v.uses || '').split(/\s+/).some(k => needRestart.includes(k)));
+let needRestart = [], restartFailed = null; // nach einem gescheiterten Versuch: nur noch diese
+const restartSvcs = () => (S.sys.services || []).filter(v => v.running && (!restartFailed || restartFailed.includes(v.name)) && (v.uses || '').split(/\s+/).some(k => needRestart.includes(k)));
+// Einer, der sich nicht neu starten lässt, hält die übrigen nicht auf; nur er bleibt im Hinweis
+async function restartAll(list) {
+  const failed = [];
+  for (const v of list) {
+    try { await api('/api/services/restart', 'POST', { name: v.name }); }
+    catch (e) { failed.push({ name: v.name, why: errMsg(e.message) }); }
+  }
+  if (!failed.length) { needRestart = []; restartFailed = null; renderRestart(); return; }
+  restartFailed = failed.map(f => f.name); renderRestart();
+  const rest = failed.length < list.length ? tt(' The others are restarting.', ' Die übrigen starten neu.') : '';
+  throw new Error(`${tt('Not restarted', 'Nicht neu gestartet')}: ${failed.map(f => f.why).join('; ')}.${rest}`);
+}
 function renderRestart() {
   const box = $('#restart'), list = needRestart.length ? restartSvcs() : [];
   if (!list.length) { box.innerHTML = ''; return; }
   box.innerHTML = `<div class="callout callout-warn"><b>${T('Restart needed', 'Neustart nötig')}:</b> ${T('the change applies after restarting', 'die Änderung gilt nach dem Neustart von')} ${list.map(v => esc(errMsg(v.title))).join(', ')}.
     <div class="row" style="margin-top:.6rem"><button class="btn btn-accent btn-sm" id="rs-go">${ico('restart')}${T('Restart now', 'Jetzt neu starten')}</button><button class="btn btn-quiet btn-sm" id="rs-later">${T('Later', 'Später')}</button></div></div>`;
-  $('#rs-go').onclick = () => act(async () => { for (const v of list) await api('/api/services/restart', 'POST', { name: v.name }); needRestart = []; renderRestart(); }, tt('Restarting, back within 30 s', 'Startet neu, in 30 s wieder da'));
-  $('#rs-later').onclick = () => { needRestart = []; renderRestart(); };
+  $('#rs-go').onclick = () => act(() => restartAll(list), tt('Restarting, back within 30 s', 'Startet neu, in 30 s wieder da'));
+  $('#rs-later').onclick = () => { needRestart = []; restartFailed = null; renderRestart(); };
 }
 // Update-Hinweis (notice.go): „Ausblenden“ merkt sich der Lautsprecher bis zur nächsten Version
 function renderUpdateHint() {
@@ -338,4 +359,4 @@ function renderUpdateHint() {
     <button type="button" class="callout-x" id="nv-x" aria-label="${tt('Hide until the next version', 'Bis zur nächsten Version ausblenden')}" title="${tt('Hide until the next version', 'Bis zur nächsten Version ausblenden')}">✕</button></div>` : '';
   const x = $('#nv-x'); if (x) x.onclick = () => act(() => api('/api/update/dismiss', 'POST', {}));
 }
-function needsRestart(keys) { needRestart = [...new Set([...needRestart, ...keys])]; renderRestart(); }
+function needsRestart(keys) { restartFailed = null; needRestart = [...new Set([...needRestart, ...keys])]; renderRestart(); }
