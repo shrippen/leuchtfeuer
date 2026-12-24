@@ -17,7 +17,7 @@ func (it *BriefItem) check(n int) error {
 		return errText("Baustein %d: unbekannte Art %q", "block %d: unknown type %q", n, it.Type)
 	}
 	needsURL := (it.Type == "calendar" || it.Type == "podcast") && it.On
-	if needsURL && !(isHTTPURL(it.URL) || strings.HasPrefix(it.URL, "webcal://")) {
+	if needsURL && !isHTTPURL(strings.Replace(it.URL, "webcal://", "https://", 1)) {
 		return errText("Baustein %d (%s): Adresse nötig", "block %d (%s): address needed", n, it.Name)
 	}
 	it.Days = clamp(it.Days, 0, briefMaxDays)
