@@ -77,7 +77,7 @@ controls, the sound plugin and the visualizer tap, which ends at the device's ou
 
 ## Quick start
 
-**Debian 12+ or Raspberry Pi OS** (Raspberry Pi, mini PC); other distributions and a Raspberry Pi without screen and keyboard: [docs/INSTALL.md](docs/INSTALL.md).
+**Debian 12+ or Raspberry Pi OS 12+** (Raspberry Pi, mini PC); other distributions and a Raspberry Pi without screen and keyboard: [docs/INSTALL.md](docs/INSTALL.md).
 
 ```sh
 curl -fsSL https://shrippen.github.io/leuchtfeuer/get.sh | sudo sh
